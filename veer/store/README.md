@@ -9,7 +9,7 @@ Chrome 应用商店和 Edge 加载项要填的内容都在这里，照着复制�
 - 语言：英语为默认，另加简体中文（扩展里已有 `_locales/zh_CN`）。
 - 名称和一句话简介来自扩展本身（`veer/public/_locales`），商店里不用另填：
   - en：Veer: switch proxies by site — Switch proxies in one click, or route each site by your own rules, Clash or GFWList rule lists, or a PAC script.
-  - zh：Veer：按网站自动切换代理 — 一键切换代理服务器，或者按自己写的规则、订阅的规则列表（支持 Clash 和 GFWList）、PAC 脚本让每个网站自动走对应的代理。可以导入 SwitchyOmega 的备份。
+  - zh：Veer：按网站自动切换代理 — 一键切换代理服务器，或者按自己写的规则、订阅的规则列表（支持 Clash 和 GFWList）、PAC 脚本让每个网站自动走对应的代理。
 
 ## 详细说明（English）
 
@@ -23,20 +23,21 @@ PROFILES
 • Direct and System proxy are always there.
 
 RULE LISTS
-• Subscribe by address or paste a list: Clash rules and rule providers, AutoProxy / GFWList (plain or Base64), SwitchyOmega rule lists, and plain domain lists.
+• Subscribe by address or paste a list: Clash rules and rule providers, AutoProxy / GFWList (plain or Base64), and plain domain lists.
 • Clash policy names can each go to a different profile; DIRECT goes direct.
 • Lists update on a schedule you choose. Lines a browser can't use (GEOIP, PROCESS-NAME, REJECT and so on) are listed with the reason, never dropped silently.
 • Domain rules are looked up in a table, so a list of 100,000 lines doesn't slow browsing.
 
 EVERYDAY USE
 • The popup shows which profile the current site uses and which rule sent it there. Add a rule for the site in two clicks.
+• The popup also lists every domain the page uses and marks the ones that failed. Send a whole site through a proxy just for now, or keep it as a rule.
 • The toolbar icon takes the colour of the proxy the current tab goes through, and turns grey when it goes direct.
-• Test any address in the options page to see exactly which rule matches.
+• Test any address in the options page to see exactly which rule matches, and see how many requests each rule has decided.
 • Proxy logins are filled in automatically.
 
-MOVING FROM SWITCHYOMEGA
-• Import a SwitchyOmega or ZeroOmega backup (.bak or .json). Anything that can't be carried over exactly is listed.
-• Export and import your own backups.
+BACKUPS
+• Export every profile, rule and list to one file, and import it on another computer.
+• Backups from other proxy extensions (.bak or .json) can be imported too. Anything that can't be carried over exactly is listed.
 
 PRIVACY
 Your settings and proxy passwords stay in this browser. The extension has no analytics or ads, and connects to the internet only to download the rule lists and PAC addresses you add.
@@ -56,20 +57,21 @@ Veer：一键切换浏览器代理，或者按网站自动选代理。
 • 始终可选“直接连接”和“系统代理”。
 
 规则列表
-• 填地址订阅或直接粘贴：Clash 规则和 rule-provider、AutoProxy / GFWList（明文或 Base64）、SwitchyOmega 规则列表、纯域名列表。
+• 填地址订阅或直接粘贴：Clash 规则和 rule-provider、AutoProxy / GFWList（明文或 Base64）、纯域名列表。
 • Clash 的每个策略名都可以单独指定情景模式，DIRECT 直接连接。
 • 按你设定的间隔自动更新。浏览器用不了的规则（GEOIP、PROCESS-NAME、REJECT 等）会列出来并说明原因，不会悄悄丢掉。
 • 域名规则查表匹配，10 万行的列表也不会拖慢上网。
 
 日常使用
 • 弹窗里能看到当前网站走哪个情景模式、命中了哪条规则，两下就能给当前网站加规则。
+• 弹窗还列出本页用到的所有域名，打不开的会标出来；整个网站走哪儿，可以临时改，也可以记成规则。
 • 工具栏图标随当前标签页变色：走哪个代理就是哪个代理的颜色，直连是灰色。
-• 在设置页里输入任意网址，测试它命中哪条规则。
+• 在设置页里输入任意网址，测试它命中哪条规则；每条规则管了多少请求也看得到。
 • 代理需要登录时自动填写用户名和密码。
 
-从 SwitchyOmega 迁移
-• 可以导入 SwitchyOmega 或 ZeroOmega 的备份（.bak 或 .json），没能原样导入的内容会逐条列出。
-• 支持导出和导入自己的备份。
+备份
+• 情景模式、规则和列表都能导出成一个文件，到另一台电脑上导入就行。
+• 也能导入其他代理扩展的备份（.bak 或 .json），没能原样导入的内容会逐条列出。
 
 隐私
 设置和代理密码只保存在这个浏览器里。没有统计和广告；扩展自己联网只为下载你添加的规则列表和 PAC 地址。
@@ -113,7 +115,7 @@ Chrome 后台的勾选项：
 | 用途 | 尺寸 | 文件 |
 |---|---|---|
 | 商店图标 | 128×128 | `veer/public/icons/icon-128.png` |
-| 截图（至少 1 张，最多 5 张） | 1280×800 | `images/{en,zh}-1-popup.png` … `{en,zh}-4-import.png` |
+| 截图（至少 1 张，最多 5 张） | 1280×800 | `images/{en,zh}-1-popup.png` … `{en,zh}-5-backup.png` |
 | 小宣传图（Chrome 必填） | 440×280 | `images/{en,zh}-promo-small.png` |
 | 大宣传图（Edge 可选） | 1400×560 | `images/{en,zh}-promo-large.png` |
 
@@ -125,7 +127,7 @@ Chrome 后台的勾选项：
 No account or server is needed to test. After installing:
 1. Click the toolbar icon and choose "Proxy" to use a proxy at 127.0.0.1:7890, or open Options to enter any HTTP/SOCKS proxy.
 2. Choose "Auto" and add a rule for the current site from the popup, or open Options > Rule lists and add a list, e.g. https://raw.githubusercontent.com/gfwlist/gfwlist/master/gfwlist.txt
-3. Options > Import and export reads SwitchyOmega backups.
+3. Options > Import and export reads backups from this and other proxy extensions.
 The extension makes no network requests except downloading lists and PAC files the user adds.
 ```
 
@@ -134,4 +136,4 @@ The extension makes no network requests except downloading lists and PAC files t
 1. 网站已发布，隐私政策地址能打开（中英文）。
 2. `manifest.json` 的 `version` 每次上传都要比上次大。
 3. `npm run veer:zip` 重新打包；zip 里根目录直接是 `manifest.json`。
-4. 在正式版 Chrome 里手动加载 `veer/dist` 试一遍（目前只在 Edge 里测过）。
+4. 在正式版 Chrome 里装上 `veer/dist` 试一遍（浏览器检查跑在 Chrome for Testing 上，正式版 Chrome 不接受 `--load-extension`，要在 chrome://extensions 里“加载已解压的扩展程序”）。
