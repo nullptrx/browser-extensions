@@ -123,12 +123,14 @@ Chrome 后台的勾选项：
 
 ## 审核备注（Notes for reviewers / Edge 的“认证说明”）
 
+Chrome 的“测试说明”最多 500 个字符，下面这段 483 个。
+
 ```
-No account or server is needed to test. After installing:
-1. Click the toolbar icon and choose "Proxy" to use a proxy at 127.0.0.1:7890, or open Options to enter any HTTP/SOCKS proxy.
-2. Choose "Auto" and add a rule for the current site from the popup, or open Options > Rule lists and add a list, e.g. https://raw.githubusercontent.com/gfwlist/gfwlist/master/gfwlist.txt
+No account or server needed. After installing:
+1. Click the toolbar icon and choose "Proxy" (SOCKS5 at 127.0.0.1:7890), or enter any HTTP/SOCKS proxy in Options.
+2. Choose "Auto" and add a rule for the current site from the popup, or add a list in Options > Rule lists, e.g. https://raw.githubusercontent.com/gfwlist/gfwlist/master/gfwlist.txt
 3. Options > Import and export reads backups from this and other proxy extensions.
-The extension makes no network requests except downloading lists and PAC files the user adds.
+It only downloads the lists and PAC files the user adds.
 ```
 
 ## 提交前检查
