@@ -1,11 +1,13 @@
 import { spawn } from "node:child_process";
 import fs, { mkdtempSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import http from "node:http";
+import https from "node:https";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import JSZip from "jszip";
-import { attach, cdp, EDGE, ev, sleep } from "./lib.mjs";
+import { attach, cdp, EDGE, ev, sleep, unpackedId } from "./lib.mjs";
 
 // Usage: node scripts/checks/browser/gloss.mjs [browser binary] [folder for screenshots]
 // Gloss (gloss/dist, build it first with `npm run gloss:build`) in a real browser. A local server plays an
@@ -121,7 +123,7 @@ const html = `<!doctype html><html><head><title>t</title></head><body><h2>Sectio
 
 const files = { "/report.pdf": ["application/pdf", pdf()], "/book.epub": ["application/epub+zip", await epub()], "/subs.srt": ["text/plain", srt], "/note.md": ["text/markdown", md], "/page.html": ["text/html", html] };
 
-const server = http.createServer((q, r) => {
+function handle(q, r) {
   const path = q.url.split("?")[0];
   if (path === "/v1/chat/completions") {
     let body = "";
@@ -145,8 +147,15 @@ const server = http.createServer((q, r) => {
   }
   if (files[path]) return r.writeHead(200, { "Content-Type": files[path][0] }).end(files[path][1]);
   r.writeHead(404).end("no");
-});
+}
+const server = http.createServer(handle);
 await new Promise((ok) => server.listen(PORT, "127.0.0.1", ok));
+// youtube.com is on the browser's HTTPS-only list, so the fake YouTube needs HTTPS: a throwaway self-signed certificate.
+const certDir = mkdtempSync(join(tmpdir(), "browser-ext-gloss-cert-"));
+execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=www.youtube.com", "-addext", "subjectAltName=DNS:www.youtube.com", "-keyout", join(certDir, "k.pem"), "-out", join(certDir, "c.pem")], { stdio: "ignore" });
+const TLS_PORT = PORT + 2;
+const tls = https.createServer({ key: fs.readFileSync(join(certDir, "k.pem")), cert: fs.readFileSync(join(certDir, "c.pem")) }, handle);
+await new Promise((ok) => tls.listen(TLS_PORT, "127.0.0.1", ok));
 
 /* ---------- Browser ---------- */
 
@@ -155,12 +164,13 @@ const bin = process.argv[2] || EDGE;
 const port = 9335;
 const browser = spawn(
   bin,
-  [`--user-data-dir=${dir}`, `--remote-debugging-port=${port}`, "--headless=new", "--no-first-run", "--no-default-browser-check", `--load-extension=${DIST}`, `--disable-extensions-except=${DIST}`, "--window-size=1280,860", `--host-resolver-rules=MAP www.youtube.com 127.0.0.1:${PORT}`, "--autoplay-policy=no-user-gesture-required", "about:blank"],
+  [`--user-data-dir=${dir}`, `--remote-debugging-port=${port}`, "--headless=new", "--no-first-run", "--no-default-browser-check", `--load-extension=${DIST}`, `--disable-extensions-except=${DIST}`, "--window-size=1280,860", `--host-resolver-rules=MAP www.youtube.com 127.0.0.1:${TLS_PORT}`, "--ignore-certificate-errors", "--autoplay-policy=no-user-gesture-required", "about:blank"],
   { stdio: "ignore" },
 );
 const bye = (code) => {
   browser.kill();
   server.close();
+  tls.close();
   process.exit(code);
 };
 process.on("uncaughtException", (e) => {
@@ -185,9 +195,9 @@ c.on((m) => {
 });
 
 const { targetInfos } = await c.send("Target.getTargets");
-const worker = targetInfos.find((t) => t.type === "service_worker" && /^chrome-extension:\/\/[a-p]{32}\/background\.js$/.test(t.url));
-if (!worker) throw new Error("the extension's service worker isn't running");
-const ext = worker.url.split("/").slice(0, 3).join("/");
+// Edge has built-in extensions with a background.js of their own, so find Gloss by its ID.
+const ext = `chrome-extension://${await unpackedId(DIST)}`;
+if (!targetInfos.some((t) => t.type === "service_worker" && t.url === `${ext}/background.js`)) throw new Error("the extension's service worker isn't running");
 
 async function open(url, w = 1280, h = 860) {
   const { targetId } = await c.send("Target.createTarget", { url: "about:blank" });
@@ -387,7 +397,7 @@ check(await until(() => qv("document.querySelector('.gloss-subs .tr')?.textConte
 check(await qv("document.querySelector('.gloss-subs .or')?.textContent") === "Hello from the video", "…original line too", null);
 check(await qv("document.querySelector('video').textTracks[0].mode") === "hidden", "the browser's own subtitles hidden", null);
 
-const yt = await open("http://www.youtube.com/watch?v=abc");
+const yt = await open("https://www.youtube.com/watch?v=abc");
 const qy = (expr) => ev(c, yt.s, expr);
 check(await until(() => qy("document.querySelector('.gloss-subs .tr')?.textContent === '【译】Welcome to the channel'"), 8000), "YouTube: the player's captions translated", await qy("document.querySelector('.gloss-subs')?.innerText"));
 check(await qy("getComputedStyle(document.querySelector('.ytp-caption-window-container')).display") === "none", "YouTube's own captions hidden", null);

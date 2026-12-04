@@ -49,3 +49,10 @@ export async function ev(c, s, expression) {
   if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
   return r.result.value;
 }
+
+/** The ID Chrome gives an unpacked extension: the first 32 hex digits of SHA-256 of its folder's path, as a–p. */
+export async function unpackedId(dir) {
+  const { createHash } = await import("node:crypto");
+  const { realpathSync } = await import("node:fs");
+  return [...createHash("sha256").update(realpathSync(dir)).digest("hex").slice(0, 32)].map((h) => String.fromCharCode(97 + parseInt(h, 16))).join("");
+}
