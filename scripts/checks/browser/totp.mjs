@@ -1,4 +1,4 @@
-import { EDGE, launch, cdp, sleep, serve, attach, ev } from "./lib.mjs";
+import { BROWSER, launch, cdp, sleep, serve, attach, ev } from "./lib.mjs";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 
@@ -7,7 +7,7 @@ import fs from "node:fs";
 const SHOTS = process.argv[3];
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 const srv = await serve();
-const b = await launch(process.argv[2] || EDGE);
+const b = await launch(process.argv[2] || BROWSER);
 process.on("uncaughtException", (e) => { console.log("FAIL", e.message.slice(0, 400)); b.p.kill(); process.exit(1); });
 console.log("#", b.version);
 const c = await cdp(b.ws); await sleep(1500);

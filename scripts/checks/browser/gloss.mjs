@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import JSZip from "jszip";
-import { attach, cdp, EDGE, ev, sleep, unpackedId } from "./lib.mjs";
+import { attach, cdp, BROWSER, ev, sleep, unpackedId } from "./lib.mjs";
 
 // Usage: node scripts/checks/browser/gloss.mjs [browser binary] [folder for screenshots]
 // Gloss (gloss/dist, build it first with `npm run gloss:build`) in a real browser. A local server plays an
@@ -160,7 +160,7 @@ await new Promise((ok) => tls.listen(TLS_PORT, "127.0.0.1", ok));
 /* ---------- Browser ---------- */
 
 const dir = mkdtempSync(join(tmpdir(), "browser-ext-gloss-"));
-const bin = process.argv[2] || EDGE;
+const bin = process.argv[2] || BROWSER;
 const port = 9335;
 const browser = spawn(
   bin,
@@ -195,7 +195,7 @@ c.on((m) => {
 });
 
 const { targetInfos } = await c.send("Target.getTargets");
-// Edge has built-in extensions with a background.js of their own, so find Gloss by its ID.
+// The browser has built-in extensions with a background.js of their own, so find Gloss by its ID.
 const ext = `chrome-extension://${await unpackedId(DIST)}`;
 if (!targetInfos.some((t) => t.type === "service_worker" && t.url === `${ext}/background.js`)) throw new Error("the extension's service worker isn't running");
 

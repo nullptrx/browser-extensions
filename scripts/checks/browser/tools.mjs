@@ -1,11 +1,11 @@
-import { EDGE, launch, cdp, sleep, serve, attach, ev } from "./lib.mjs";
+import { BROWSER, launch, cdp, sleep, serve, attach, ev } from "./lib.mjs";
 import fs from "node:fs";
 
 // Usage: node scripts/checks/browser/tools.mjs [browser binary] [folder for screenshots]
 const SHOTS = process.argv[3];
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 const srv = await serve();
-const b = await launch(process.argv[2] || EDGE, 9333, process.argv.slice(4));
+const b = await launch(process.argv[2] || BROWSER, 9333, process.argv.slice(4));
 process.on("uncaughtException", (e) => { console.log("FAIL", e.message.slice(0, 300)); b.p.kill(); process.exit(1); });
 console.log("#", b.version);
 const c = await cdp(b.ws); await sleep(1500);

@@ -82,7 +82,7 @@ npm test               # 用 Node 跑逻辑检查
 npm run veer:zip       # 打包上架用的 zip 到 veer/release/（toolbelt:zip 同理）
 ```
 
-`npm test` 一共约 3.3 万项检查：规则引擎和它生成的 PAC 脚本在随机地址上逐个对照、每种列表格式、RFC 里的 TOTP 测试向量、各种编解码等。`scripts/checks/browser/` 里的检查会把构建好的扩展装进无界面的 Edge 实际操作；Veer 的检查会启动两个本地代理，核对每个请求真正走了哪里；Gloss 的检查用一个假的 AI 服务，核对发出去的内容和每段译文放的位置。详见 [scripts/checks/README.md](scripts/checks/README.md)。
+`npm test` 一共约 3.3 万项检查：规则引擎和它生成的 PAC 脚本在随机地址上逐个对照、每种列表格式、RFC 里的 TOTP 测试向量、各种编解码等。`scripts/checks/browser/` 里的检查会把构建好的扩展装进无界面的 Chrome for Testing 实际操作；Veer 的检查会启动两个本地代理，核对每个请求真正走了哪里；Gloss 的检查用一个假的 AI 服务，核对发出去的内容和每段译文放的位置。详见 [scripts/checks/README.md](scripts/checks/README.md)。
 
 三个扩展都有中英文界面。新增文案要同时写进中英文两份 `strings.ts`，中文按中文读者的习惯单独写，不逐句翻译。
 

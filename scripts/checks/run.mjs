@@ -1,5 +1,5 @@
 // Runs every *.test.mts in this folder with Node (22.18 or later runs TypeScript directly) and stops at the first failure.
-// The browser checks in ./browser need a built extension and Edge, so they are run by hand (see README.md here).
+// The browser checks in ./browser need a built extension and Chrome for Testing, so they are run by hand (see README.md here).
 import { execFileSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 import { dirname, join } from "node:path";

@@ -6,7 +6,8 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 /** Shared by pages.mjs and tools.mjs: a small server of test documents, a browser with the built extension loaded, and a bare DevTools-protocol client. */
 export const DIST = resolve(dirname(fileURLToPath(import.meta.url)), "../../../toolbelt/dist");
-export const EDGE = "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge";
+/** Chrome for Testing: Google's Chromium build for automation, which (unlike Chrome 137+) still takes --load-extension and doesn't auto-update. */
+export const BROWSER = "/Applications/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing";
 const big = JSON.stringify({ user: { name: "苏", tags: ["a", "b"], id: 12345678901234567890 }, list: Array.from({ length: 250 }, (_, i) => ({ i, ok: i % 2 === 0 })) });
 export function serve(port = 9412) {
   const routes = {

@@ -142,4 +142,4 @@ Translating pictures needs the reviewer's own key for an AI service that reads i
 1. 网站已发布，隐私政策页能打开，而且有 Gloss 一节（中英文）。
 2. `manifest.json` 的 `version` 每次上传都要比上次大。
 3. `npm run gloss:zip` 重新打包；zip 里根目录直接是 `manifest.json`，并且有 `pdfjs/` 文件夹（构建时复制进去的，没有它 PDF 打不开）。
-4. 在正式版 Chrome 里手动加载 `gloss/dist` 试一遍：真实的谷歌翻译、真实的 YouTube 字幕、浏览器自带翻译（目前只在 Edge 里用假服务测过，谷歌接口在 Node 里实测过）。
+4. 在正式版 Chrome 里手动加载 `gloss/dist` 试一遍：真实的谷歌翻译、真实的 YouTube 字幕、浏览器自带翻译（目前只在 Chrome for Testing 里用假服务测过，谷歌接口在 Node 里实测过）。

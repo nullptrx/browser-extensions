@@ -4,7 +4,7 @@ import http from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { attach, cdp, EDGE, ev, sleep } from "./lib.mjs";
+import { attach, cdp, BROWSER, ev, sleep, unpackedId } from "./lib.mjs";
 
 // Usage: node scripts/checks/browser/proxy.mjs [browser binary] [folder for screenshots]
 // The proxy switcher (veer/dist, build it first with `npm run veer:build`) in a real browser: two local
@@ -53,7 +53,7 @@ const servers = [listServer, await proxy("P1", P1), await proxy("P2", P2, "alice
 /* ---------- Browser ---------- */
 
 const dir = mkdtempSync(join(tmpdir(), "browser-ext-veer-"));
-const bin = process.argv[2] || EDGE;
+const bin = process.argv[2] || BROWSER;
 const port = 9334;
 const browser = spawn(bin, [`--user-data-dir=${dir}`, `--remote-debugging-port=${port}`, "--headless=new", "--no-first-run", "--no-default-browser-check", `--load-extension=${DIST}`, `--disable-extensions-except=${DIST}`, "--window-size=1280,860", "about:blank"], { stdio: "ignore" });
 const bye = (code) => {
@@ -82,8 +82,9 @@ c.on((m) => {
 });
 
 const { targetInfos } = await c.send("Target.getTargets");
-// Edge runs service workers of its own built-in extensions too; ours is the one named background.js.
-const worker = targetInfos.find((t) => t.type === "service_worker" && /^chrome-extension:\/\/[a-p]{32}\/background\.js$/.test(t.url));
+// The browser runs service workers of its own built-in extensions too, so find Veer's by its ID.
+const id = await unpackedId(DIST);
+const worker = targetInfos.find((t) => t.type === "service_worker" && t.url === `chrome-extension://${id}/background.js`);
 if (!worker) throw new Error("the extension's service worker isn't running");
 const ext = worker.url.split("/").slice(0, 3).join("/");
 

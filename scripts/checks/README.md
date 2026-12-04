@@ -23,7 +23,9 @@ node --import ./scripts/checks/hooks.mjs scripts/checks/proxy-engine.test.mts
 
 ## In a browser
 
-The scripts in `browser/` start a headless Edge with a built extension loaded (`npm run build` first) and drive it over the DevTools protocol. The browser path argument is optional; empty or `""` means Edge. Chrome 137 and later refuse `--load-extension`, so Chrome can only be checked by loading the extension by hand.
+The scripts in `browser/` start a headless [Chrome for Testing](https://developer.chrome.com/blog/chrome-for-testing) (`/Applications/Google Chrome for Testing.app`) with a built extension loaded (`npm run build` first) and drive it over the DevTools protocol. The browser path argument is optional; empty or `""` means Chrome for Testing. Regular Chrome 137 and later refuse `--load-extension`; Chrome for Testing still takes it and doesn't update itself. The browser runs service workers of its own built-in extensions, so the scripts find ours by its ID (`unpackedId` in `lib.mjs`), which comes from the folder path.
+
+To install it or move to a newer version: download `mac-arm64` from https://googlechromelabs.github.io/chrome-for-testing/ (the Stable row), unzip with `ditto -x -k`, and copy the app to `/Applications`. Its Mac build is only signed ad hoc, so `codesign --verify` complains; that's expected.
 
 ```bash
 node scripts/checks/browser/proxy.mjs  [browser] [screenshot folder]   # Veer: assertions, ends with "all passed"

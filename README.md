@@ -82,7 +82,7 @@ npm test               # the logic checks, in Node
 npm run veer:zip       # a zip for the stores in veer/release/ (toolbelt:zip likewise)
 ```
 
-`npm test` runs about 33,000 checks: the rule engine against its generated PAC script on random addresses, every list format, the TOTP test vectors from the RFCs, the codecs and more. The checks in `scripts/checks/browser/` load the built extensions into a headless Edge and drive them; Veer's starts two local proxies and confirms where each request actually went; Gloss's runs a fake AI service and checks what was sent and where each translation landed. See [scripts/checks/README.md](scripts/checks/README.md).
+`npm test` runs about 33,000 checks: the rule engine against its generated PAC script on random addresses, every list format, the TOTP test vectors from the RFCs, the codecs and more. The checks in `scripts/checks/browser/` load the built extensions into a headless Chrome for Testing and drive them; Veer's starts two local proxies and confirms where each request actually went; Gloss's runs a fake AI service and checks what was sent and where each translation landed. See [scripts/checks/README.md](scripts/checks/README.md).
 
 All three are in English and Chinese. New text goes into both `strings.ts` files, with the Chinese written for Chinese readers rather than translated line by line.
 

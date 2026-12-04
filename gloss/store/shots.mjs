@@ -1,6 +1,6 @@
 // Store images for Gloss: screenshots (1280×800) and promo tiles (440×280, 1400×560), in English and Chinese.
 // Usage: npm run gloss:build && node --import ./scripts/checks/hooks.mjs gloss/store/shots.mjs [browser binary]
-// Loads gloss/dist in a headless Edge. A local server stands in for an OpenAI-compatible service and answers from
+// Loads gloss/dist in a headless Chrome for Testing. A local server stands in for an OpenAI-compatible service and answers from
 // hand-written translations below, so the pictures show real text. The English pictures translate a French page
 // into English, the Chinese ones an English page into Chinese. Output: gloss/store/images/.
 import { spawn } from "node:child_process";
@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import JSZip from "jszip";
-import { attach, cdp, EDGE, ev, sleep, unpackedId } from "../../scripts/checks/browser/lib.mjs";
+import { attach, cdp, BROWSER, ev, sleep, unpackedId } from "../../scripts/checks/browser/lib.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DIST = resolve(HERE, "../dist");
@@ -146,7 +146,7 @@ await new Promise((ok) => server.listen(PORT, "127.0.0.1", ok));
 
 const port = 9338;
 const browser = spawn(
-  process.argv[2] || EDGE,
+  process.argv[2] || BROWSER,
   [`--user-data-dir=${mkdtempSync(join(tmpdir(), "browser-ext-gloss-shots-"))}`, `--remote-debugging-port=${port}`, "--headless=new", "--no-first-run", `--load-extension=${DIST}`, `--disable-extensions-except=${DIST}`, "about:blank"],
   { stdio: "ignore" },
 );

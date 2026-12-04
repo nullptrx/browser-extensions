@@ -37,5 +37,6 @@ npm run veer:zip       # veer/release/veer-<版本>.zip
 - 存储键：Toolbelt 用 `chrome.storage.sync`（三项设置）和 localStorage 的 `toolbelt.*`；Veer 用 `chrome.storage.local` 的 `state` 和 `list:<id>`，开发服务器下是 localStorage 的 `veer.*`；Gloss 用 `chrome.storage.local` 的 `settings`（开发服务器下是 localStorage 的 `gloss.settings`），译文缓存在 IndexedDB 的 `gloss-cache`。改结构要考虑已安装用户的旧数据（`veer/src/core/model.ts`、`gloss/src/core/settings.ts` 的 `normalise`）。
 - Gloss 的谷歌免费接口（`translate.googleapis.com/translate_a/t`）不是正式 API，随时可能变；微软的免费接口已经停了，所以微软要用户自己的 Azure 密钥。
 - Veer 的规则逻辑同时存在两份：`engine.ts` 里的 `route()` 和生成到 PAC 脚本里的 ES5 运行时。改一边必须改另一边，`proxy-engine.test.mts` 会在随机地址上对照两者。
-- 正式版 Chrome（137 起）不接受 `--load-extension`，浏览器检查默认用 Edge。
+- 正式版 Chrome（137 起）不接受 `--load-extension`，浏览器检查用 Chrome for Testing（`/Applications/Google Chrome for Testing.app`，谷歌给自动化测试出的 Chromium 版本，不自动更新）。不再用 Edge。
+- 用户自己手动测试用 `/Applications/Chrome 扩展测试.app`：它用 `--load-extension` 带上三个 `dist/` 打开 Chrome for Testing（日常配置文件，扩展的设置会保留）。改完代码 `npm run build` 后在 chrome://extensions 点重新加载即可，不要卸载或删掉这几个扩展。
 - 本机 shell 是 zsh，`for x in $var` 不会按空格拆分。
