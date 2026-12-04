@@ -9,12 +9,13 @@
  */
 import { answerOf, hostOf, route, toPac, type Plan } from "./core/engine";
 import { DIRECT, findProfile, initialState, SYSTEM, type FixedProfile, type Profile, type State } from "./core/model";
-import { countHit, freshLog, hostOfUrl, noteFailure, noteRequest, tabKey, type Hits, type TabLog } from "./core/traffic";
+import { countHit, failureOf, freshLog, hostOfUrl, noteFailure, noteRequest, tabKey, type Hits, type TabLog } from "./core/traffic";
+import { GREY, iconImages, type Look } from "./icon";
 import { addError, inExtension, loadHits, loadState, loadTemp, onSession, onStored, planFor, refreshAll, saveState, sessionGet, sessionRemove, sessionSet } from "./store";
 
 const ALARM = "refresh";
 
-/** The state and switch plan last applied, for the badge. Rebuilt when the worker wakes up. */
+/** The state and switch plan last applied, for the toolbar icon. Rebuilt when the worker wakes up. */
 let current: { state: State; plan: Plan | null } | null = null;
 
 async function ensureCurrent() {
@@ -50,7 +51,7 @@ async function apply() {
   current = { state, plan };
   await chrome.proxy.settings.set({ value: proxyValue(state, plan), scope: "regular" });
   await scheduleRefresh(state);
-  await badgeAll();
+  await paintAll();
 }
 
 /** Several storage writes in a row (an import, a list update) apply once. */
@@ -72,7 +73,7 @@ async function scheduleRefresh(state: State) {
   if (old?.periodInMinutes !== period) await chrome.alarms.create(ALARM, { delayInMinutes: 1, periodInMinutes: period });
 }
 
-/* ---------- Badge ---------- */
+/* ---------- Toolbar icon ---------- */
 
 /** Where requests to a URL end up: a fixed proxy, a PAC profile, or DIRECT. */
 function destination(state: State, plan: Plan | null, url: string): Profile | typeof DIRECT {
@@ -86,28 +87,47 @@ function destination(state: State, plan: Plan | null, url: string): Profile | ty
   return state.profiles.find((q): q is FixedProfile => q.kind === "fixed" && answerOf(q) === d.answer) ?? DIRECT;
 }
 
-const initial = (name: string) => [...name.trim()][0]?.toUpperCase() ?? "";
+/** The brand coin, for when the icon isn't coloured by state. */
+const PLAIN: Look = { kind: "proxy", color: "#2b7de9" };
 
-async function badge(tabId: number | undefined, url: string) {
-  const { state, plan } = await ensureCurrent();
-  const active = state.active === DIRECT ? "Direct" : state.active === SYSTEM ? "System" : findProfile(state, state.active)?.name ?? "System";
+/** How the toolbar icon looks for a tab showing `url` (see icon.ts). */
+function lookOf(state: State, plan: Plan | null, url: string, error: boolean): Look {
+  if (!state.options.badge) return PLAIN;
+  const active = findProfile(state, state.active);
+  if (state.active === DIRECT) return { kind: "direct", color: GREY, error };
+  if (!active) return { kind: "system", color: GREY, error };
   const to = destination(state, plan, url);
-  const show = state.options.badge && to !== DIRECT && state.active !== SYSTEM;
-  const text = show && typeof to !== "string" ? initial(to.name) : "";
-  const title = `${chrome.runtime.getManifest().short_name ?? "Veer"}: ${active}${typeof to !== "string" && to.id !== state.active ? ` → ${to.name}` : ""}`;
+  const color = to === DIRECT ? GREY : to.color;
+  if (active.kind === "switch") return { kind: "auto", color, ring: active.color, error };
+  return { kind: "proxy", color, error };
+}
+
+/** Whether a request from the tab's current page couldn't reach the proxy. */
+const proxyFailed = (log: TabLog | null | undefined) => !!log && Object.values(log.hosts).some((h) => h.error && failureOf(h.error) === "proxy");
+
+async function paint(tabId: number | undefined, url: string) {
+  const { state, plan } = await ensureCurrent();
+  const name = (id: string) => (id === DIRECT ? "Direct" : id === SYSTEM ? "System" : findProfile(state, id)?.name ?? "System");
+  const to = destination(state, plan, url);
+  const title = `${chrome.runtime.getManifest().short_name ?? "Veer"}: ${name(state.active)}${typeof to !== "string" && to.id !== state.active ? ` → ${to.name}` : ""}`;
+  const error = tabId !== undefined && proxyFailed(logs.get(tabId));
   const target = tabId === undefined ? {} : { tabId };
-  await chrome.action.setBadgeText({ ...target, text });
-  if (typeof to !== "string") {
-    await chrome.action.setBadgeBackgroundColor({ ...target, color: to.color });
-    await chrome.action.setBadgeTextColor({ ...target, color: "#ffffff" });
-  }
+  await chrome.action.setIcon({ ...target, imageData: iconImages(lookOf(state, plan, url, error)) });
+  // Earlier versions showed the profile's first letter here.
+  await chrome.action.setBadgeText({ ...target, text: "" });
   await chrome.action.setTitle({ ...target, title });
 }
 
-async function badgeAll() {
-  await badge(undefined, "");
+async function paintAll() {
+  await paint(undefined, "");
   const tabs = await chrome.tabs.query({});
-  await Promise.all(tabs.map((t) => (t.id === undefined ? null : badge(t.id, t.url ?? "").catch(() => {}))));
+  await Promise.all(tabs.map((t) => (t.id === undefined ? null : paint(t.id, t.url ?? "").catch(() => {}))));
+}
+
+/** Paints a tab again with its current address (after a proxy failure shows up or clears). */
+async function repaint(tabId: number) {
+  const tab = await chrome.tabs.get(tabId).catch(() => null);
+  if (tab) await paint(tabId, tab.url ?? "");
 }
 
 /* ---------- Proxy logins ---------- */
@@ -170,6 +190,7 @@ function onRequest(d: chrome.webRequest.OnBeforeRequestDetails): undefined {
   if (!host) return undefined;
   later(async () => {
     let log = d.type === "main_frame" ? null : await logOf(d.tabId);
+    if (d.type === "main_frame" && proxyFailed(logs.get(d.tabId))) later(() => repaint(d.tabId));
     if (!log) {
       // A new page, or a tab whose page started before the extension did.
       log = freshLog(d.type === "main_frame" ? d.url : "");
@@ -194,6 +215,7 @@ function onFailure(d: chrome.webRequest.OnErrorOccurredDetails) {
     if (log && noteFailure(log, d.url, d.error)) {
       dirty.add(d.tabId);
       flushSoon();
+      if (failureOf(d.error) === "proxy") await repaint(d.tabId);
     }
   });
 }
@@ -233,7 +255,7 @@ if (inExtension) {
   });
 
   chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
-    if (info.url || info.status === "loading") badge(tabId, tab.url ?? "").catch(() => {});
+    if (info.url || info.status === "loading") paint(tabId, tab.url ?? "").catch(() => {});
   });
 
   chrome.proxy.onProxyError.addListener((e) => {

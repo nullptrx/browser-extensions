@@ -30,7 +30,7 @@ RULE LISTS
 
 EVERYDAY USE
 • The popup shows which profile the current site uses and which rule sent it there. Add a rule for the site in two clicks.
-• The toolbar icon shows the letter of the proxy the current tab goes through.
+• The toolbar icon takes the colour of the proxy the current tab goes through, and turns grey when it goes direct.
 • Test any address in the options page to see exactly which rule matches.
 • Proxy logins are filled in automatically.
 
@@ -63,7 +63,7 @@ Veer：一键切换浏览器代理，或者按网站自动选代理。
 
 日常使用
 • 弹窗里能看到当前网站走哪个情景模式、命中了哪条规则，两下就能给当前网站加规则。
-• 工具栏图标显示当前标签页所走代理的首字母。
+• 工具栏图标随当前标签页变色：走哪个代理就是哪个代理的颜色，直连是灰色。
 • 在设置页里输入任意网址，测试它命中哪条规则。
 • 代理需要登录时自动填写用户名和密码。
 

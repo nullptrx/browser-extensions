@@ -208,16 +208,17 @@ for (const [url, want] of cases) {
 await visit("https://secure.a.test/path");
 check(seen.includes("P1 CONNECT secure.a.test:443"), "switch: https to a.test tunnels through P1", seen);
 
-// The badge shows the letter of the proxy the tab goes to.
+// The toolbar icon is painted for each tab (setIcon, then the title, so the title shows the painting worked).
 await visit("http://www.a.test/badge");
 const badgeTab = await store("chrome.tabs.query({}).then(ts => ts.find(t => (t.url||'').includes('www.a.test'))?.id ?? -1)");
 await sleep(300);
+const title = await store(`chrome.action.getTitle({ tabId: ${badgeTab} })`);
 const badge = await store(`chrome.action.getBadgeText({ tabId: ${badgeTab} })`);
-check(badge === "P", "badge: tab on a.test shows P (Proxy one)", badge);
+check(title === "Veer: Auto → Proxy one" && badge === "", "toolbar: tab on a.test is painted as going to Proxy one", [title, badge]);
 await visit("http://other.test/");
 await sleep(300);
-const badge2 = await store(`chrome.action.getBadgeText({ tabId: ${badgeTab} })`);
-check(badge2 === "", "badge: tab going direct has no badge", badge2);
+const title2 = await store(`chrome.action.getTitle({ tabId: ${badgeTab} })`);
+check(title2 === "Veer: Auto", "toolbar: tab going direct is painted as direct", title2);
 
 /* ---------- What a tab requested, rule hits and temporary rules ---------- */
 

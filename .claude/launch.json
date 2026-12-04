@@ -1,6 +1,25 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "veer", "runtimeExecutable": "npm", "runtimeArgs": ["run", "veer:dev"], "port": 5181 }
+    {
+      "name": "veer",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "veer:dev"
+      ],
+      "port": 5181
+    },
+    {
+      "name": "2140s-preview",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "../2140s",
+        "run",
+        "preview"
+      ],
+      "port": 8788
+    }
   ]
 }

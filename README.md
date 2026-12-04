@@ -24,7 +24,7 @@ Switches your browser's proxy in one click, or picks a proxy for each site by ru
 - **Profiles**: a proxy server (HTTP, HTTPS, SOCKS5, SOCKS4) with addresses that skip it; a PAC script from an address or written inline; an auto switch profile with rules; direct; system.
 - **Rules**: domain, host wildcard, keyword, regular expression, URL wildcard or regex, IP range, and subscribed rule lists, checked from the top.
 - **Rule lists**: Clash rules and rule providers, AutoProxy / GFWList (plain or Base64), SwitchyOmega rule lists and plain domain lists, updated on a schedule. Each Clash policy can go to its own profile. Domain rules are compiled into hash tables inside the generated PAC script, so a 100,000-line list costs the same per request as a short one (about 4 µs).
-- **Explained**: the popup shows which rule sent the current site where; the options page tests any address; the toolbar icon shows the letter of the proxy the tab goes through.
+- **Explained**: the popup shows which rule sent the current site where; the options page tests any address; the toolbar icon takes the colour of the proxy the tab goes through (grey when direct).
 - **Proxy logins** are answered automatically, once per request.
 - **SwitchyOmega / ZeroOmega backups** can be imported; anything that can't carry over exactly is listed.
 
