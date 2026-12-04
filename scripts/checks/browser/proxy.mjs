@@ -219,6 +219,32 @@ await sleep(300);
 const badge2 = await store(`chrome.action.getBadgeText({ tabId: ${badgeTab} })`);
 check(badge2 === "", "badge: tab going direct has no badge", badge2);
 
+/* ---------- What a tab requested, rule hits and temporary rules ---------- */
+
+await visit("http://other.test/log");
+await sleep(600);
+const tabLog = await store(`chrome.storage.session.get('tab:${badgeTab}').then(r => r['tab:${badgeTab}'])`);
+check(tabLog?.page === "other.test" && tabLog.hosts["other.test"]?.n >= 1 && tabLog.hosts["other.test"].bad >= 1, "log: the tab's hosts and failures are kept in memory", tabLog);
+const hitCounts = await store("chrome.storage.session.get('hits').then(r => r.hits ?? {})");
+// The Clash list ends with MATCH,DIRECT, so rule 4 decides everything the earlier rules don't.
+check(hitCounts["auto|r1"] >= 2 && hitCounts["auto|r2"] >= 1 && hitCounts["auto|r4"] >= 4 && !hitCounts["auto|r3"], "hits: each rule counts the requests it decided", hitCounts);
+
+/** Sets the temporary rules and waits for the worker to apply them. */
+async function useTemp(temp) {
+  const before = await setting();
+  await store(`chrome.storage.session.set({ temp: ${JSON.stringify(temp)} })`);
+  for (let i = 0; i < 20 && (await setting()) === before; i++) await sleep(100);
+  await sleep(150);
+}
+await useTemp({ auto: [{ id: "t1", on: true, type: "domain", pattern: "other.test", target: "p1", note: "" }] });
+got = await visit("http://other.test/");
+check(got === "P1 other.test/", "temporary rule: other.test now goes through P1", got);
+const savedRules = await store("chrome.storage.local.get('state').then(({state}) => state.profiles.find(p => p.id === 'auto').rules.length)");
+check(savedRules === 4, "temporary rule: the saved profile is untouched", savedRules);
+await useTemp({});
+got = await visit("http://other.test/");
+check(got === "failed", "temporary rule: gone once removed", got);
+
 /* ---------- PAC script profile ---------- */
 
 const pac = { id: "pac", kind: "pac", name: "Script", color: "#c256a8", source: "script", url: "", script: `function FindProxyForURL(url, host) { return dnsDomainIs(host, ".pac.test") ? "PROXY 127.0.0.1:${P1}" : "DIRECT"; }`, fetched: "", fetchedAt: 0, error: "" };
@@ -260,6 +286,12 @@ const popup = await open(`${ext}/popup.html`, 360, 640);
 const popText = await ev(c, popup.s, "document.body.innerText");
 check(/Proxy one/.test(popText) && /Auto/.test(popText) && /Direct/.test(popText), "popup lists the profiles", popText.slice(0, 200));
 await shot(popup.s, "popup");
+// The popup opened for the tab whose last page (site-a.test, through the proxy that was down) failed.
+const logPopup = await open(`${ext}/popup.html?url=${encodeURIComponent("http://site-a.test/")}&tab=${badgeTab}`, 360, 640);
+const logText = await ev(c, logPopup.s, "document.body.innerText");
+check(/On this page/.test(logText) && /site-a\.test/.test(logText) && /Proxy unreachable/.test(logText), "popup: the page's failed hosts are listed", logText.slice(0, 400));
+await shot(logPopup.s, "popup-log");
+await c.send("Target.closeTarget", { targetId: logPopup.targetId });
 // Switch to Proxy one from the popup.
 await ev(c, popup.s, "[...document.querySelectorAll('[role=radio]')].find(b => /Proxy one/.test(b.innerText)).click()");
 await sleep(600);
@@ -268,12 +300,21 @@ check(await mode("fixed_servers"), "popup: clicking a profile switches to it", n
 await c.send("Page.navigate", { url: `${ext}/options.html#profile/auto` }, opt.s);
 await sleep(1200);
 const optText = await ev(c, opt.s, "document.body.innerText");
-check(/Rules/.test(optText) && /Everything else/.test(optText), "options: the auto switch editor shows", optText.slice(0, 200));
-await ev(c, opt.s, `(() => { const i = document.querySelector('input[placeholder^="https://www.example"]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, 'http://cdn.b.test/'); i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+check(/Pattern/.test(optText) && /Hits/.test(optText) && /Everything else/.test(optText), "options: the auto switch editor shows", optText.slice(0, 200));
+const typeIn = (sel, v) => `(() => { const i = document.querySelector(${JSON.stringify(sel)}); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, ${JSON.stringify(v)}); i.dispatchEvent(new Event('input', { bubbles: true })); })()`;
+const search = 'input[placeholder^="Search rules"]';
+await ev(c, opt.s, typeIn(search, "http://cdn.b.test/"));
 await sleep(500);
-const explain = await ev(c, opt.s, "document.body.innerText");
-check(/Goes to\s*Locked/.test(explain) && /clash: b\.test → Locked/.test(explain), "options: testing an address explains the rule", explain.slice(explain.indexOf("Test an address"), explain.indexOf("Test an address") + 200));
+const explain = await ev(c, opt.s, "document.querySelector('.rules').parentElement.innerText");
+check(/Goes to\s*Locked/.test(explain) && /Rule 4 · clash: b\.test → Locked/.test(explain), "options: testing an address explains the rule", explain.slice(0, 200));
+const hitRow = await ev(c, opt.s, "document.querySelectorAll('.rules tr.hit').length");
+check(hitRow === 1, "options: the rule that matched is marked", hitRow);
 await shot(opt.s, "options-switch", true);
+await ev(c, opt.s, typeIn(search, "sub"));
+await sleep(300);
+const filtered = await ev(c, opt.s, "[...document.querySelectorAll('.rules input[aria-label=Pattern]')].map(i => i.value)");
+check(JSON.stringify(filtered) === JSON.stringify(["**.sub.test"]), "options: words in the box filter the rules", filtered);
+await ev(c, opt.s, typeIn(search, ""));
 await c.send("Page.navigate", { url: `${ext}/options.html#lists` }, opt.s);
 await sleep(1000);
 await shot(opt.s, "options-lists", true);
@@ -287,6 +328,8 @@ const setInput = (sel, v) => `(() => { const i = document.querySelector(${JSON.s
 const clickText = (re) => `(() => { const b = [...document.querySelectorAll('button')].find(b => ${re}.test(b.innerText.trim())); if (!b) throw new Error('no button ${re}'); b.click(); })()`;
 await c.send("Page.navigate", { url: `${ext}/options.html#lists` }, opt.s);
 await sleep(900);
+await ev(c, opt.s, clickText(/^\+ Add$/));
+await sleep(200);
 await ev(c, opt.s, setInput('input[placeholder="https://…/rules.yaml"]', `http://127.0.0.1:${LISTS}/gfw.txt`));
 await sleep(200);
 await ev(c, opt.s, clickText(/^Add the list$/));

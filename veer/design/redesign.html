@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>Veer 改版效果图</title>
+<style>
+  :root {
+    --background: #f7f7f5; --foreground: #171717; --muted: #62666b; --faint: #9a9ea3; --line: #e4e4e0; --card: #ffffff;
+    --button: #111111; --button-fg: #ffffff;
+    --well: color-mix(in srgb, var(--foreground) 4%, transparent);
+    --hover: color-mix(in srgb, var(--foreground) 3.5%, transparent);
+    --red: #c8382d; --green: #2f9c5c; --blue: #2b7de9;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    color-scheme: light dark;
+  }
+  :root.dark { --background: #0e0f10; --foreground: #ededed; --muted: #9a9ea3; --faint: #6c7075; --line: #26282b; --card: #16181a; --button: #f2f2f2; --button-fg: #111; --red: #f0685d; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: color-mix(in srgb, var(--background) 93%, var(--foreground)); color: var(--foreground); font: 12.5px/1.45 var(--sans); -webkit-font-smoothing: antialiased; }
+  .page { max-width: 1180px; margin: 0 auto; padding: 40px 32px 80px; display: flex; flex-direction: column; gap: 52px; }
+  h1 { font-size: 22px; margin: 0 0 6px; letter-spacing: -.01em; }
+  h2 { font-size: 14px; margin: 0 0 16px; font-weight: 600; color: var(--muted); }
+  .lead { color: var(--muted); margin: 0; font-size: 13.5px; }
+  .mono { font-family: var(--mono); }
+  .muted { color: var(--muted); }
+  .faint { color: var(--faint); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; display: inline-block; }
+  .chev { display: inline-block; width: 4.5px; height: 4.5px; border-right: 1.3px solid currentColor; border-bottom: 1.3px solid currentColor; transform: rotate(45deg) translateY(-2px); opacity: .45; margin-left: 3px; }
+  .gear { width: 15px; height: 15px; color: var(--muted); }
+
+  /* frames + notes */
+  .stage { display: flex; gap: 32px; align-items: flex-start; flex-wrap: wrap; }
+  .frame { background: var(--background); border-radius: 12px; box-shadow: 0 0 0 1px var(--line), 0 16px 44px -22px rgb(0 0 0 / .28); overflow: hidden; }
+  .caption { margin-top: 10px; font-size: 11.5px; color: var(--muted); }
+  .notes { flex: 1; min-width: 240px; max-width: 330px; display: flex; flex-direction: column; gap: 12px; padding-top: 4px; }
+  .note { display: flex; gap: 9px; }
+  .note b, .pin { display: inline-flex; width: 16px; height: 16px; border-radius: 50%; background: var(--blue); color: #fff; font-size: 10px; font-weight: 600; align-items: center; justify-content: center; flex-shrink: 0; }
+  .note p { margin: 0; font-size: 12.5px; font-weight: 500; }
+  .note p span { display: block; color: var(--muted); font-weight: 400; margin-top: 2px; line-height: 1.5; }
+  .pin { position: absolute; box-shadow: 0 0 0 2px var(--background); z-index: 2; }
+
+  /* small controls */
+  .btn { border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; font-size: 11.5px; white-space: nowrap; color: var(--foreground); }
+  .btn.dark { background: var(--button); color: var(--button-fg); border-color: var(--button); }
+  .link { color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+  .pick { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .seg { display: inline-flex; gap: 1px; background: var(--well); border-radius: 7px; padding: 2px; }
+  .seg span { border-radius: 5px; padding: 1px 8px; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+  .seg span.on { background: var(--card); color: var(--foreground); box-shadow: 0 0 0 .5px var(--line), 0 1px 2px rgb(0 0 0 / .06); }
+  .err { color: var(--red); font-size: 11px; white-space: nowrap; }
+  .check { width: 13px; height: 13px; border-radius: 3.5px; background: var(--button); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; vertical-align: middle; }
+  .check::after { content: ""; width: 6px; height: 3.5px; border-left: 1.4px solid var(--button-fg); border-bottom: 1.4px solid var(--button-fg); transform: rotate(-45deg) translate(.5px, -.5px); }
+  .check.off { background: none; box-shadow: inset 0 0 0 1.3px var(--faint); }
+  .check.off::after { display: none; }
+
+  /* popup */
+  .popup { width: 320px; padding: 10px; display: flex; flex-direction: column; gap: 10px; position: relative; }
+  .phead { display: flex; justify-content: space-between; align-items: center; padding: 2px 4px 0; }
+  .brand { display: flex; align-items: center; gap: 7px; font-weight: 600; font-size: 13px; }
+  .logo { width: 18px; height: 18px; border-radius: 5px; background: linear-gradient(145deg, #6aaeff, #2b6fe0); }
+  .site { background: var(--card); border-radius: 10px; box-shadow: 0 0 0 1px var(--line); padding: 9px 11px 8px; display: flex; flex-direction: column; gap: 3px; }
+  .site .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .site .host { font-family: var(--mono); font-size: 12.5px; font-weight: 500; }
+  .site .to { display: inline-flex; align-items: center; gap: 5px; font-weight: 500; font-size: 12.5px; padding: 2px 4px 2px 8px; border-radius: 6px; background: var(--well); }
+  .why { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; white-space: nowrap; }
+  .group { display: flex; flex-direction: column; }
+  .ghead { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--faint); padding: 0 6px 3px; }
+  .mode { display: flex; align-items: center; gap: 9px; height: 28px; padding: 0 6px; border-radius: 7px; font-size: 12.5px; }
+  .mode { position: relative; }
+  .mode.on { background: color-mix(in srgb, var(--c, var(--foreground)) 10%, transparent); font-weight: 500; }
+  .mode.on::before, .nav a.on::before { content: ""; position: absolute; left: 0; top: 7px; bottom: 7px; width: 2.5px; border-radius: 2px; background: var(--c, var(--foreground)); }
+  .mode .sum { margin-left: auto; font-size: 11px; color: var(--faint); font-family: var(--mono); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; }
+  .mode .tick { color: var(--foreground); font-size: 11px; margin-left: 2px; }
+  .sep { height: 1px; background: var(--line); margin: 3px 6px; }
+  .req { display: flex; align-items: center; gap: 8px; height: 24px; padding: 0 6px; font-size: 11.5px; border-radius: 6px; }
+  .req .h { font-family: var(--mono); font-size: 11.5px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .req .h.bad { color: var(--red); }
+  .req .t { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 11px; white-space: nowrap; }
+  .foot { display: flex; justify-content: space-between; align-items: center; padding: 4px 6px 0; }
+  .back { display: flex; align-items: center; gap: 6px; padding: 2px 4px 0; font-size: 12.5px; font-weight: 600; }
+  .back i { font-style: normal; color: var(--muted); font-weight: 400; font-size: 15px; line-height: 1; }
+
+  /* options */
+  .opts { width: 1060px; display: flex; gap: 26px; padding: 24px 26px 26px; position: relative; }
+  .side { width: 184px; flex-shrink: 0; display: flex; flex-direction: column; gap: 16px; }
+  .nav { display: flex; flex-direction: column; gap: 1px; }
+  .nav a { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 9px; border-radius: 7px; font-size: 12.5px; color: inherit; text-decoration: none; }
+  .nav a { position: relative; }
+  .nav a.on { background: color-mix(in srgb, var(--c, var(--foreground)) 8%, transparent); font-weight: 500; }
+  .nav a .r { margin-left: auto; width: 5px; height: 5px; border-radius: 50%; background: var(--green); }
+  .nav p { margin: 0 0 3px; padding: 0 9px; font-size: 11px; color: var(--faint); }
+  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+  .ph { display: flex; align-items: center; gap: 9px; height: 30px; }
+  .ph .title { font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
+  .swatch { width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 2.5px var(--background), 0 0 0 3.5px var(--line); }
+  .state { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--green); }
+  .state::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .test { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--hover); }
+  .test .in { flex: 1; font-family: var(--mono); font-size: 12px; }
+  .test .out { display: flex; align-items: center; gap: 6px; font-size: 12px; white-space: nowrap; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-weight: 400; font-size: 11px; color: var(--faint); padding: 8px 8px 5px; }
+  td { padding: 0 8px; height: 32px; border-top: 1px solid var(--line); vertical-align: middle; white-space: nowrap; }
+  th:first-child, td:first-child { padding-left: 12px; }
+  th:last-child, td:last-child { padding-right: 12px; }
+  tr.sub td { height: 26px; border-top: none; }
+  tr.hit td { background: color-mix(in srgb, var(--blue) 6%, transparent); }
+  tr.hit td:first-child { box-shadow: inset 2px 0 0 var(--blue); }
+  tr.off td > * { opacity: .42; }
+  tr.last td { height: 36px; background: var(--hover); }
+  td.pat { font-family: var(--mono); font-size: 12px; width: 100%; }
+  td.act { color: var(--faint); font-size: 13px; }
+  .grip { color: var(--faint); opacity: .7; font-size: 10px; letter-spacing: -2px; }
+  .count { font-family: var(--sans); font-size: 11px; color: var(--faint); margin-left: 8px; }
+  .hit-tag { font-family: var(--sans); font-size: 10.5px; color: var(--blue); margin-left: 8px; }
+  .li { display: flex; align-items: center; gap: 14px; height: 46px; padding: 0 14px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--muted); }
+  .li:first-child { border-top: none; }
+  .li .nm { color: var(--foreground); font-weight: 500; font-size: 12.5px; }
+  .li .u { font-family: var(--mono); font-size: 11px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .li .c { white-space: nowrap; text-align: right; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><symbol id="gear" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Z M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></symbol></svg>
+<style>
+  .lang { position: sticky; top: 12px; z-index: 5; align-self: flex-end; margin-bottom: -40px; }
+  .lang .seg span { cursor: pointer; padding: 2px 12px; font-size: 12px; }
+  .copy { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .copy th { padding: 9px 14px 7px; border-bottom: 1px solid var(--line); }
+  .copy td { height: auto; padding: 7px 14px; border-top: 1px solid var(--line); white-space: normal; font-size: 12px; vertical-align: top; }
+  .copy td.where { color: var(--muted); width: 120px; }
+  .copy s { color: var(--faint); text-decoration-color: color-mix(in srgb, var(--faint) 60%, transparent); margin-right: 6px; }
+  .copy tr:first-child td { border-top: none; }
+  .req.grp .h { font-weight: 500; }
+  .req.child { padding-left: 24px; }
+  .req.child .h { color: var(--muted); }
+  .req.child .h.bad { color: var(--red); }
+  .req .n { font-size: 10.5px; color: var(--faint); font-variant-numeric: tabular-nums; min-width: 16px; text-align: right; }
+  .tw { color: var(--faint); font-size: 11px; width: 8px; display: inline-block; transition: transform .15s; }
+  .tw.open { transform: rotate(90deg); }
+  .here { font-size: 10px; color: var(--faint); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; line-height: 14px; white-space: nowrap; }
+  .menu { position: absolute; width: 196px; background: var(--card); border-radius: 9px; padding: 4px; box-shadow: 0 0 0 1px var(--line), 0 10px 28px -8px rgb(0 0 0 / .28); z-index: 3; }
+  .mh { font-family: var(--mono); font-size: 10.5px; color: var(--faint); padding: 4px 8px 3px; }
+  .mi { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 8px; border-radius: 6px; font-size: 12px; }
+  .mi.hov { background: var(--hover); }
+  .mi .tick { margin-left: auto; font-size: 11px; }
+  .msep { height: 1px; background: var(--line); margin: 4px 6px; }
+  th { white-space: nowrap; }
+  td.hits { text-align: right; font-variant-numeric: tabular-nums; font-size: 11.5px; color: var(--muted); }
+  tr.tmp td { background: color-mix(in srgb, #e0a03a 7%, transparent); }
+  .tmptag { font-family: var(--sans); font-size: 10.5px; color: #b77d1c; margin-left: 8px; }
+</style>
+<svg width="0" height="0" style="position:absolute"><symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m15.5 15.5 5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol></svg>
+<div class="page">
+
+  <div class="lang" style="display:flex;gap:8px"><div class="seg" id="theme"><span data-m="light" class="on">浅色</span><span data-m="dark">深色</span></div><div class="seg" id="lang"><span data-l="zh" class="on">中文</span><span data-l="en">English</span></div></div>
+
+  <header>
+    <h1>Veer 改版效果图 · 第四版</h1>
+    <p class="lead">这一版加了三样：本页域名按网站分组、临时规则、规则搜索和命中次数。右上角切换语言和深浅色。</p>
+  </header>
+
+  <!-- ========== POPUP ========== -->
+  <section>
+    <h2>弹出窗口</h2>
+    <div class="stage">
+
+      <div>
+        <div class="frame">
+          <div class="popup">
+            <div class="phead">
+              <span class="brand"><span class="logo"></span>Veer</span>
+              <svg class="gear"><use href="#gear" /></svg>
+            </div>
+
+            <div style="position:relative">
+              <span class="pin" style="left:-6px;top:-6px">1</span>
+              <div class="site">
+                <div class="top">
+                  <span class="host">github.com</span>
+                  <span class="to"><span class="dot" style="background:var(--blue)"></span>Clash<span class="chev"></span></span>
+                </div>
+                <div class="why">
+                  <span data-t="why"></span>
+                  <span><span data-t="scope"></span> <span style="color:var(--foreground)">github.com</span><span class="chev"></span></span>
+                </div>
+              </div>
+            </div>
+
+            <div class="group" style="position:relative">
+              <span class="pin" style="right:-6px;top:-4px">2</span>
+              <div class="ghead"><span data-t="profiles"></span></div>
+              <div class="mode" style="--c:#8a8f98"><span class="dot" style="background:#8a8f98"></span><span data-t="direct"></span></div>
+              <div class="mode" style="--c:#5f6b7a"><span class="dot" style="background:#5f6b7a"></span><span data-t="system"></span></div>
+              <div class="sep"></div>
+              <div class="mode" style="--c:var(--blue)"><span class="dot" style="background:var(--blue)"></span>Clash<span class="sum">127.0.0.1:7890</span></div>
+              <div class="mode" style="--c:#e0763a"><span class="dot" style="background:#e0763a"></span><span data-t="corp"></span><span class="sum">proxy.corp.example:443</span></div>
+              <div class="mode on" style="--c:#2f9c5c"><span class="dot" style="background:#2f9c5c"></span><span data-t="auto"></span><span class="sum" style="font-family:var(--sans)" data-t="rules5"></span></div>
+              <div class="mode" style="--c:#6a5be0"><span class="dot" style="background:#6a5be0"></span>PAC<span class="sum">example.com/proxy.pac</span></div>
+            </div>
+
+            <div class="group" style="border-top:1px solid var(--line);padding-top:8px;position:relative">
+              <span class="pin" style="right:-6px;top:-8px">3</span>
+              <div class="ghead"><span data-t="onPage"></span><span><span style="color:var(--red)" data-t="failed3"></span> · <span data-t="total10"></span></span></div>
+              <div class="req"><span class="h bad">githubusercontent.com</span><span class="err" data-t="timeout2"></span><span class="t"><span data-t="direct"></span><span class="chev"></span></span></div>
+              <div class="req"><span class="h bad">githubassets.com</span><span class="err" data-t="reset"></span><span class="t"><span data-t="direct"></span><span class="chev"></span></span></div>
+              <div class="foot" style="justify-content:flex-end"><span class="link" data-t="seeAll"></span></div>
+            </div>
+          </div>
+        </div>
+        <div class="caption">自动切换模式，打开 github.com</div>
+      </div>
+
+      <div>
+        <div class="frame">
+          <div class="popup">
+            <div class="back"><i>‹</i><span data-t="hostsTitle"></span><span style="flex:1"></span><span class="link" style="font-weight:400;font-size:14px;letter-spacing:1px">···</span></div>
+            <div class="seg" style="align-self:flex-start"><span class="on" data-t="fAll"></span><span data-t="fFailed"></span><span data-t="fDirect"></span><span data-t="fProxied"></span></div>
+            <div class="group" style="position:relative">
+              <div class="req grp"><span class="tw">›</span><span class="h">github.com</span><span class="here" data-t="here"></span><span class="n">42</span><span class="t"><span class="dot" style="background:var(--blue)"></span>Clash<span class="chev"></span></span></div>
+              <div class="req grp" style="background:var(--hover)"><span class="tw open">›</span><span class="h bad">githubusercontent.com</span><span class="n">18</span><span class="t" style="color:var(--foreground)"><span data-t="direct"></span><span class="chev"></span></span></div>
+              <div class="req child"><span class="h bad">avatars.githubusercontent.com</span><span class="err" data-t="timeout"></span><span class="n">8</span></div>
+              <div class="req child"><span class="h bad">objects.githubusercontent.com</span><span class="err" data-t="timeout"></span><span class="n">6</span></div>
+              <div class="req child"><span class="h">raw.githubusercontent.com</span><span class="n">4</span></div>
+              <div class="req grp"><span class="tw">›</span><span class="h bad">githubassets.com</span><span class="err" data-t="reset"></span><span class="n">12</span><span class="t"><span data-t="direct"></span><span class="chev"></span></span></div>
+              <div class="req grp"><span class="tw" style="visibility:hidden">›</span><span class="h">gstatic.com</span><span class="n">4</span><span class="t"><span class="dot" style="background:var(--blue)"></span>Clash<span class="chev"></span></span></div>
+              <div class="req grp"><span class="tw" style="visibility:hidden">›</span><span class="h">google-analytics.com</span><span class="n">2</span><span class="t"><span data-t="direct"></span><span class="chev"></span></span></div>
+              <div class="req grp"><span class="tw" style="visibility:hidden">›</span><span class="h">jsdelivr.net</span><span class="n">1</span><span class="t"><span data-t="direct"></span><span class="chev"></span></span></div>
+
+              <div class="menu" style="right:0;top:50px">
+                <span class="pin" style="left:-8px;top:-8px">4</span>
+                <div class="mh">githubusercontent.com</div>
+                <div class="mi"><span class="dot" style="background:#8a8f98"></span><span data-t="direct"></span><span class="tick">✓</span></div>
+                <div class="mi hov"><span class="dot" style="background:var(--blue)"></span>Clash</div>
+                <div class="mi"><span class="dot" style="background:#e0763a"></span><span data-t="corp"></span></div>
+                <div class="mi"><span class="dot" style="background:#6a5be0"></span>PAC</div>
+                <div class="msep"></div>
+                <div class="mi"><span class="check" style="width:12px;height:12px"></span><span data-t="temp"></span><span class="faint" style="margin-left:auto;font-size:10.5px" data-t="tempNote"></span></div>
+              </div>
+            </div>
+            <div class="foot" style="border-top:1px solid var(--line);padding-top:8px">
+              <span class="faint" style="font-size:11px" data-t="savesTo"></span>
+              <span class="link" data-t="clear"></span>
+            </div>
+          </div>
+        </div>
+        <div class="caption">点“全部”进入，githubusercontent.com 展开、改走哪的菜单打开着</div>
+      </div>
+
+      <div class="notes">
+        <div class="note"><b>1</b><p>一行说清走哪、为什么<span>“第 1 条 · 域名 github.com”代替原来的“走 / 自动切换: 命中 域名 github.com”两行。</span></p></div>
+        <div class="note"><b>2</b><p>“直连”代替“直接连接”<span>弹出窗口、域名列表、规则表里统一用“直连 / Direct”。说明文字（不用代理、跟随电脑的代理设置）去掉，名字已经说清楚。</span></p></div>
+        <div class="note"><b>3</b><p>按网站分组，带请求数<span>子域名收在主域名下面，像 uBlock Origin 那样。按组改走哪，写一条“域名 githubusercontent.com”就管住整组；点 › 展开，子域名也能单独改。列表从 18 行变成 6 行。</span></p></div>
+        <div class="note"><b>4</b><p>临时规则<span>改走哪的菜单底部勾“临时”，这次打开浏览器期间有效，重启就没了。偶尔看一次的网站不会把规则表弄乱。</span></p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== OPTIONS: RULES ========== -->
+  <section>
+    <h2>设置页 · 自动切换的规则</h2>
+    <div class="frame" style="display:inline-block">
+      <div class="opts">
+        <aside class="side">
+          <div class="brand" style="font-size:14px;padding:4px 8px"><span class="logo" style="width:22px;height:22px;border-radius:6px"></span>Veer</div>
+          <nav class="nav">
+            <p data-t="profiles"></p>
+            <a style="--c:var(--blue)"><span class="dot" style="background:var(--blue)"></span>Clash</a>
+            <a style="--c:#e0763a"><span class="dot" style="background:#e0763a"></span><span data-t="corp"></span></a>
+            <a class="on" style="--c:#2f9c5c"><span class="dot" style="background:#2f9c5c"></span><span data-t="auto"></span><span class="r"></span></a>
+            <a style="--c:#6a5be0"><span class="dot" style="background:#6a5be0"></span>PAC</a>
+            <a class="muted"><span style="width:7px;text-align:center">+</span><span data-t="new"></span></a>
+          </nav>
+          <nav class="nav" style="border-top:1px solid var(--line);padding-top:12px">
+            <a data-t="lists"></a><a data-t="backup"></a><a data-t="settings"></a>
+          </nav>
+        </aside>
+
+        <main class="main">
+          <div class="ph" style="position:relative">
+            <span class="pin" style="left:-24px;top:7px">1</span>
+            <span class="swatch" style="background:#2f9c5c"></span>
+            <span class="title" data-t="auto"></span>
+            <span class="faint" style="font-size:11.5px" data-t="autoNote"></span>
+            <span style="flex:1"></span>
+            <span class="state" data-t="inUse"></span>
+            <span class="link" style="margin-left:10px" data-t="duplicate"></span>
+            <span class="link" style="font-size:14px;letter-spacing:1px">···</span>
+          </div>
+
+          <div style="position:relative">
+          <span class="pin" style="left:-24px;top:10px">2</span>
+          <span class="pin" style="right:-24px;top:42px">3</span>
+          <span class="pin" style="left:-24px;top:72px">4</span>
+          <div class="panel">
+            <div class="test">
+              <svg class="gear" style="width:13px;height:13px;color:var(--faint)"><use href="#search" /></svg>
+              <span class="in">https://github.com/anthropics</span>
+              <span class="out">→ <span class="dot" style="background:var(--blue)"></span><b style="font-weight:500">Clash</b> <span class="faint">· <span data-t="rule1"></span></span></span>
+            </div>
+            <table>
+              <thead><tr><th style="width:14px"></th><th style="width:20px"></th><th style="width:110px" data-t="cType"></th><th data-t="cPattern"></th><th style="width:124px" data-t="cVia"></th><th style="width:110px" data-t="cNote"></th><th style="width:54px;text-align:right" data-t="cHits"></th><th style="width:14px"></th></tr></thead>
+              <tbody>
+                <tr class="tmp"><td></td><td><span class="check"></span></td><td><span class="pick"><span data-t="tDomain"></span><span class="chev"></span></span></td><td class="pat">githubusercontent.com<span class="tmptag" data-t="temp"></span></td><td><span class="pick"><span class="dot" style="background:var(--blue)"></span>Clash<span class="chev"></span></span></td><td><span class="link" style="color:var(--foreground)" data-t="keep"></span></td><td class="hits">18</td><td class="act">×</td></tr>
+                <tr class="hit"><td><span class="grip">⋮⋮</span></td><td><span class="check"></span></td><td><span class="pick"><span data-t="tDomain"></span><span class="chev"></span></span></td><td class="pat">github.com<span class="hit-tag" data-t="match"></span></td><td><span class="pick"><span class="dot" style="background:var(--blue)"></span>Clash<span class="chev"></span></span></td><td></td><td class="hits">42</td><td class="act">×</td></tr>
+                <tr class=""><td><span class="grip">⋮⋮</span></td><td><span class="check"></span></td><td><span class="pick"><span data-t="tHost"></span><span class="chev"></span></span></td><td class="pat">*.corp.example</td><td><span class="pick"><span class="dot" style="background:#e0763a"></span><span data-t="corp"></span><span class="chev"></span></span></td><td><span class="muted" data-t="intranet"></span></td><td class="hits"><span class="faint">0</span></td><td class="act">×</td></tr>
+                <tr class=""><td><span class="grip">⋮⋮</span></td><td><span class="check"></span></td><td><span class="pick"><span data-t="tIp"></span><span class="chev"></span></span></td><td class="pat">10.0.0.0/8</td><td><span class="pick"><span class="dot" style="background:#8a8f98"></span><span data-t="direct"></span><span class="chev"></span></span></td><td><span class="faint" data-t="addNote"></span></td><td class="hits">3</td><td class="act">×</td></tr>
+                <tr class=""><td><span class="grip">⋮⋮</span></td><td><span class="check"></span></td><td><span class="pick"><span data-t="tList"></span><span class="chev"></span></span></td><td class="pat"><span class="pick" style="font-family:var(--sans)">GFWList<span class="chev"></span></span><span class="count" data-t="n4465"></span></td><td><span class="pick"><span class="dot" style="background:var(--blue)"></span>Clash<span class="chev"></span></span></td><td></td><td class="hits">136</td><td class="act">×</td></tr>
+                <tr class="sub"><td></td><td></td><td></td><td class="faint" style="font-size:11px;padding-left:10px">└ <span data-t="exceptions"></span></td><td><span class="pick muted" style="font-size:11.5px"><span class="dot" style="background:#8a8f98"></span><span data-t="direct"></span><span class="chev"></span></span></td><td></td><td class="hits">5</td><td></td></tr>
+                <tr class=""><td><span class="grip">⋮⋮</span></td><td><span class="check"></span></td><td><span class="pick"><span data-t="tList"></span><span class="chev"></span></span></td><td class="pat"><span class="pick" style="font-family:var(--sans)">Loyalsoldier proxy<span class="chev"></span></span><span class="count" data-t="n27293"></span></td><td><span class="pick"><span class="dot" style="background:var(--blue)"></span>Clash<span class="chev"></span></span></td><td></td><td class="hits">211</td><td class="act">×</td></tr>
+                <tr class="off"><td><span class="grip">⋮⋮</span></td><td><span class="check off"></span></td><td><span class="pick"><span data-t="tKeyword"></span><span class="chev"></span></span></td><td class="pat"><span>openai</span></td><td><span class="pick"><span class="dot" style="background:var(--blue)"></span>Clash<span class="chev"></span></span></td><td><span class="muted" data-t="paused"></span></td><td class="hits">—</td><td class="act">×</td></tr>
+                <tr class="last"><td></td><td></td><td colspan="2"><span class="link" style="color:var(--foreground)" data-t="addRule"></span><span class="link" style="margin-left:14px" data-t="asText"></span></td><td colspan="2"><span class="faint" style="font-size:11.5px;margin-right:8px" data-t="fallback"></span><span class="pick" style="font-weight:500"><span class="dot" style="background:#8a8f98"></span><span data-t="direct"></span><span class="chev"></span></span></td><td class="hits">57</td><td></td></tr>
+              </tbody>
+            </table>
+          </div>
+          </div>
+        </main>
+      </div>
+    </div>
+
+    <div class="stage" style="margin-top:18px">
+      <div class="notes" style="max-width:none;flex-direction:row;flex-wrap:wrap;gap:14px 34px">
+        <div class="note" style="max-width:240px"><b>1</b><p>导航词更短<span>“导入和导出”→“导入导出”，“通用设置”→“设置”，“新建情景模式”→“新建”。</span></p></div>
+        <div class="note" style="max-width:240px"><b>2</b><p>搜索和测试合成一个框<span>输入文字，筛出含这段文字的规则；输入网址，显示走哪，命中的那条蓝色高亮。</span></p></div>
+        <div class="note" style="max-width:240px"><b>3</b><p>命中次数<span>这次打开浏览器以来每条规则命中了几次，只在内存里。一直是 0 的（比如 *.corp.example）可以放心删。</span></p></div>
+        <div class="note" style="max-width:240px"><b>4</b><p>临时规则排最前<span>从弹出窗口加的临时规则在这里能看到，标着“临时”，点“保留”就变成长期规则。</span></p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== OPTIONS: LISTS ========== -->
+  <section>
+    <h2>设置页 · 规则列表</h2>
+    <div class="stage">
+      <div class="frame" style="width:740px">
+        <div style="padding:22px 24px;display:flex;flex-direction:column;gap:12px">
+          <div class="ph"><span class="title" data-t="lists"></span><span style="flex:1"></span><span class="link" data-t="updateAll"></span><span class="btn dark" style="margin-left:6px" data-t="addList"></span></div>
+          <div class="panel">
+            <div class="li"><div style="flex:1;min-width:0"><div class="nm">GFWList</div><div class="u">raw.githubusercontent.com/gfwlist/gfwlist/master/gfwlist.txt</div></div><span class="c" style="width:64px" data-t="n4465"></span><span class="c" style="width:74px">AutoProxy</span><span class="c" style="width:64px" data-t="ago2h"></span><span class="faint">›</span></div>
+            <div class="li"><div style="flex:1;min-width:0"><div class="nm">Loyalsoldier proxy</div><div class="u">cdn.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/proxy.txt</div></div><span class="c" style="width:64px" data-t="n27293"></span><span class="c" style="width:74px">Clash</span><span class="c" style="width:64px" data-t="ago5h"></span><span class="faint">›</span></div>
+            <div class="li"><div style="flex:1;min-width:0"><div class="nm" data-t="corpList"></div><div class="u" style="font-family:var(--sans)" data-t="pastedUnused"></div></div><span class="c" style="width:64px" data-t="n38"></span><span class="c" style="width:74px" data-t="fmtDomains"></span><span class="c" style="width:64px">—</span><span class="faint">›</span></div>
+            <div class="li"><div style="flex:1;min-width:0"><div class="nm">Loyalsoldier direct</div><div class="u">cdn.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/direct.txt</div></div><span class="c" style="width:64px" data-t="n6102"></span><span class="c" style="width:74px">Clash</span><span class="c err" style="width:64px" data-t="failed"></span><span class="faint">›</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="notes">
+        <div class="note"><b>·</b><p>列里只放值<span>“4,465 条”“Clash”“2 小时前”，列名不用写；更新失败只写“失败”，原因在详情里。</span></p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== COPY TABLE ========== -->
+  <section>
+    <h2>文案对照（划线的是现在的）</h2>
+    <table class="copy">
+      <thead><tr><th>位置</th><th>中文</th><th>English</th></tr></thead>
+      <tbody>
+        <tr><td class="where">内置模式</td><td><s>直接连接</s>直连</td><td>Direct</td></tr>
+        <tr><td class="where"></td><td>系统代理</td><td><s>System proxy</s>System</td></tr>
+        <tr><td class="where">内置模式说明</td><td><s>不用代理 / 跟随电脑的代理设置</s>（去掉）</td><td><s>No proxy / Use the computer's settings</s> (removed)</td></tr>
+        <tr><td class="where">当前网站</td><td><s>当前网站 / 走 Clash / 自动切换: 命中 域名 github.com</s>第 1 条 · 域名 github.com</td><td><s>This site / Goes to Clash / Auto switch: matched Domain github.com</s>Rule 1 · domain github.com</td></tr>
+        <tr><td class="where">没命中规则</td><td><s>没有规则命中，用默认</s>没有命中 · 其余</td><td><s>no rule matched, so the default</s>No match · everything else</td></tr>
+        <tr><td class="where">加了规则</td><td><s>已添加。刷新页面后生效。</s>已加入，刷新后生效</td><td><s>Added. Reload the page to use it.</s>Added — reload to apply</td></tr>
+        <tr><td class="where">本页域名</td><td>本页域名 · 失败 3 · 共 18</td><td>On this page · 3 failed · 18 total</td></tr>
+        <tr><td class="where">失败原因</td><td>超时 / 被重置 / 被拒绝 / 代理连不上</td><td>Timed out / Reset / Refused / Proxy unreachable</td></tr>
+        <tr><td class="where">批量改（··· 菜单里）</td><td>失败的都改用…</td><td>Route all failed via…</td></tr>
+        <tr><td class="where">代理被占用</td><td><s>另一个扩展控制着浏览器的代理设置……</s>代理设置被另一个扩展占用，先在扩展页关掉它</td><td><s>Another extension controls the browser's proxy settings, so this one can't change them…</s>Another extension controls the proxy. Turn it off to use Veer.</td></tr>
+        <tr><td class="where">导航</td><td><s>导入和导出 / 通用设置 / 新建情景模式</s>导入导出 / 设置 / 新建</td><td><s>Import and export / New profile</s>Import &amp; export / New</td></tr>
+        <tr><td class="where">规则说明</td><td><s>从上往下检查，第一条命中的规则说了算。</s>从上往下，先命中的生效</td><td><s>Checked from the top; the first rule that matches decides.</s>Top to bottom; first match wins.</td></tr>
+        <tr><td class="where">表头</td><td><s>条件 / 匹配 / 走 / 备注</s>类型 / 匹配 / 去向 / 备注</td><td><s>Condition / Pattern / Profile / Note</s>Type / Pattern / Via / Note</td></tr>
+        <tr><td class="where">规则类型</td><td><s>主机通配符</s>主机通配 · <s>主机关键字</s>关键字</td><td><s>Host keyword</s>Keyword</td></tr>
+        <tr><td class="where">例外</td><td><s>例外（@@ 开头的行）走</s>例外（@@）</td><td><s>Exceptions (@@ lines) go to</s>Exceptions (@@)</td></tr>
+        <tr><td class="where">兜底</td><td><s>其余所有网站</s>其余</td><td>Everything else</td></tr>
+        <tr><td class="where">列表条数</td><td>4,465 条</td><td><s>4,465 entries</s>4,465</td></tr>
+        <tr><td class="where">列表更新失败</td><td><s>上次更新失败：…。仍在用之前的版本。</s>更新失败：超时，仍用上一版</td><td><s>Last update failed: …. The previous copy is still in use.</s>Update failed: timed out. Using the last copy.</td></tr>
+        <tr><td class="where">本页域名分组</td><td>本站 · 42</td><td>this site · 42</td></tr>
+        <tr><td class="where">临时规则</td><td>临时 · 重启后失效 / 保留</td><td>Temporary · until restart / Keep</td></tr>
+        <tr><td class="where">规则搜索框</td><td>搜索规则，或输入网址测试</td><td>Search rules or test a URL</td></tr>
+        <tr><td class="where">命中次数</td><td>命中</td><td>Hits</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+</div>
+<script>
+const T = {
+  zh: {
+    total10: "共 10", timeout2: "2 个超时", here: "本站", temp: "临时", tempNote: "重启后失效", keep: "保留", cHits: "命中",
+    fAll: "全部 10", fFailed: "失败 3", fDirect: "直连 6", fProxied: "代理 4",
+    why: "第 1 条 · 域名 github.com", scope: "范围", profiles: "情景模式", direct: "直连", system: "系统代理",
+    corp: "公司代理", auto: "自动切换", rules5: "5 条规则",
+    onPage: "本页域名", failed3: "失败 3", total18: "共 18", timeout: "超时", reset: "被重置",
+    seeAll: "全部 ›",
+    hostsTitle: "本页域名", 
+    more8: "还有 8 个", savesTo: "改动存进「自动切换」", clear: "清空",
+    new: "新建", lists: "规则列表", backup: "导入导出", settings: "设置",
+    autoNote: "按规则选代理", inUse: "使用中", duplicate: "复制",
+    test: "测试", rule1: "第 1 条",
+    cType: "类型", cPattern: "匹配", cVia: "去向", cNote: "备注",
+    tDomain: "域名", tHost: "主机通配", tIp: "IP 段", tList: "规则列表", tKeyword: "关键字",
+    match: "← 命中", intranet: "内网", addNote: "＋ 备注", exceptions: "例外（@@）", paused: "暂停",
+    addRule: "＋ 添加规则", asText: "按文本编辑", fallback: "其余",
+    n4465: "4,465 条", n27293: "27,293 条", n38: "38 条", n6102: "6,102 条",
+    updateAll: "全部更新", addList: "＋ 添加", ago2h: "2 小时前", ago5h: "5 小时前",
+    corpList: "公司内网", pastedUnused: "粘贴 · 未使用", fmtDomains: "域名", failed: "失败",
+  },
+  en: {
+    total10: "10 total", timeout2: "2 timed out", here: "this site", temp: "Temporary", tempNote: "until restart", keep: "Keep", cHits: "Hits",
+    fAll: "All 10", fFailed: "Failed 3", fDirect: "Direct 6", fProxied: "Proxied 4",
+    why: "Rule 1 · domain github.com", scope: "Scope", profiles: "Profiles", direct: "Direct", system: "System",
+    corp: "Office", auto: "Auto switch", rules5: "5 rules",
+    onPage: "On this page", failed3: "3 failed", total18: "18 total", timeout: "Timed out", reset: "Reset",
+    seeAll: "All ›",
+    hostsTitle: "On this page", 
+    more8: "8 more", savesTo: "Changes go to Auto switch", clear: "Clear",
+    new: "New", lists: "Rule lists", backup: "Import & export", settings: "Settings",
+    autoNote: "Picks a proxy by rule", inUse: "In use", duplicate: "Duplicate",
+    test: "Test", rule1: "rule 1",
+    cType: "Type", cPattern: "Pattern", cVia: "Via", cNote: "Note",
+    tDomain: "Domain", tHost: "Host wildcard", tIp: "IP range", tList: "Rule list", tKeyword: "Keyword",
+    match: "← match", intranet: "Intranet", addNote: "+ Note", exceptions: "Exceptions (@@)", paused: "Paused",
+    addRule: "+ Add rule", asText: "Edit as text", fallback: "Everything else",
+    n4465: "4,465", n27293: "27,293", n38: "38", n6102: "6,102",
+    updateAll: "Update all", addList: "+ Add", ago2h: "2 h ago", ago5h: "5 h ago",
+    corpList: "Office network", pastedUnused: "Pasted · unused", fmtDomains: "Domains", failed: "Failed",
+  },
+};
+function setLang(l) {
+  document.documentElement.lang = l === "zh" ? "zh-CN" : "en";
+  document.querySelectorAll("[data-t]").forEach((el) => (el.textContent = T[l][el.dataset.t] ?? "?" + el.dataset.t));
+  document.querySelectorAll("#lang span").forEach((s) => s.classList.toggle("on", s.dataset.l === l));
+}
+document.querySelectorAll("#lang span").forEach((s) => s.addEventListener("click", () => setLang(s.dataset.l)));
+function setTheme(m) {
+  document.documentElement.classList.toggle("dark", m === "dark");
+  document.querySelectorAll("#theme span").forEach((x) => x.classList.toggle("on", x.dataset.m === m));
+}
+document.querySelectorAll("#theme span").forEach((x) => x.addEventListener("click", () => setTheme(x.dataset.m)));
+setTheme(new URLSearchParams(location.search).get("theme") === "dark" || matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+setLang(new URLSearchParams(location.search).get("lang") === "en" ? "en" : "zh");
+</script>
+</body>
+</html>

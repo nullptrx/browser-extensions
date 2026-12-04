@@ -1,6 +1,6 @@
-import { card, Check } from "../../../shared/tools/ui";
+import { Check } from "../../../shared/tools/ui";
 import type { Options, State } from "../core/model";
-import { select, useStrings, type Save } from "../ui";
+import { panel, select, useStrings, type Save } from "../ui";
 
 export function SettingsPage({ state, save }: { state: State; save: Save }) {
   const t = useStrings(state);
@@ -8,9 +8,9 @@ export function SettingsPage({ state, save }: { state: State; save: Save }) {
   const switches = state.profiles.filter((p) => p.kind === "switch");
   const row = "flex flex-wrap items-center justify-between gap-3 text-[13.5px]";
   return (
-    <div className="flex flex-col gap-5">
-      <h1 className="text-[22px] font-semibold">{t.settings}</h1>
-      <section className={`${card} flex flex-col gap-4 p-5`}>
+    <div className="flex flex-col gap-3">
+      <h1 className="flex min-h-[30px] items-center text-[17px] font-semibold tracking-[-0.01em]">{t.settings}</h1>
+      <section className={`${panel} flex flex-col gap-3 p-4 text-[11.5px]`}>
         <label className={row}>
           <span>{t.refresh}</span>
           <select className={select} value={state.options.refreshHours} onChange={(e) => set({ refreshHours: Number(e.target.value) })}>
@@ -43,12 +43,12 @@ export function SettingsPage({ state, save }: { state: State; save: Save }) {
         </label>
         <div className="flex flex-col gap-1">
           <Check checked={state.options.resolveIp} onChange={(resolveIp) => set({ resolveIp })} label={t.resolveIp} />
-          <p className="pl-6 text-[12.5px] text-[var(--muted)]">{t.resolveIpNote}</p>
+          <p className="pl-6 text-[11.5px] text-[var(--muted)]">{t.resolveIpNote}</p>
         </div>
         <Check checked={state.options.badge} onChange={(badge) => set({ badge })} label={t.badge} />
       </section>
-      <p className="px-1 text-[12.5px] text-[var(--muted)]">{t.privacy}</p>
-      <a href="https://www.2140s.com/tools/" target="_blank" rel="noreferrer" className="px-1 text-[12.5px] text-[var(--muted)] underline decoration-[var(--line)] underline-offset-4 hover:text-[var(--foreground)]">
+      <p className="px-1 text-[11.5px] text-[var(--muted)]">{t.privacy}</p>
+      <a href="https://www.2140s.com/tools/" target="_blank" rel="noreferrer" className="px-1 text-[11.5px] text-[var(--muted)] underline decoration-[var(--line)] underline-offset-4 hover:text-[var(--foreground)]">
         {t.website} ↗
       </a>
     </div>

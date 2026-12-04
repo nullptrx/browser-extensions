@@ -93,16 +93,16 @@ Sets the browser's proxy: switches between proxy servers the user enters, and pi
 | `storage` | Saves the user's profiles, rules, rule lists and settings in the browser. |
 | `unlimitedStorage` | Subscribed rule lists (for example Clash rule providers or GFWList) can be several megabytes; they are stored locally so routing works offline and without re-downloading. |
 | `alarms` | Updates subscribed rule lists and PAC addresses on the schedule the user chooses (daily by default, can be turned off). |
-| `webRequest` | Needed together with webRequestAuthProvider to receive proxy authentication challenges (onAuthRequired). No requests are read, changed or logged. |
+| `webRequest` | Needed together with webRequestAuthProvider to receive proxy authentication challenges (onAuthRequired). Also used, without blocking, to note which hosts the page in each tab requested and which of those requests failed, so the popup can show them and the user can choose a proxy for a failing site. These notes are kept in memory only (chrome.storage.session), cleared when the tab closes and when the browser closes, and never sent anywhere. No request is changed. |
 | `webRequestAuthProvider` | When a proxy server the user configured asks for a login, the extension answers with the user name and password the user saved for that server. Only proxy challenges (isProxy) from that exact host and port are answered, once per request. |
-| Host permission `<all_urls>` | (1) Download rule lists and PAC scripts from addresses the user adds, which can be on any host. (2) Receive authentication challenges from the user's proxy for requests to any site. (3) Read the current tab's address to show on the toolbar icon which proxy that site goes through. Nothing is sent anywhere. |
+| Host permission `<all_urls>` | (1) Download rule lists and PAC scripts from addresses the user adds, which can be on any host. (2) Receive authentication challenges from the user's proxy for requests to any site. (3) Read the current tab's address to show on the toolbar icon which proxy that site goes through. (4) See which hosts a tab's page loads from and which requests failed, for the popup's list of the page's domains (kept in memory only). Nothing is sent anywhere. |
 | 远程代码（Remote code） | 选 **No, I am not using remote code**。PAC 脚本由浏览器的代理引擎运行，不在扩展里执行；规则列表只当作数据解析。 |
 
 ## 数据使用（Data usage）
 
 Chrome 后台的勾选项：
 
-- 收集的数据类型：**全部不勾**。扩展会在本地看当前网址（为了选代理和显示图标），但不收集、不保存、不发送，按商店的定义不算收集。若审核要求勾选，勾“网络历史记录”（Web history）并说明只在本地使用、不传输。
+- 收集的数据类型：**全部不勾**。扩展会在本地看当前网址（为了选代理和显示图标），并在内存里记下每个标签页请求过的主机和失败的请求（标签页关闭、浏览器关闭即清除），这些都不写入磁盘、不发送，按商店的定义不算收集。若审核要求勾选，勾“网络历史记录”（Web history）并说明只在本地使用、不传输。
 - 三条声明全部勾选：
   - I do not sell or transfer user data to third parties, outside of the approved use cases
   - I do not use or transfer user data for purposes that are unrelated to my item's single purpose

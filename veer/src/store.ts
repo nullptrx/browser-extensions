@@ -4,13 +4,18 @@
  * chrome.storage.local holds:
  * - "state": the State (profiles, lists, options, the active profile)
  * - "list:<id>": the text of each rule list, apart from the state because it can be megabytes
- * chrome.storage.session holds "errors": the last proxy errors Chrome reported, cleared when the browser closes.
+ * chrome.storage.session (memory only, cleared when the browser closes) holds:
+ * - "errors": the last proxy errors Chrome reported
+ * - "temp": temporary rules (TempRules)
+ * - "hits": how many requests each rule decided (Hits)
+ * - "tab:<id>": the hosts each tab's page requested (TabLog)
  *
  * Opened from the dev server (no chrome.* APIs) the same keys live in localStorage, so the pages can be worked on.
  */
 import { compile, type Entry, type ListEntries, type Plan } from "./core/engine";
 import { parseList, type Parsed } from "./core/lists";
 import { DIRECT, findProfile, listTextKey, normalise, SYSTEM, type PacProfile, type RuleList, type State } from "./core/model";
+import { tabKey, withTemp, type Hits, type TabLog, type TempRules } from "./core/traffic";
 
 export const inExtension = typeof chrome !== "undefined" && !!chrome.runtime?.id;
 
@@ -61,6 +66,62 @@ export function onStored(f: (keys: string[]) => void): () => void {
   return () => chrome.storage.onChanged.removeListener(listener);
 }
 
+/* ---------- Memory-only storage ---------- */
+
+// Opened from the dev server, the session keys live in sessionStorage.
+const SESSION_PREFIX = "veer.session.";
+const devSessionListeners = new Set<(keys: string[]) => void>();
+
+export async function sessionGet<T>(key: string): Promise<T | undefined> {
+  if (inExtension) {
+    try {
+      return (await chrome.storage.session.get(key))[key] as T | undefined;
+    } catch {
+      return undefined;
+    }
+  }
+  const raw = sessionStorage.getItem(SESSION_PREFIX + key);
+  return raw === null ? undefined : (JSON.parse(raw) as T);
+}
+
+export async function sessionSet(items: Record<string, unknown>) {
+  if (inExtension) return chrome.storage.session.set(items);
+  for (const [k, v] of Object.entries(items)) sessionStorage.setItem(SESSION_PREFIX + k, JSON.stringify(v));
+  devSessionListeners.forEach((f) => f(Object.keys(items)));
+}
+
+export async function sessionRemove(keys: string[]) {
+  if (inExtension) return chrome.storage.session.remove(keys);
+  for (const k of keys) sessionStorage.removeItem(SESSION_PREFIX + k);
+  devSessionListeners.forEach((f) => f(keys));
+}
+
+/** Like onStored, for the memory-only keys. */
+export function onSession(f: (keys: string[]) => void): () => void {
+  if (!inExtension) {
+    devSessionListeners.add(f);
+    return () => devSessionListeners.delete(f);
+  }
+  const listener = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+    if (area === "session") f(Object.keys(changes));
+  };
+  chrome.storage.onChanged.addListener(listener);
+  return () => chrome.storage.onChanged.removeListener(listener);
+}
+
+export const loadTemp = async () => (await sessionGet<TempRules>("temp")) ?? {};
+export const saveTemp = (temp: TempRules) => sessionSet({ temp });
+
+/** Reads the latest temporary rules, changes them and saves them. */
+export async function mutateTemp(change: (t: TempRules) => TempRules | void) {
+  const t = await loadTemp();
+  await saveTemp(change(t) ?? t);
+}
+
+export const loadHits = async () => (await sessionGet<Hits>("hits")) ?? {};
+export const loadTabLog = (tabId: number) => sessionGet<TabLog>(tabKey(tabId));
+export const clearTabLog = (tabId: number) => sessionRemove([tabKey(tabId)]);
+
 /* ---------- State ---------- */
 
 export async function loadState(): Promise<State> {
@@ -105,21 +166,14 @@ export async function replaceAll(state: State, texts: Record<string, string>) {
 
 export type ProxyError = { at: number; error: string; details: string };
 
-export async function loadErrors(): Promise<ProxyError[]> {
-  if (!inExtension) return [];
-  try {
-    return ((await chrome.storage.session.get("errors")).errors as ProxyError[]) ?? [];
-  } catch {
-    return [];
-  }
-}
+export const loadErrors = async () => (await sessionGet<ProxyError[]>("errors")) ?? [];
 
 export async function addError(e: ProxyError) {
   const errors = [e, ...(await loadErrors())].slice(0, 20);
-  await chrome.storage.session.set({ errors });
+  await sessionSet({ errors });
 }
 
-export const clearErrors = () => (inExtension ? chrome.storage.session.remove("errors") : Promise.resolve());
+export const clearErrors = () => sessionRemove(["errors"]);
 
 /* ---------- Parsed lists and plans ---------- */
 
@@ -145,10 +199,11 @@ export async function listEntries(state: State): Promise<ListEntries> {
   return out;
 }
 
-export async function planFor(state: State, rootId = state.active): Promise<Plan | null> {
+/** The compiled plan for an auto switch profile, temporary rules included (pass `temp` when it is already at hand). */
+export async function planFor(state: State, rootId = state.active, temp?: TempRules): Promise<Plan | null> {
   const p = findProfile(state, rootId);
   if (!p || p.kind !== "switch") return null;
-  return compile(state, rootId, await listEntries(state));
+  return compile(withTemp(state, temp ?? (await loadTemp())), rootId, await listEntries(state));
 }
 
 /* ---------- Updating from the network ---------- */

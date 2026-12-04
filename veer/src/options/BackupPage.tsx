@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { card, download, errorText, mainBtn, mono, okText, pillBtn, Check } from "../../../shared/tools/ui";
+import { download, errorText, okText, Check } from "../../../shared/tools/ui";
 import { merge, readBackup, toBackup, type Imported, type ReadProblem } from "../core/backup";
 import type { State } from "../core/model";
 import { loadState, loadTexts, replaceAll, updateList, updatePac } from "../store";
-import { input, useStrings } from "../ui";
+import { darkBtn, input, panel, smallBtn, useStrings } from "../ui";
 
 /** Fetches what an import left without text: lists with an address, PAC profiles never fetched. Lists with text are parsed for their counts. */
 async function fillIn(texts: Record<string, string>) {
@@ -49,22 +49,22 @@ export function BackupPage({ state }: { state: State }) {
   }
 
   return (
-    <div className="flex flex-col gap-5">
-      <h1 className="text-[22px] font-semibold">{t.backup}</h1>
-      <section className={`${card} flex flex-col gap-3 p-5`}>
-        <h2 className="text-[15px] font-semibold">{t.exportTitle}</h2>
-        <p className="-mt-1 text-[12.5px] text-[var(--muted)]">{t.exportNote}</p>
+    <div className="flex flex-col gap-3">
+      <h1 className="flex min-h-[30px] items-center text-[17px] font-semibold tracking-[-0.01em]">{t.backup}</h1>
+      <section className={`${panel} flex flex-col gap-2.5 p-4`}>
+        <h2 className="text-[12px] font-semibold">{t.exportTitle}</h2>
+        <p className="-mt-1.5 text-[11.5px] text-[var(--muted)]">{t.exportNote}</p>
         <Check checked={logins} onChange={setLogins} label={t.includeLogins} />
         <div>
-          <button type="button" className={mainBtn} onClick={exportAll}>
+          <button type="button" className={darkBtn} onClick={exportAll}>
             {t.exportBtn}
           </button>
         </div>
       </section>
-      <section className={`${card} flex flex-col gap-3 p-5`}>
-        <h2 className="text-[15px] font-semibold">{t.importTitle}</h2>
-        <p className="-mt-1 text-[12.5px] text-[var(--muted)]">{t.importNote}</p>
-        <label className={`${pillBtn} w-fit cursor-pointer`}>
+      <section className={`${panel} flex flex-col gap-2.5 p-4`}>
+        <h2 className="text-[12px] font-semibold">{t.importTitle}</h2>
+        <p className="-mt-1.5 text-[11.5px] text-[var(--muted)]">{t.importNote}</p>
+        <label className={`${smallBtn} w-fit cursor-pointer`}>
           {t.chooseFile}
           <input
             type="file"
@@ -77,15 +77,15 @@ export function BackupPage({ state }: { state: State }) {
             }}
           />
         </label>
-        <textarea className={`${input} ${mono} min-h-[120px]`} spellCheck={false} placeholder={t.pasteBackup} value={text} onChange={(e) => readText(e.target.value)} />
-        {typeof read === "string" && text.trim() && <p className={`text-[13px] ${errorText}`}>{t.problems[read]}</p>}
+        <textarea className={`${input} font-mono text-[12px] leading-relaxed min-h-[120px]`} spellCheck={false} placeholder={t.pasteBackup} value={text} onChange={(e) => readText(e.target.value)} />
+        {typeof read === "string" && text.trim() && <p className={`text-[12px] ${errorText}`}>{t.problems[read]}</p>}
         {read && typeof read !== "string" && (
           <div className="flex flex-col gap-3">
             <p className="text-[13.5px]">{t.found(t.fromNames[read.from], read.state.profiles.length, read.state.lists.length)}</p>
             {read.notes.length > 0 && (
               <div className="flex flex-col gap-1">
-                <p className="text-[12.5px] font-medium">{t.notesTitle}</p>
-                <ul className="list-disc pl-5 text-[12.5px] text-[var(--muted)]">
+                <p className="text-[11.5px] font-medium">{t.notesTitle}</p>
+                <ul className="list-disc pl-5 text-[11.5px] text-[var(--muted)]">
                   {read.notes.map((n, i) => (
                     <li key={i}>{t.noteText(n)}</li>
                   ))}
@@ -93,16 +93,16 @@ export function BackupPage({ state }: { state: State }) {
               </div>
             )}
             <div className="flex flex-wrap gap-2">
-              <button type="button" className={mainBtn} onClick={() => apply("add")}>
+              <button type="button" className={darkBtn} onClick={() => apply("add")}>
                 {t.addAll}
               </button>
-              <button type="button" className={pillBtn} onClick={() => apply("replace")}>
+              <button type="button" className={smallBtn} onClick={() => apply("replace")}>
                 {t.replace}
               </button>
             </div>
           </div>
         )}
-        {done && <p className={`text-[13px] ${okText}`}>{t.imported}</p>}
+        {done && <p className={`text-[12px] ${okText}`}>{t.imported}</p>}
       </section>
     </div>
   );

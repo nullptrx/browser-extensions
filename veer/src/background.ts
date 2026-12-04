@@ -2,11 +2,15 @@
  * The service worker: puts the active profile into Chrome's proxy settings, answers proxy logins, keeps
  * subscribed lists and PAC addresses up to date, and shows on the toolbar icon where the current tab goes.
  *
+ * It also notes, in memory only, which hosts each tab's page requests and which of those requests fail, and how
+ * many requests each rule decides, for the popup and the options page.
+ *
  * Listeners are registered at the top level so Chrome can wake the worker for them.
  */
 import { answerOf, hostOf, route, toPac, type Plan } from "./core/engine";
 import { DIRECT, findProfile, initialState, SYSTEM, type FixedProfile, type Profile, type State } from "./core/model";
-import { addError, inExtension, loadState, onStored, planFor, refreshAll, saveState } from "./store";
+import { countHit, freshLog, hostOfUrl, noteFailure, noteRequest, tabKey, type Hits, type TabLog } from "./core/traffic";
+import { addError, inExtension, loadHits, loadState, loadTemp, onSession, onStored, planFor, refreshAll, saveState, sessionGet, sessionRemove, sessionSet } from "./store";
 
 const ALARM = "refresh";
 
@@ -16,7 +20,7 @@ let current: { state: State; plan: Plan | null } | null = null;
 async function ensureCurrent() {
   if (!current) {
     const state = await loadState();
-    current = { state, plan: await planFor(state) };
+    current = { state, plan: await planFor(state, state.active, await loadTemp()) };
   }
   return current;
 }
@@ -42,7 +46,7 @@ function proxyValue(state: State, plan: Plan | null): chrome.proxy.ProxyConfig {
 
 async function apply() {
   const state = await loadState();
-  const plan = await planFor(state);
+  const plan = await planFor(state, state.active, await loadTemp());
   current = { state, plan };
   await chrome.proxy.settings.set({ value: proxyValue(state, plan), scope: "regular" });
   await scheduleRefresh(state);
@@ -118,6 +122,82 @@ function credentialsFor(state: State, host: string, port: number): FixedProfile 
   );
 }
 
+/* ---------- What tabs request ---------- */
+
+// Kept in memory while the worker runs and written to chrome.storage.session shortly after each change, so the
+// popup can read it and a restarted worker can carry on. Events are handled one at a time, in order.
+const logs = new Map<number, TabLog>();
+let hits: Hits | null = null;
+const dirty = new Set<number>();
+let hitsDirty = false;
+let queue = Promise.resolve();
+let flushTimer: ReturnType<typeof setTimeout> | undefined;
+
+function later(f: () => Promise<void> | void) {
+  queue = queue.then(f).catch((e) => console.error("log", e));
+}
+
+async function logOf(tabId: number): Promise<TabLog | null> {
+  let log = logs.get(tabId);
+  if (!log) {
+    const stored = await sessionGet<TabLog>(tabKey(tabId));
+    if (!stored) return null;
+    log = stored;
+    logs.set(tabId, log);
+  }
+  return log;
+}
+
+function flushSoon() {
+  clearTimeout(flushTimer);
+  flushTimer = setTimeout(() => later(flush), 400);
+}
+
+async function flush() {
+  const items: Record<string, unknown> = {};
+  for (const id of dirty) {
+    const log = logs.get(id);
+    if (log) items[tabKey(id)] = log;
+  }
+  if (hitsDirty && hits) items.hits = hits;
+  dirty.clear();
+  hitsDirty = false;
+  if (Object.keys(items).length) await sessionSet(items);
+}
+
+function onRequest(d: chrome.webRequest.OnBeforeRequestDetails): undefined {
+  const host = d.tabId < 0 ? "" : hostOfUrl(d.url);
+  if (!host) return undefined;
+  later(async () => {
+    let log = d.type === "main_frame" ? null : await logOf(d.tabId);
+    if (!log) {
+      // A new page, or a tab whose page started before the extension did.
+      log = freshLog(d.type === "main_frame" ? d.url : "");
+      logs.set(d.tabId, log);
+    }
+    if (noteRequest(log, d.url)) dirty.add(d.tabId);
+    const { plan } = await ensureCurrent();
+    if (plan) {
+      hits ??= await loadHits();
+      countHit(hits, route(plan, d.url, host));
+      hitsDirty = true;
+    }
+    flushSoon();
+  });
+  return undefined;
+}
+
+function onFailure(d: chrome.webRequest.OnErrorOccurredDetails) {
+  if (d.tabId < 0) return;
+  later(async () => {
+    const log = await logOf(d.tabId);
+    if (log && noteFailure(log, d.url, d.error)) {
+      dirty.add(d.tabId);
+      flushSoon();
+    }
+  });
+}
+
 /* ---------- Listeners ---------- */
 
 if (inExtension) {
@@ -133,6 +213,19 @@ if (inExtension) {
 
   onStored((keys) => {
     if (keys.some((k) => k === "state" || k.startsWith("list:"))) applySoon();
+  });
+  onSession((keys) => {
+    if (keys.includes("temp")) applySoon();
+  });
+
+  chrome.webRequest.onBeforeRequest.addListener(onRequest, { urls: ["<all_urls>"] });
+  chrome.webRequest.onErrorOccurred.addListener(onFailure, { urls: ["<all_urls>"] });
+  chrome.tabs.onRemoved.addListener((tabId) => {
+    later(async () => {
+      logs.delete(tabId);
+      dirty.delete(tabId);
+      await sessionRemove([tabKey(tabId)]);
+    });
   });
 
   chrome.alarms.onAlarm.addListener((a) => {
@@ -174,6 +267,16 @@ if (inExtension) {
   // Pages can ask for an update right away (the "update now" buttons write through store.ts themselves;
   // this is for the popup, which closes before a long fetch would finish).
   chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
+    // Pages clear a tab's list here, so a write from this worker can't bring it back.
+    if (msg?.type === "clearTab" && typeof msg.tabId === "number") {
+      later(async () => {
+        logs.set(msg.tabId, { page: logs.get(msg.tabId)?.page ?? "", hosts: {} });
+        dirty.add(msg.tabId);
+        await flush();
+      });
+      queue.then(() => reply({ ok: true }));
+      return true;
+    }
     if (msg?.type === "refreshAll") {
       refreshAll(true).then(
         () => reply({ ok: true }),

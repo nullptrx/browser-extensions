@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>Veer 选中样式</title>
+<style>
+  .light, :root {
+    --background: #f7f7f5; --foreground: #171717; --muted: #62666b; --faint: #9a9ea3; --line: #e4e4e0; --card: #ffffff;
+    --button: #111111; --button-fg: #ffffff;
+    --hover: color-mix(in srgb, var(--foreground) 4%, transparent);
+  }
+  .dark {
+    --background: #0e0f10; --foreground: #ededed; --muted: #9a9ea3; --faint: #6c7075; --line: #26282b; --card: #16181a;
+    --button: #f2f2f2; --button-fg: #111111;
+    --hover: color-mix(in srgb, var(--foreground) 5%, transparent);
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: color-mix(in srgb, #f7f7f5 93%, #171717); color: #171717; font: 12.5px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+  .page { max-width: 1200px; margin: 0 auto; padding: 40px 32px 80px; }
+  h1 { font-size: 22px; margin: 0 0 6px; letter-spacing: -.01em; }
+  .lead { color: #62666b; margin: 0 0 32px; font-size: 13.5px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(540px, 1fr)); gap: 36px 32px; }
+  .variant h3 { margin: 0; font-size: 14px; display: flex; align-items: baseline; gap: 8px; }
+  .variant h3 b { display: inline-flex; width: 18px; height: 18px; border-radius: 50%; background: #2b7de9; color: #fff; font-size: 10.5px; align-items: center; justify-content: center; }
+  .variant h3 .rec { font-size: 11px; font-weight: 500; color: #2f9c5c; }
+  .variant p { margin: 4px 0 12px; color: #62666b; font-size: 12px; }
+  .pair { display: flex; gap: 14px; }
+
+  .popup { width: 260px; padding: 10px; border-radius: 12px; background: var(--background); color: var(--foreground); box-shadow: 0 0 0 1px var(--line), 0 14px 36px -22px rgb(0 0 0 / .35); }
+  .ghead { font-size: 11px; color: var(--faint); padding: 0 6px 4px; }
+  .sep { height: 1px; background: var(--line); margin: 3px 6px; }
+  .mode { position: relative; display: flex; align-items: center; gap: 9px; height: 28px; padding: 0 8px; border-radius: 7px; font-size: 12.5px; cursor: pointer; user-select: none; white-space: nowrap; }
+  .mode .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--c); flex-shrink: 0; transition: box-shadow .15s; }
+  .mode .sum { margin-left: auto; font-size: 11px; color: var(--faint); font-family: ui-monospace, "SF Mono", Menlo, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 120px; }
+  .mode .sum.s { font-family: inherit; }
+  .mode .tick, .mode .radio { display: none; }
+  .mode:hover, .mode.hov { background: var(--hover); }
+
+  /* A: card (current) */
+  .va .mode.on { background: var(--card); box-shadow: 0 0 0 1px var(--line); font-weight: 500; }
+  .va .mode.on .tick { display: inline; margin-left: 4px; font-size: 11px; }
+
+  /* B: colour bar */
+  .vb .mode.on { background: color-mix(in srgb, var(--c) 10%, transparent); font-weight: 500; }
+  .vb .mode.on::before { content: ""; position: absolute; left: 0; top: 7px; bottom: 7px; width: 2.5px; border-radius: 2px; background: var(--c); }
+
+  /* C: colour fill */
+  .vc .mode.on { background: var(--c); color: #fff; font-weight: 500; }
+  .vc .mode.on .dot { background: #fff; }
+  .vc .mode.on .sum { color: rgb(255 255 255 / .75); }
+
+  /* D: radio */
+  .vd .mode .sum { max-width: 100px; }
+  .vd .mode .radio { display: inline-block; margin-left: 8px; width: 13px; height: 13px; border-radius: 50%; box-shadow: inset 0 0 0 1.3px var(--faint); flex-shrink: 0; }
+  .vd .mode.on .radio { box-shadow: inset 0 0 0 1.3px var(--c), inset 0 0 0 3.5px var(--background), inset 0 0 0 7px var(--c); }
+  .vd .mode.on { font-weight: 500; }
+
+  /* E: inverted */
+  .ve .mode.on { background: var(--button); color: var(--button-fg); font-weight: 500; }
+  .ve .mode.on .sum { color: color-mix(in srgb, var(--button-fg) 60%, transparent); }
+
+  /* F: halo dot */
+  .vf .mode { color: var(--muted); }
+  .vf .mode.on { color: var(--foreground); font-weight: 600; }
+  .vf .mode.on .dot { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 28%, transparent); }
+  .vf .mode:hover, .vf .mode.hov { background: none; color: var(--foreground); }
+
+  /* G: tinted outline */
+  .vg .mode.on { background: color-mix(in srgb, var(--c) 6%, var(--card)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent); font-weight: 500; }
+
+  /* H: menu check column (macOS menu style) */
+  .vh .mode { padding-left: 24px; }
+  .vh .mode .tick { display: none; position: absolute; left: 8px; font-size: 11px; }
+  .vh .mode.on .tick { display: inline; }
+  .vh .mode.on { font-weight: 500; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>情景模式 · 选中样式</h1>
+  <p class="lead">八种选中效果，每种左浅右深。“Clash”那一行是鼠标悬停的样子，用来对比悬停和选中。可以直接点任意一行切换选中。</p>
+  <div class="grid" id="grid"></div>
+</div>
+
+<template id="list">
+  <div class="ghead">情景模式</div>
+  <div class="mode" style="--c:#8a8f98"><span class="dot"></span>直连<span class="sum"></span><span class="radio"></span><span class="tick">✓</span></div>
+  <div class="mode" style="--c:#6f7b8a"><span class="dot"></span>系统代理<span class="sum"></span><span class="radio"></span><span class="tick">✓</span></div>
+  <div class="sep"></div>
+  <div class="mode hov" style="--c:#2b7de9"><span class="dot"></span>Clash<span class="sum">127.0.0.1:7890</span><span class="radio"></span><span class="tick">✓</span></div>
+  <div class="mode" style="--c:#e0763a"><span class="dot"></span>公司代理<span class="sum">proxy.corp.example</span><span class="radio"></span><span class="tick">✓</span></div>
+  <div class="mode on" style="--c:#2f9c5c"><span class="dot"></span>自动切换<span class="sum s">5 条规则</span><span class="radio"></span><span class="tick">✓</span></div>
+  <div class="mode" style="--c:#6a5be0"><span class="dot"></span>PAC<span class="sum">example.com/proxy.pac</span><span class="radio"></span><span class="tick">✓</span></div>
+</template>
+
+<script>
+const variants = [
+  ["va", "白卡片（现在）", "浮起的白卡片加细边框，右边一个 ✓。和页面上其它卡片同一种语言，但浅色下对比弱，深色下几乎看不出。"],
+  ["vb", "色条", "选中行铺一层模式颜色的淡底，左边一道同色竖条。颜色就是信息：一眼知道现在是哪个模式。", true],
+  ["vc", "色块", "整行填满模式颜色，白字。最醒目，但颜色浅的模式（灰、黄）白字看不清，和“只留一处强调”的方向也有冲突。"],
+  ["vd", "单选圈", "右边一个单选圈，选中的用模式颜色填。像系统设置里的选项，意思最明确，但多了一列控件。"],
+  ["ve", "反色", "黑底白字（深色下白底黑字），和分段控件、主按钮同一种处理。很稳，但会跟页面上的主按钮抢。"],
+  ["vf", "光晕圆点", "没有底色，选中的圆点加一圈同色光晕、名字变深变粗，其它行稍淡。最安静，适合模式不多的时候。", true],
+  ["vg", "彩色描边", "白卡片的描边换成模式颜色，底色带一点点颜色。是 A 的加强版，改动最小。"],
+  ["vh", "菜单勾", "像 macOS 菜单：最左边一列放 ✓，不加底色。熟悉、克制，但 ✓ 和颜色圆点挤在一起。"],
+];
+const grid = document.getElementById("grid");
+const tpl = document.getElementById("list");
+variants.forEach(([cls, name, note, rec], i) => {
+  const v = document.createElement("div");
+  v.className = "variant";
+  v.innerHTML = `<h3><b>${"ABCDEFGH"[i]}</b>${name}${rec ? '<span class="rec">推荐</span>' : ""}</h3><p>${note}</p><div class="pair"></div>`;
+  for (const theme of ["light", "dark"]) {
+    const box = document.createElement("div");
+    box.className = `popup ${theme} ${cls}`;
+    box.append(tpl.content.cloneNode(true));
+    v.querySelector(".pair").append(box);
+  }
+  grid.append(v);
+});
+grid.addEventListener("click", (e) => {
+  const row = e.target.closest(".mode");
+  if (!row) return;
+  const idx = [...row.parentNode.querySelectorAll(".mode")].indexOf(row);
+  row.closest(".pair").querySelectorAll(".popup").forEach((p) => p.querySelectorAll(".mode").forEach((m, j) => m.classList.toggle("on", j === idx)));
+});
+</script>
+</body>
+</html>

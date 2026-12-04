@@ -18,6 +18,7 @@ node --import ./scripts/checks/hooks.mjs scripts/checks/proxy-engine.test.mts
 | `radix`, `datauri`, `password` | Toolbelt's number bases, images to Base64, password generator (seeded) |
 | `totp` | RFC 4648 / 4226 / 6238 test vectors, and random secrets checked against Python's `hmac` |
 | `proxy-engine` | Veer's rule engine: first-match order, nested profiles, bypass lists, IP ranges, and `route()` against the generated PAC script on thousands of random addresses |
+| `proxy-traffic` | Veer's grouping of hosts by site, a tab's requested hosts and their failures, rule hit counts, and temporary rules (ahead of the profile's own, in `route()` and the PAC script) |
 | `gloss-core` | Gloss's core: languages, settings and old data, splitting and batching, privacy placeholders and glossary, every engine against a fake `fetch` (requests and replies), subtitle formats and YouTube captions. `LIVE=1` also calls Google's free endpoint. |
 | `proxy-lists` | Veer's list formats (Clash, AutoProxy/GFWList, SwitchyOmega, domain lists), a 100,000-line list's speed, SwitchyOmega backup import, own backups and merging |
 

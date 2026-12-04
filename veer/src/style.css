@@ -1,2 +1,171 @@
 @import "../../shared/style.css";
 @source "./";
+
+/* Veer's own colours on top of the shared ones. */
+:root {
+  --faint: #9a9ea3;
+  --hover: color-mix(in srgb, var(--foreground) 4%, transparent);
+  --well: color-mix(in srgb, var(--foreground) 4%, transparent);
+  --red: #c8382d;
+  --green: #2f9c5c;
+  --blue: #2b7de9;
+  --amber: #b77d1c;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --faint: #6c7075;
+    --hover: color-mix(in srgb, var(--foreground) 5%, transparent);
+    --red: #f0685d;
+    --amber: #e0a446;
+  }
+}
+
+/* Components: in a layer, so Tailwind utilities on an element still win over them. */
+@layer components {
+  /* A selected row: a tint of the row's own colour (--c) and a bar of it on the left. */
+  .pick-row {
+    position: relative;
+  }
+  .pick-row[data-on="true"] {
+    background: color-mix(in srgb, var(--c, var(--foreground)) 10%, transparent);
+    font-weight: 500;
+  }
+  .pick-row[data-on="true"]::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 7px;
+    bottom: 7px;
+    width: 2.5px;
+    border-radius: 2px;
+    background: var(--c, var(--foreground));
+  }
+
+  /* The small arrow after a value that opens a menu. */
+  .chev {
+    display: inline-block;
+    flex-shrink: 0;
+    width: 4.5px;
+    height: 4.5px;
+    margin-left: 4px;
+    border-right: 1.3px solid currentColor;
+    border-bottom: 1.3px solid currentColor;
+    transform: rotate(45deg) translateY(-2px);
+    opacity: 0.45;
+  }
+
+  /* A drop-down that reads as text with a small arrow, and shows its edge only when pointed at or in use. */
+  .ghost-select {
+    appearance: none;
+    max-width: 100%;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 2px 16px 2px 4px;
+    margin-left: -5px;
+    background: transparent
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5'%3E%3Cpath d='M1 1l3 3 3-3' fill='none' stroke='%239a9ea3' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+      no-repeat right 4px center;
+    color: inherit;
+    font: inherit;
+    outline: none;
+    cursor: pointer;
+    text-overflow: ellipsis;
+  }
+  .ghost-select:hover,
+  .ghost-select:focus-visible {
+    border-color: var(--line);
+  }
+  .ghost-select option {
+    color: var(--foreground);
+    background: var(--card);
+  }
+
+  /* A text field that reads as plain text until pointed at or in use. */
+  .ghost-input {
+    width: 100%;
+    min-width: 0;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 2px 5px;
+    margin-left: -6px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    outline: none;
+  }
+  .ghost-input:hover,
+  .ghost-input:focus {
+    border-color: var(--line);
+    background: var(--background);
+  }
+  .ghost-input::placeholder {
+    color: var(--faint);
+  }
+  /* The note's placeholder ("+ Note") only shows on the row being pointed at. */
+  .rule-row .note-input::placeholder {
+    color: transparent;
+  }
+  .rule-row:hover .note-input::placeholder,
+  .rule-row .note-input:focus::placeholder {
+    color: var(--faint);
+  }
+  .ghost-input[aria-invalid="true"] {
+    border-color: var(--red);
+  }
+
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The rule table of an auto switch profile. */
+  .rules {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .rules th {
+    padding: 8px 8px 5px;
+    text-align: left;
+    font-weight: 400;
+    font-size: 11px;
+    color: var(--faint);
+    white-space: nowrap;
+  }
+  .rules td {
+    height: 32px;
+    padding: 0 8px;
+    border-top: 1px solid var(--line);
+    vertical-align: middle;
+    white-space: nowrap;
+  }
+  .rules th:first-child,
+  .rules td:first-child {
+    padding-left: 12px;
+  }
+  .rules th:last-child,
+  .rules td:last-child {
+    padding-right: 12px;
+  }
+  .rules tr.sub td {
+    height: 26px;
+    border-top: none;
+  }
+  .rules tr.hit > td {
+    background: color-mix(in srgb, var(--blue) 6%, transparent);
+  }
+  .rules tr.hit > td:first-child {
+    box-shadow: inset 2px 0 0 var(--blue);
+  }
+  .rules tr.temp > td {
+    background: color-mix(in srgb, #e0a03a 7%, transparent);
+  }
+  .rules tr.off > td > * {
+    opacity: 0.42;
+  }
+  .rules tr.over > td {
+    box-shadow: inset 0 2px 0 var(--blue);
+  }
+  .rules tr.last td {
+    height: 36px;
+    background: var(--hover);
+  }
+}

@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { card, errorText, mainBtn, mono, pillBtn } from "../../../shared/tools/ui";
 import { parseList, type Parsed } from "../core/lists";
 import { DIRECT, LIST_FORMATS, newId, type ListFormat, type RuleList, type State, type SwitchProfile } from "../core/model";
 import { loadState, loadText, mutate, removeTexts, updateList } from "../store";
 import type { Strings } from "../strings";
-import { input, select, TargetOptions, useStrings, type Save } from "../ui";
+import { darkBtn, errorText, faint, input, link, panel, select, smallBtn, TargetOptions, useStrings, type Save } from "../ui";
+
+const code = "font-mono text-[12px] leading-relaxed";
 
 /** A name from the address: https://x.com/rules/proxy.yaml → proxy. */
 const nameFromUrl = (url: string) => {
@@ -19,14 +20,17 @@ const nameFromUrl = (url: string) => {
 export function ListsPage({ state, save }: { state: State; save: Save }) {
   const t = useStrings(state);
   const [busyAll, setBusyAll] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [open, setOpen] = useState("");
   return (
-    <div className="flex flex-col gap-5">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[22px] font-semibold">{t.lists}</h1>
+    <div className="flex flex-col gap-3">
+      <header className="flex min-h-[30px] flex-wrap items-center gap-2.5">
+        <h1 className="text-[17px] font-semibold tracking-[-0.01em]">{t.lists}</h1>
+        <span className="flex-1" />
         {state.lists.some((l) => l.url) && (
           <button
             type="button"
-            className={pillBtn}
+            className={link}
             disabled={busyAll}
             onClick={async () => {
               setBusyAll(true);
@@ -37,22 +41,56 @@ export function ListsPage({ state, save }: { state: State; save: Save }) {
             {busyAll ? t.updating : t.updateAll}
           </button>
         )}
+        <button type="button" className={`${darkBtn} ml-1.5`} aria-expanded={adding || !state.lists.length} onClick={() => setAdding(!adding)}>
+          + {t.addShort}
+        </button>
       </header>
-      <p className="-mt-2 text-[13px] text-[var(--muted)]">{t.listsIntro}</p>
-      {state.lists.map((l) => (
-        <ListCard key={l.id} state={state} list={l} save={save} t={t} />
-      ))}
-      <NewList state={state} t={t} />
+      <p className={`-mt-1.5 text-[11.5px] ${faint}`}>{t.listsIntro}</p>
+      {(adding || !state.lists.length) && <NewList state={state} t={t} done={() => setAdding(false)} />}
+      {state.lists.length > 0 && (
+        <div className={`${panel} overflow-hidden`}>
+          {state.lists.map((l, i) => (
+            <ListRow key={l.id} state={state} list={l} save={save} t={t} first={i === 0} open={open === l.id} toggle={() => setOpen(open === l.id ? "" : l.id)} />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
 
-function ListCard({ state, list, save, t }: { state: State; list: RuleList; save: Save; t: Strings }) {
+function ListRow({ state, list, save, t, first, open, toggle }: { state: State; list: RuleList; save: Save; t: Strings; first: boolean; open: boolean; toggle: () => void }) {
+  const users = state.profiles.filter((p): p is SwitchProfile => p.kind === "switch" && p.rules.some((r) => r.type === "list" && r.list === list.id));
+  const format = list.format === "auto" ? list.detected : list.format;
+  const cell = "shrink-0 whitespace-nowrap text-right";
+  return (
+    <div className={first ? "" : "border-t border-[var(--line)]"}>
+      <button type="button" aria-expanded={open} onClick={toggle} className="flex min-h-[46px] w-full items-center gap-3.5 px-3.5 py-1.5 text-left text-[11.5px] text-[var(--muted)] hover:bg-[var(--hover)]">
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[12.5px] font-medium text-[var(--foreground)]">{list.name}</span>
+          <span className={`block truncate ${list.url ? "font-mono text-[11px]" : ""} ${faint}`}>
+            {list.url ? list.url.replace(/^https?:\/\//, "") : t.pastedShort}
+            {!list.url && !users.length && ` · ${t.unused}`}
+          </span>
+        </span>
+        <span className={`${cell} tabular w-[72px]`}>{t.countShort(list.entries)}</span>
+        <span className={`${cell} w-[84px]`}>{format ? t.formatsShort[format] : "—"}</span>
+        <span className={`${cell} w-[72px] ${list.error ? errorText : ""}`} title={list.error ? t.listError(list.error) : undefined}>
+          {list.error ? t.failedShort : list.url && list.updatedAt ? t.ago(Date.now() - list.updatedAt) : "—"}
+        </span>
+        <span aria-hidden className={`${faint} inline-block w-2 transition-transform ${open ? "rotate-90" : ""}`}>
+          ›
+        </span>
+      </button>
+      {open && <ListDetails state={state} list={list} save={save} t={t} users={users} />}
+    </div>
+  );
+}
+
+function ListDetails({ state, list, save, t, users }: { state: State; list: RuleList; save: Save; t: Strings; users: SwitchProfile[] }) {
   const [busy, setBusy] = useState(false);
   const [skipped, setSkipped] = useState<Parsed["skipped"] | null>(null);
   const [pasting, setPasting] = useState<string | null>(null);
   const set = (patch: Partial<RuleList>) => save({ ...state, lists: state.lists.map((l) => (l.id === list.id ? { ...l, ...patch } : l)) });
-  const users = state.profiles.filter((p): p is SwitchProfile => p.kind === "switch" && p.rules.some((r) => r.type === "list" && r.list === list.id));
   const format = list.format === "auto" ? list.detected : list.format;
 
   async function reparse(format: ListFormat) {
@@ -73,9 +111,9 @@ function ListCard({ state, list, save, t }: { state: State; list: RuleList; save
   }
 
   return (
-    <section className={`${card} flex flex-col gap-3 p-5`}>
+    <section className="flex flex-col gap-2.5 border-t border-[var(--line)] bg-[var(--hover)] px-3.5 py-3">
       <div className="flex flex-wrap items-center gap-2">
-        <input aria-label={t.listName} value={list.name} onChange={(e) => set({ name: e.target.value })} className="min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-1 py-0.5 text-[15px] font-semibold outline-none hover:border-[var(--line)] focus:border-[var(--muted)]" />
+        <input aria-label={t.listName} value={list.name} onChange={(e) => set({ name: e.target.value })} className="ghost-input min-w-0 flex-1 text-[13px] font-medium" />
         <select className={select} aria-label={t.format} value={list.format} onChange={(e) => reparse(e.target.value as ListFormat)}>
           {LIST_FORMATS.map((f) => (
             <option key={f} value={f}>
@@ -86,7 +124,7 @@ function ListCard({ state, list, save, t }: { state: State; list: RuleList; save
         {list.url && (
           <button
             type="button"
-            className={pillBtn}
+            className={smallBtn}
             disabled={busy}
             onClick={() => {
               setBusy(true);
@@ -99,14 +137,14 @@ function ListCard({ state, list, save, t }: { state: State; list: RuleList; save
             {busy ? t.updating : t.update}
           </button>
         )}
-        <button type="button" className={`${pillBtn} ${errorText}`} onClick={remove}>
+        <button type="button" className={`${smallBtn} ${errorText}`} onClick={remove}>
           {t.remove}
         </button>
       </div>
       {list.url ? (
-        <input className={`${input} font-mono text-[12.5px]`} value={list.url} spellCheck={false} onChange={(e) => set({ url: e.target.value.trim() })} aria-label={t.listUrl} />
+        <input className={`${input} font-mono text-[12px]`} value={list.url} spellCheck={false} onChange={(e) => set({ url: e.target.value.trim() })} aria-label={t.listUrl} />
       ) : null}
-      <p className="text-[12.5px] text-[var(--muted)]">
+      <p className="text-[11.5px] text-[var(--muted)]">
         {t.entries(list.entries)}
         {list.skipped > 0 && ` · ${t.skippedCount(list.skipped)}`}
         {format && ` · ${t.formats[format]}`}
@@ -114,9 +152,9 @@ function ListCard({ state, list, save, t }: { state: State; list: RuleList; save
         {list.url ? (list.updatedAt ? t.updatedAt(t.ago(Date.now() - list.updatedAt)) : "") : t.pasted}
         {users.length > 0 && ` · ${users.map((p) => p.name).join(", ")}`}
       </p>
-      {list.error && <p className={`text-[12.5px] ${errorText}`}>{t.listError(list.error)}</p>}
-      {!list.error && list.updatedAt > 0 && list.entries === 0 && <p className={`text-[12.5px] ${errorText}`}>{t.listEmpty}</p>}
-      <div className="flex flex-wrap gap-3 text-[12.5px]">
+      {list.error && <p className={`text-[11.5px] ${errorText}`}>{t.listError(list.error)}</p>}
+      {!list.error && list.updatedAt > 0 && list.entries === 0 && <p className={`text-[11.5px] ${errorText}`}>{t.listEmpty}</p>}
+      <div className="flex flex-wrap gap-3 text-[11.5px] empty:hidden">
         {list.skipped > 0 && (
           <button
             type="button"
@@ -135,7 +173,7 @@ function ListCard({ state, list, save, t }: { state: State; list: RuleList; save
       {skipped && (
         <div className="flex flex-col gap-2">
           <p className="text-[12px] text-[var(--muted)]">{t.skippedNote}</p>
-          <ul className={`${mono} max-h-[280px] overflow-auto rounded-xl border border-[var(--line)] p-2 text-[12px]`}>
+          <ul className={`${code} max-h-[280px] overflow-auto rounded-lg border border-[var(--line)] bg-[var(--background)] p-2 text-[11.5px]`}>
             {skipped.map((s, i) => (
               <li key={i} className="flex gap-3">
                 <span className="min-w-0 flex-1 truncate">{s.line}</span>
@@ -147,11 +185,11 @@ function ListCard({ state, list, save, t }: { state: State; list: RuleList; save
       )}
       {pasting !== null && (
         <div className="flex flex-col gap-2">
-          <textarea className={`${input} ${mono} min-h-[200px]`} spellCheck={false} value={pasting} onChange={(e) => setPasting(e.target.value)} />
+          <textarea className={`${input} ${code} min-h-[200px]`} spellCheck={false} value={pasting} onChange={(e) => setPasting(e.target.value)} />
           <div className="flex gap-2">
             <button
               type="button"
-              className={pillBtn}
+              className={smallBtn}
               onClick={async () => {
                 await updateList(list.id, pasting);
                 setPasting(null);
@@ -159,7 +197,7 @@ function ListCard({ state, list, save, t }: { state: State; list: RuleList; save
             >
               {t.save}
             </button>
-            <button type="button" className={pillBtn} onClick={() => setPasting(null)}>
+            <button type="button" className={smallBtn} onClick={() => setPasting(null)}>
               {t.cancel}
             </button>
           </div>
@@ -169,7 +207,7 @@ function ListCard({ state, list, save, t }: { state: State; list: RuleList; save
   );
 }
 
-function NewList({ state, t }: { state: State; t: Strings }) {
+function NewList({ state, t, done }: { state: State; t: Strings; done: () => void }) {
   const switches = state.profiles.filter((p): p is SwitchProfile => p.kind === "switch");
   const firstProxy = state.profiles.find((p) => p.kind === "fixed")?.id ?? DIRECT;
   const [url, setUrl] = useState("");
@@ -198,22 +236,23 @@ function NewList({ state, t }: { state: State; t: Strings }) {
     setUrl("");
     setText("");
     setName("");
+    done();
   }
 
   return (
-    <section className={`${card} flex flex-col gap-3 p-5`}>
-      <h2 className="text-[15px] font-semibold">{t.newList}</h2>
+    <section className={`${panel} flex flex-col gap-2.5 p-4`}>
+      <h2 className="text-[13px] font-semibold">{t.newList}</h2>
       <div className="flex flex-wrap gap-3">
         <label className="flex flex-[2] flex-col gap-1">
-          <span className="text-[12.5px] text-[var(--muted)]">{t.listUrl}</span>
+          <span className="text-[11.5px] text-[var(--muted)]">{t.listUrl}</span>
           <input className={`${input} min-w-[240px] font-mono`} value={url} spellCheck={false} placeholder="https://…/rules.yaml" onChange={(e) => setUrl(e.target.value)} />
         </label>
         <label className="flex flex-1 flex-col gap-1">
-          <span className="text-[12.5px] text-[var(--muted)]">{t.listName}</span>
+          <span className="text-[11.5px] text-[var(--muted)]">{t.listName}</span>
           <input className={`${input} min-w-[140px]`} value={name} placeholder={nameFromUrl(url)} onChange={(e) => setName(e.target.value)} />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="text-[12.5px] text-[var(--muted)]">{t.format}</span>
+          <span className="text-[11.5px] text-[var(--muted)]">{t.format}</span>
           <select className={select} value={format} onChange={(e) => setFormat(e.target.value as ListFormat)}>
             {LIST_FORMATS.map((f) => (
               <option key={f} value={f}>
@@ -223,11 +262,11 @@ function NewList({ state, t }: { state: State; t: Strings }) {
           </select>
         </label>
       </div>
-      <details className="text-[13px]">
+      <details className="text-[12px]">
         <summary className="cursor-pointer text-[var(--muted)]">{t.listText}</summary>
-        <textarea className={`${input} ${mono} mt-2 min-h-[160px]`} spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} placeholder={"DOMAIN-SUFFIX,google.com\n||example.com\nexample.org"} />
+        <textarea className={`${input} ${code} mt-2 min-h-[160px]`} spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} placeholder={"DOMAIN-SUFFIX,google.com\n||example.com\nexample.org"} />
       </details>
-      <div className="flex flex-wrap items-center gap-2 text-[13px]">
+      <div className="flex flex-wrap items-center gap-2 text-[12px]">
         <span className="text-[var(--muted)]">{t.useIn}</span>
         <select className={select} value={into} onChange={(e) => setInto(e.target.value)}>
           <option value="">{t.dontUse}</option>
@@ -247,10 +286,10 @@ function NewList({ state, t }: { state: State; t: Strings }) {
         )}
       </div>
       <div className="flex items-center gap-3">
-        <button type="button" className={mainBtn} disabled={busy || !(url.trim() || text.trim())} onClick={add}>
+        <button type="button" className={darkBtn} disabled={busy || !(url.trim() || text.trim())} onClick={add}>
           {busy ? t.adding : t.addList}
         </button>
-        {error && <span className={`text-[12.5px] ${errorText}`}>{t.listError(error)}</span>}
+        {error && <span className={`text-[11.5px] ${errorText}`}>{t.listError(error)}</span>}
       </div>
     </section>
   );

@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useState } from "react";
+import { StrictMode, useEffect, useState, type CSSProperties } from "react";
 import { createRoot } from "react-dom/client";
 import { initialState, newFixed, newId, newPac, newSwitch, COLORS, DIRECT, SYSTEM, type Kind, type Profile } from "../core/model";
 import { saveState } from "../store";
@@ -46,54 +46,49 @@ function Options() {
     go(`profile/${p.id}`);
   }
 
-  const nav = (active: boolean) =>
-    `flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13.5px] ${active ? "bg-[var(--card)] font-medium shadow-[0_0_0_1px_var(--line)]" : "text-[var(--foreground)] hover:bg-[var(--card)]"}`;
+  const nav = (active: boolean) => `pick-row flex h-7 w-full items-center gap-2 rounded-[7px] px-[9px] text-left text-[12.5px] ${active ? "" : "hover:bg-[var(--hover)]"}`;
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-[1180px] flex-col gap-6 p-4 md:flex-row md:p-8">
-      <aside className="flex shrink-0 flex-col gap-5 md:sticky md:top-8 md:h-fit md:w-[230px]">
-        <div className="flex items-center gap-2.5 px-2">
-          <img src={new URL("../icon.webp", import.meta.url).href} alt="" width={30} height={30} />
-          <span className="text-[16px] font-semibold">{t.brand}</span>
+    <div className="mx-auto flex min-h-screen max-w-[1120px] flex-col gap-6 p-4 md:flex-row md:px-7 md:py-6">
+      <aside className="flex shrink-0 flex-col gap-4 md:sticky md:top-6 md:h-fit md:w-[184px]">
+        <div className="flex items-center gap-2 px-2 py-1">
+          <img src={new URL("../icon.webp", import.meta.url).href} alt="" width={22} height={22} />
+          <span className="text-[14px] font-semibold">{t.brand}</span>
         </div>
-        <nav className="flex flex-col gap-0.5" aria-label={t.profiles}>
-          <p className="px-3 pb-1 text-[12px] text-[var(--muted)]">{t.profiles}</p>
+        <nav className="flex flex-col gap-px" aria-label={t.profiles}>
+          <p className="mb-0.5 px-[9px] text-[11px] text-[var(--faint)]">{t.profiles}</p>
           {state.profiles.map((p) => (
-            <a key={p.id} href={`#profile/${p.id}`} className={nav(profile?.id === p.id)}>
+            <a key={p.id} href={`#profile/${p.id}`} className={nav(profile?.id === p.id)} data-on={profile?.id === p.id} style={{ "--c": p.color } as CSSProperties} aria-current={profile?.id === p.id ? "page" : undefined}>
               <Dot color={p.color} />
               <span className="min-w-0 flex-1 truncate">{p.name}</span>
-              {state.active === p.id && <span className="text-[11.5px] text-[var(--muted)]">{t.active}</span>}
+              {state.active === p.id && <span className="h-[5px] w-[5px] shrink-0 rounded-full bg-[var(--green)]" title={t.active} aria-label={t.active} />}
             </a>
           ))}
           {choosing ? (
-            <div className="mt-1 flex flex-col gap-1 rounded-xl border border-[var(--line)] p-1.5">
+            <div className="mt-1 flex flex-col gap-0.5 rounded-[9px] border border-[var(--line)] p-1">
               {(["fixed", "switch", "pac"] as const).map((k) => (
-                <button key={k} type="button" onClick={() => create(k)} className="rounded-lg px-2.5 py-1.5 text-left hover:bg-[var(--card)]">
-                  <span className="block text-[13px] font-medium">{t.kinds[k]}</span>
-                  <span className="block text-[11.5px] text-[var(--muted)]">{t.kindNotes[k]}</span>
+                <button key={k} type="button" onClick={() => create(k)} className="rounded-md px-2 py-1 text-left hover:bg-[var(--hover)]">
+                  <span className="block text-[12.5px] font-medium">{t.kinds[k]}</span>
+                  <span className="block text-[11px] text-[var(--muted)]">{t.kindNotes[k]}</span>
                 </button>
               ))}
-              <button type="button" onClick={() => setChoosing(false)} className="px-2.5 py-1 text-left text-[12px] text-[var(--muted)]">
+              <button type="button" onClick={() => setChoosing(false)} className="px-2 py-1 text-left text-[11.5px] text-[var(--muted)]">
                 {t.cancel}
               </button>
             </div>
           ) : (
             <button type="button" onClick={() => setChoosing(true)} className={`${nav(false)} text-[var(--muted)]`}>
-              <span className="w-[10px] text-center">+</span>
+              <span className="w-[7px] text-center">+</span>
               {t.newProfile}
             </button>
           )}
         </nav>
-        <nav className="flex flex-col gap-0.5 border-t border-[var(--line)] pt-4">
-          <a href="#lists" className={nav(page === "lists")}>
-            {t.lists}
-          </a>
-          <a href="#backup" className={nav(page === "backup")}>
-            {t.backup}
-          </a>
-          <a href="#settings" className={nav(page === "settings")}>
-            {t.settings}
-          </a>
+        <nav className="flex flex-col gap-px border-t border-[var(--line)] pt-3">
+          {(["lists", "backup", "settings"] as const).map((v) => (
+            <a key={v} href={`#${v}`} className={nav(page === v)} data-on={page === v} aria-current={page === v ? "page" : undefined}>
+              {t[v]}
+            </a>
+          ))}
         </nav>
       </aside>
       <main className="min-w-0 flex-1">

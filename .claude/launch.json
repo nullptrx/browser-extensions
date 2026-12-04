@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "veer", "runtimeExecutable": "npm", "runtimeArgs": ["run", "veer:dev"], "port": 5181 }
+  ]
+}
