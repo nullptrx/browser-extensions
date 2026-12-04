@@ -1,0 +1,479 @@
+import { spawn } from "node:child_process";
+import fs, { mkdtempSync } from "node:fs";
+import http from "node:http";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import JSZip from "jszip";
+import { attach, cdp, EDGE, ev, sleep } from "./lib.mjs";
+
+// Usage: node scripts/checks/browser/gloss.mjs [browser binary] [folder for screenshots]
+// Gloss (gloss/dist, build it first with `npm run gloss:build`) in a real browser. A local server plays an
+// OpenAI-compatible AI service whose "translation" is 【译】 plus the text (tags kept), so every check can
+// say exactly what was sent and what came back. It also serves the test pages and documents, and a fake
+// YouTube (www.youtube.com is mapped to it).
+const DIST = resolve(dirname(fileURLToPath(import.meta.url)), "../../../gloss/dist");
+const SHOTS = process.argv[3];
+if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
+const PORT = 9450;
+const ORIGIN = `http://127.0.0.1:${PORT}`;
+
+let failed = 0;
+const check = (ok, what, got) => {
+  console.log(`${ok ? "ok  " : "FAIL"} ${what}${ok ? "" : `  (got ${JSON.stringify(got)?.slice(0, 400)})`}`);
+  if (!ok) failed++;
+};
+
+/* ---------- The fake AI service ---------- */
+
+const calls = [];
+const tr = (s) => `【译】${s}`;
+function ai(body) {
+  const sys = body.messages[0].content;
+  const user = body.messages[1].content;
+  if (Array.isArray(user)) {
+    // A picture: one block in the top-left quarter.
+    calls.push({ kind: "image", sys, user: user[0].text, image: user[1].image_url.url.slice(0, 40) });
+    return JSON.stringify({ blocks: [{ box: [100, 100, 400, 150], text: "HELLO", translation: "你好" }] });
+  }
+  calls.push({ kind: "text", sys, user });
+  if (user.includes("JSON array")) {
+    const arr = JSON.parse(user.slice(user.indexOf("\n\n") + 2));
+    return "```json\n" + JSON.stringify(arr.map(tr)) + "\n```";
+  }
+  return tr(user);
+}
+
+/* ---------- Test pages and documents ---------- */
+
+const para = (i) => `<p id="p${i}">Paragraph number ${i} talks about <a href="/link${i}">a useful link</a> and <b>bold words</b>, with code <code>npm run ${i}</code> kept as it is.</p>`;
+const article = `<!doctype html><html lang="en"><head><title>A test article</title></head><body style="font:16px/1.5 sans-serif;max-width:720px;margin:auto">
+<header><nav id="nav"><a href="/">Home page</a> <a href="/about">About this site</a></nav></header>
+<main><article>
+<h1 id="h1">How Gloss reads a page</h1>
+${para(1)}
+<p id="zh">这一段已经是中文了，不需要再翻译。</p>
+<p id="mail">Write to ann@example.com about the order.</p>
+<ul><li id="li1">First item of the list</li><li id="li2">Second item, a little longer than the first one</li></ul>
+<div id="mixed">Loose text inside a div <div id="inner">An inner block with its own sentence.</div> and more loose text after it.</div>
+<table><tr><td id="td">A table cell with words</td></tr></table>
+<pre id="pre">const keep = "code blocks are never translated";</pre>
+${Array.from({ length: 40 }, (_, i) => para(i + 2)).join("\n")}
+<p id="last">The very last paragraph of the article.</p>
+</article></main>
+<footer id="foot"><p>Footer text that main-only mode skips.</p></footer>
+<script>setTimeout(() => { const p = document.createElement("p"); p.id = "late"; p.textContent = "A paragraph added later by the page."; document.querySelector("#h1").after(p); }, 1500);</script>
+</body></html>`;
+
+const inputs = `<!doctype html><html lang="en"><body><textarea id="ta" style="width:400px;height:80px"></textarea><input id="in" style="width:400px"><div id="ce" contenteditable="true" style="width:400px;height:40px;border:1px solid #999"></div></body></html>`;
+
+const imagePage = `<!doctype html><html lang="en"><body><canvas id="c" width="600" height="400" style="display:none"></canvas><img id="local" width="600" height="400" alt=""><img id="remote" src="http://localhost:${PORT}/remote.png" width="300" height="200" alt="">
+<script>const c = document.getElementById("c"), x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0,0,600,400); x.fillStyle = "#000"; x.font = "48px sans-serif"; x.fillText("HELLO", 80, 120); document.getElementById("local").src = c.toDataURL("image/png");</script></body></html>`;
+
+const videoPage = `<!doctype html><html lang="en"><body><video id="v" width="640" height="360" style="background:#000"></video>
+<script>const v = document.getElementById("v"); const t = v.addTextTrack("subtitles", "English", "en"); t.addCue(new VTTCue(0, 5, "Hello from the video")); t.addCue(new VTTCue(5, 10, "Second line")); t.mode = "showing";</script></body></html>`;
+
+const ytJson = JSON.stringify({ events: [{ tStartMs: 0, dDurationMs: 4000, segs: [{ utf8: "Welcome to the channel" }] }, { tStartMs: 4000, dDurationMs: 3000, segs: [{ utf8: "Today we test captions" }] }] });
+const youtube = `<!doctype html><html lang="en"><head><title>Test video - YouTube</title></head><body><div class="html5-video-player" style="position:relative;width:640px;height:360px;background:#000"><video style="width:640px;height:360px"></video><div class="ytp-caption-window-container"><span>native caption</span></div></div>
+<script>setTimeout(() => { const x = new XMLHttpRequest(); x.open("GET", "/api/timedtext?v=abc&lang=en&fmt=json3"); x.send(); }, 1200);</script></body></html>`;
+
+// A two-page PDF with a heading and two paragraphs, written by hand.
+function pdf() {
+  const pages = [
+    [["F2", 20, 72, 760, "A Short Report"], ["F1", 11, 72, 720, "This report has a first paragraph that runs"], ["F1", 11, 72, 706, "over two lines of the page."], ["F1", 11, 72, 670, "A second paragraph starts after a gap."]],
+    [["F1", 11, 72, 740, "The second page has one paragraph."], ["F1", 9, 300, 40, "2"]],
+  ];
+  const objs = [];
+  objs.push("<< /Type /Catalog /Pages 2 0 R >>");
+  objs.push(`<< /Type /Pages /Kids [${pages.map((_, i) => `${5 + i * 2} 0 R`).join(" ")}] /Count ${pages.length} >>`);
+  objs.push("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
+  objs.push("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>");
+  pages.forEach((lines) => {
+    const stream = lines.map(([f, size, x, y, s]) => `BT /${f} ${size} Tf ${x} ${y} Td (${s}) Tj ET`).join("\n");
+    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${objs.length + 2} 0 R >>`);
+    objs.push(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
+  });
+  let out = "%PDF-1.4\n";
+  const offsets = [];
+  objs.forEach((o, i) => {
+    offsets.push(out.length);
+    out += `${i + 1} 0 obj\n${o}\nendobj\n`;
+  });
+  const xref = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(out, "latin1");
+}
+
+async function epub() {
+  const z = new JSZip();
+  z.file("mimetype", "application/epub+zip", { compression: "STORE" });
+  z.file("META-INF/container.xml", `<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`);
+  z.file("OEBPS/content.opf", `<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Test Book</dc:title><dc:identifier id="id">x</dc:identifier><dc:language>en</dc:language></metadata><manifest><item id="c1" href="text/ch1.xhtml" media-type="application/xhtml+xml"/><item id="c2" href="text/ch2.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c1"/><itemref idref="c2"/></spine></package>`);
+  const ch = (h, ps) => `<?xml version="1.0" encoding="utf-8"?><!DOCTYPE html><html xmlns="http://www.w3.org/1999/xhtml"><head><title>${h}</title></head><body><h1>${h}</h1>${ps.map((p) => `<p>${p}</p>`).join("")}</body></html>`;
+  z.file("OEBPS/text/ch1.xhtml", ch("Chapter One", ["It was a bright cold day in April.", "The clocks were striking thirteen."]));
+  z.file("OEBPS/text/ch2.xhtml", ch("Chapter Two", ["Another chapter begins here."]));
+  return z.generateAsync({ type: "nodebuffer" });
+}
+
+const srt = "1\n00:00:01,000 --> 00:00:02,000\nHello there\n\n2\n00:00:03,000 --> 00:00:04,000\nGeneral Kenobi\n";
+const md = "# Title of the note\n\nA paragraph of the note\nthat spans two lines.\n\n- first point\n- second point\n\n```js\nconst code = 1;\n```\n";
+const html = `<!doctype html><html><head><title>t</title></head><body><h2>Section heading</h2><p>Body text of the page.</p></body></html>`;
+
+const files = { "/report.pdf": ["application/pdf", pdf()], "/book.epub": ["application/epub+zip", await epub()], "/subs.srt": ["text/plain", srt], "/note.md": ["text/markdown", md], "/page.html": ["text/html", html] };
+
+const server = http.createServer((q, r) => {
+  const path = q.url.split("?")[0];
+  if (path === "/v1/chat/completions") {
+    let body = "";
+    q.on("data", (d) => (body += d));
+    q.on("end", () => {
+      r.writeHead(200, { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" }).end(JSON.stringify({ choices: [{ message: { content: ai(JSON.parse(body)) } }] }));
+    });
+    return;
+  }
+  const host = q.headers.host ?? "";
+  if (host.includes("youtube.com")) {
+    if (path === "/api/timedtext") return r.writeHead(200, { "Content-Type": "application/json" }).end(ytJson);
+    return r.writeHead(200, { "Content-Type": "text/html" }).end(youtube);
+  }
+  const pages = { "/article.html": article, "/inputs.html": inputs, "/image.html": imagePage, "/video.html": videoPage };
+  if (pages[path]) return r.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(pages[path]);
+  if (path === "/remote.png") {
+    // A cross-origin picture (localhost vs 127.0.0.1), so the canvas can't read it and the worker fetches it.
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+    return r.writeHead(200, { "Content-Type": "image/png" }).end(png);
+  }
+  if (files[path]) return r.writeHead(200, { "Content-Type": files[path][0] }).end(files[path][1]);
+  r.writeHead(404).end("no");
+});
+await new Promise((ok) => server.listen(PORT, "127.0.0.1", ok));
+
+/* ---------- Browser ---------- */
+
+const dir = mkdtempSync(join(tmpdir(), "browser-ext-gloss-"));
+const bin = process.argv[2] || EDGE;
+const port = 9335;
+const browser = spawn(
+  bin,
+  [`--user-data-dir=${dir}`, `--remote-debugging-port=${port}`, "--headless=new", "--no-first-run", "--no-default-browser-check", `--load-extension=${DIST}`, `--disable-extensions-except=${DIST}`, "--window-size=1280,860", `--host-resolver-rules=MAP www.youtube.com 127.0.0.1:${PORT}`, "--autoplay-policy=no-user-gesture-required", "about:blank"],
+  { stdio: "ignore" },
+);
+const bye = (code) => {
+  browser.kill();
+  server.close();
+  process.exit(code);
+};
+process.on("uncaughtException", (e) => {
+  console.log("FAIL", e.stack?.slice(0, 600));
+  bye(1);
+});
+let ws;
+for (let i = 0; i < 50 && !ws; i++) {
+  await sleep(200);
+  try {
+    const v = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
+    ws = v.webSocketDebuggerUrl;
+    console.log("#", v.Browser);
+  } catch {}
+}
+const c = await cdp(ws);
+await sleep(1500);
+const errors = [];
+c.on((m) => {
+  if (m.method === "Runtime.exceptionThrown") errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
+  if (m.method === "Runtime.consoleAPICalled" && m.params.type === "error") errors.push(m.params.args.map((a) => a.value ?? a.description).join(" "));
+});
+
+const { targetInfos } = await c.send("Target.getTargets");
+const worker = targetInfos.find((t) => t.type === "service_worker" && /^chrome-extension:\/\/[a-p]{32}\/background\.js$/.test(t.url));
+if (!worker) throw new Error("the extension's service worker isn't running");
+const ext = worker.url.split("/").slice(0, 3).join("/");
+
+async function open(url, w = 1280, h = 860) {
+  const { targetId } = await c.send("Target.createTarget", { url: "about:blank" });
+  const s = await attach(c, targetId);
+  await c.send("Runtime.enable", {}, s);
+  await c.send("Page.enable", {}, s);
+  await c.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false }, s);
+  await c.send("Page.navigate", { url }, s);
+  await sleep(1500);
+  return { s, targetId };
+}
+const shot = async (s, name, full = false) => {
+  if (!SHOTS) return;
+  const p = full ? { captureBeyondViewport: true, clip: { x: 0, y: 0, width: await ev(c, s, "innerWidth"), height: Math.min(4000, await ev(c, s, "document.documentElement.scrollHeight")), scale: 1 } } : {};
+  fs.writeFileSync(`${SHOTS}/${name}.png`, Buffer.from((await c.send("Page.captureScreenshot", p, s)).data, "base64"));
+};
+const until = async (fn, ms = 6000) => {
+  for (let i = 0; i < ms / 100; i++) {
+    const v = await fn();
+    if (v) return v;
+    await sleep(100);
+  }
+  return fn();
+};
+
+// The options page drives storage and sends commands to tabs, as the popup and the worker would.
+const opt = await open(`${ext}/options.html#general`);
+const x = (expr) => ev(c, opt.s, expr);
+const settings = (patch) =>
+  x(`chrome.storage.local.get("settings").then(({ settings: s }) => chrome.storage.local.set({ settings: Object.assign(s ?? {}, ${JSON.stringify(patch)}) }))`);
+await x(`chrome.storage.local.set({ settings: { target: "zh-CN", ui: "en" } })`);
+const mock = { openai: { preset: "custom", baseUrl: `${ORIGIN}/v1`, key: "test-key", model: "mock" } };
+await settings({ engines: { page: "openai", selection: "openai", input: "openai", subtitles: "openai", documents: "openai", images: "openai" }, config: mock });
+const toTab = (urlPart, msg) => x(`chrome.tabs.query({}).then(ts => chrome.tabs.sendMessage(ts.find(t => (t.url ?? t.pendingUrl ?? "").includes(${JSON.stringify(urlPart)})).id, ${JSON.stringify(msg)}))`);
+
+/* ---------- Page translation ---------- */
+
+const page = await open(`${ORIGIN}/article.html`);
+const q = (expr) => ev(c, page.s, expr);
+// The page adds a paragraph of its own after 1.5 s; leave it out of the comparison.
+const articleHtml = `document.querySelector('article').innerHTML.replace(/<p id="late">.*?<\\/p>/, '')`;
+await sleep(500);
+const before = await q(articleHtml);
+calls.length = 0;
+await toTab("/article.html", { type: "toggle" });
+await until(() => q("document.querySelector('#p1 gloss-t:not(.gloss-wait)') !== null"));
+const t1 = await q("document.querySelector('#p1 gloss-t')?.innerHTML ?? ''");
+check(t1.includes("【译】") && /<a href="\/link1">a useful link<\/a>/.test(t1) && /<b>bold words<\/b>/.test(t1), "paragraph translated with its link and bold kept", t1);
+check(t1.includes("<code>npm run 1</code>"), "inline code copied, not translated", t1);
+check(await q("document.querySelector('#h1 gloss-t')?.textContent") === "【译】How Gloss reads a page", "heading translated", await q("document.querySelector('#h1').innerHTML"));
+check(await q("document.querySelector('#zh gloss-t') === null"), "a paragraph already in Chinese is left alone", await q("document.querySelector('#zh').innerHTML"));
+check(await q("document.querySelector('#nav gloss-t') === null && document.querySelector('#foot gloss-t') === null"), "main content only: nav and footer skipped", null);
+check(await q("document.querySelector('#pre gloss-t') === null"), "pre blocks skipped", null);
+check(await q("document.querySelector('#li2 gloss-t')?.textContent") === "【译】Second item, a little longer than the first one", "list items translated", await q("document.querySelector('#li2').innerHTML"));
+check(await q("document.querySelector('#inner gloss-t')?.textContent") === "【译】An inner block with its own sentence.", "nested block translated on its own", null);
+const mixed = await q("[...document.querySelector('#mixed').childNodes].map(n => n.nodeName + ':' + (n.textContent||'').trim().slice(0,30)).join(' | ')");
+check(/#text:Loose text inside a div \| GLOSS-T:【译】Loose text inside a div \| DIV/.test(mixed) && /#text:and more loose text after it. \| GLOSS-T/.test(mixed), "text runs around a block each get their translation in place", mixed);
+check(await q("document.querySelector('#td gloss-t')?.textContent") === "【译】A table cell with words", "table cell translated", null);
+const sentBatch = calls.find((cl) => cl.user.includes("JSON array"));
+check(!!sentBatch && sentBatch.sys.includes("Chinese (Simplified)") && sentBatch.sys.includes("A test article"), "AI gets a batch with target language and page title", sentBatch?.sys.slice(0, 300));
+check(await q("document.querySelector('#last gloss-t') === null"), "paragraphs far below aren't translated yet", null);
+await q("document.querySelector('#last').scrollIntoView()");
+check(await until(() => q("document.querySelector('#last gloss-t:not(.gloss-wait)')?.textContent === '【译】The very last paragraph of the article.'")), "scrolling down translates what comes into view", await q("document.querySelector('#last').innerHTML"));
+await q("scrollTo(0,0)");
+check(await until(() => q("document.querySelector('#late gloss-t:not(.gloss-wait)')?.textContent === '【译】A paragraph added later by the page.'")), "a paragraph the page adds later is translated", await q("document.querySelector('#late')?.innerHTML"));
+await q("document.querySelector('#li1').firstChild.textContent = 'First item, changed by the page'");
+check(await until(() => q("document.querySelector('#li1 gloss-t:not(.gloss-wait)')?.textContent === '【译】First item, changed by the page'")), "a paragraph the page changes is translated again", await q("document.querySelector('#li1').innerHTML"));
+await shot(page.s, "gloss-1-bilingual");
+
+// Translation only, and back.
+await toTab("/article.html", { type: "setMode", mode: "translation" });
+await sleep(400);
+const onlyState = await q("[getComputedStyle(document.querySelector('#p1')).fontSize, getComputedStyle(document.querySelector('#p1 gloss-t')).fontSize, document.querySelector('#p1 a:not(gloss-t a)').offsetParent === null, document.querySelector('#mixed gloss-o.gloss-off') !== null]");
+check(onlyState[0] === "0px" && onlyState[1] === "16px" && onlyState[2] && onlyState[3], "translation only: originals hidden, translations at their size", onlyState);
+await shot(page.s, "gloss-2-translation-only");
+await toTab("/article.html", { type: "setMode", mode: "bilingual" });
+await sleep(300);
+check(await q("getComputedStyle(document.querySelector('#p1')).fontSize === '16px' && !document.querySelector('gloss-o')"), "back to bilingual", null);
+const site = await x(`chrome.storage.local.get("settings").then(r => r.settings.modeSites)`);
+check(JSON.stringify(site) === "{}", "choosing the default mode again forgets the site's choice", site);
+
+// Style change applies live.
+await settings({ style: "underline", color: "#e0763a" });
+check(await until(() => q("getComputedStyle(document.querySelector('#p1 gloss-t .gloss-body')).textDecorationLine === 'underline'")), "changing the style restyles the page", null);
+
+// Restore.
+await toTab("/article.html", { type: "toggle" });
+await sleep(400);
+const after = await q(articleHtml);
+check(!(await q("document.querySelector('gloss-t, gloss-o, .gloss-hide')")) && after.replace("First item, changed by the page", "First item of the list") === before, "show original: the page is exactly as before", (() => { const a = after.replace("First item, changed by the page", "First item of the list"); let i = 0; while (i < a.length && a[i] === before[i]) i++; return [i, a.slice(Math.max(0, i - 80), i + 200), before.slice(Math.max(0, i - 80), i + 120)]; })());
+
+// Whole page includes nav and footer.
+await toTab("/article.html", { type: "translatePage", whole: true });
+await q("document.querySelector('#foot').scrollIntoView()");
+check(await until(() => q("document.querySelector('#foot gloss-t:not(.gloss-wait)') !== null")), "whole page: footer translated too", null);
+await toTab("/article.html", { type: "restore" });
+await q("scrollTo(0,0)");
+
+// Cache: the same page again sends nothing new.
+calls.length = 0;
+await toTab("/article.html", { type: "toggle" });
+await until(() => q("document.querySelector('#p1 gloss-t:not(.gloss-wait)') !== null"));
+await sleep(500);
+check(calls.filter((cl) => cl.kind === "text").length === 0, "second time from the cache: no requests", calls.length);
+await toTab("/article.html", { type: "restore" });
+
+// Privacy mode: the e-mail address never reaches the service, and comes back in the translation.
+await x(`chrome.runtime.sendMessage({ type: "clearCache" })`);
+await settings({ privacy: true, glossary: [{ source: "order", target: "订单" }] });
+calls.length = 0;
+await toTab("/article.html", { type: "toggle" });
+await until(() => q("document.querySelector('#mail gloss-t:not(.gloss-wait)') !== null"));
+const sentMail = calls.map((cl) => cl.user).join("\n");
+check(!sentMail.includes("ann@example.com") && sentMail.includes("⟦0⟧"), "privacy mode: address replaced before sending", sentMail.slice(0, 200));
+check((await q("document.querySelector('#mail gloss-t').textContent")).includes("ann@example.com"), "privacy mode: address back in the translation", await q("document.querySelector('#mail gloss-t').textContent"));
+check(calls.some((cl) => cl.sys.includes("order → 订单")), "glossary terms in the AI prompt", calls[0]?.sys.slice(-200));
+await toTab("/article.html", { type: "restore" });
+await settings({ privacy: false, glossary: [] });
+
+// Hover: hold Shift over a paragraph.
+const r = await q("(() => { const b = document.querySelector('#p3').getBoundingClientRect(); return [b.left + 20, b.top + 8]; })()");
+await c.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: r[0], y: r[1] }, page.s);
+await c.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Shift", code: "ShiftLeft", windowsVirtualKeyCode: 16 }, page.s);
+await c.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Shift", code: "ShiftLeft", windowsVirtualKeyCode: 16 }, page.s);
+check(await until(() => q("document.querySelector('#p3 gloss-t:not(.gloss-wait)') !== null")), "hover + Shift translates that paragraph", null);
+check(await q("document.querySelectorAll('gloss-t').length") === 1, "and only that one", await q("document.querySelectorAll('gloss-t').length"));
+await c.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Shift", code: "ShiftLeft", windowsVirtualKeyCode: 16 }, page.s);
+await sleep(300);
+check(await q("document.querySelector('#p3 gloss-t') === null"), "Shift again hides it", null);
+
+// Selection: select a word, release the mouse, click the button.
+await q("(() => { const t = document.querySelector('#li1').firstChild; const rg = document.createRange(); rg.setStart(t, 0); rg.setEnd(t, 5); getSelection().removeAllRanges(); getSelection().addRange(rg); })()");
+const sel = await q("(() => { const b = getSelection().getRangeAt(0).getBoundingClientRect(); return [b.right, b.bottom]; })()");
+await c.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: sel[0], y: sel[1], button: "left", clickCount: 1 }, page.s);
+await sleep(300);
+const dot = await q("[...document.querySelectorAll('gloss-ui')].map(u => u.shadowRoot.querySelector('.dot')).find(Boolean) ? 1 : 0");
+check(dot === 1, "selecting text shows the Gloss button", dot);
+await q("[...document.querySelectorAll('gloss-ui')].map(u => u.shadowRoot.querySelector('.dot')).find(Boolean).click()");
+const bubble = await until(() => q("(() => { const b = [...document.querySelectorAll('gloss-ui')].map(u => u.shadowRoot.querySelector('.bubble .out')).find(Boolean); return b && !b.querySelector('.spin') ? b.textContent : ''; })()"));
+check(bubble === "【译】First", "the bubble shows the translation", bubble);
+await shot(page.s, "gloss-3-selection");
+await c.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, page.s);
+
+// The floating button.
+const ballThere = await q("[...document.querySelectorAll('gloss-ui')].some(u => u.shadowRoot.querySelector('.ball'))");
+check(ballThere, "floating button on the page", ballThere);
+
+/* ---------- Typing ---------- */
+
+const inp = await open(`${ORIGIN}/inputs.html`);
+const qi = (expr) => ev(c, inp.s, expr);
+async function typeAndTap(sel, text) {
+  await qi(`document.querySelector('${sel}').focus()`);
+  await c.send("Input.insertText", { text }, inp.s);
+  for (let i = 0; i < 3; i++) {
+    await c.send("Input.dispatchKeyEvent", { type: "keyDown", key: " ", code: "Space", text: " ", windowsVirtualKeyCode: 32 }, inp.s);
+    await c.send("Input.dispatchKeyEvent", { type: "keyUp", key: " ", code: "Space", windowsVirtualKeyCode: 32 }, inp.s);
+    await sleep(60);
+  }
+}
+await settings({ input: { enabled: true, target: "en", spaces: 3 } });
+await sleep(300);
+await typeAndTap("#ta", "你好世界");
+check(await until(() => qi("document.querySelector('#ta').value === '【译】你好世界'")), "textarea: three spaces translate it", await qi("document.querySelector('#ta').value"));
+const asked = calls[calls.length - 1];
+check(asked?.sys.includes("into Chinese") === false && asked?.sys.includes("English"), "typing goes into the input language (English)", asked?.sys.slice(0, 120));
+await qi("document.querySelector('#ta').focus(); document.execCommand('undo')");
+check((await qi("document.querySelector('#ta').value")).startsWith("你好世界"), "undo brings the original back", await qi("document.querySelector('#ta').value"));
+await typeAndTap("#in", "/ja good morning");
+check(await until(() => qi("document.querySelector('#in').value === '【译】good morning'")), "input: /ja prefix removed", await qi("document.querySelector('#in').value"));
+check(calls[calls.length - 1]?.sys.includes("Japanese"), "/ja picks Japanese", calls[calls.length - 1]?.sys.slice(0, 120));
+await typeAndTap("#ce", "keep this //translate that");
+check(await until(() => qi("document.querySelector('#ce').innerText.trim() === 'keep this 【译】translate that'")), "contenteditable: only the part after // translated", await qi("document.querySelector('#ce').innerText"));
+
+/* ---------- Pictures ---------- */
+
+const img = await open(`${ORIGIN}/image.html`);
+const qm = (expr) => ev(c, img.s, expr);
+calls.length = 0;
+await toTab("/image.html", { type: "image", src: await qm("document.querySelector('#local').src") });
+check(await until(() => qm("[...document.querySelectorAll('gloss-ui')].some(u => u.shadowRoot.querySelector('.blk')?.textContent === '你好')")), "picture: translation drawn over the text", null);
+const imgCall = calls.find((cl) => cl.kind === "image");
+check(imgCall?.image.startsWith("data:image/jpeg;base64,") && imgCall.sys.includes("Chinese (Simplified)"), "picture sent as an image with the vision prompt", imgCall);
+const box = await qm("(() => { const b = [...document.querySelectorAll('gloss-ui')].map(u => u.shadowRoot.querySelector('.blk')).find(Boolean).getBoundingClientRect(); const i = document.querySelector('#local').getBoundingClientRect(); return [Math.round(b.left - i.left), Math.round(b.top - i.top), Math.round(b.width), Math.round(b.height)]; })()");
+check(JSON.stringify(box) === "[60,40,240,60]", "block placed at the box the model gave (thousandths of the picture)", box);
+await shot(img.s, "gloss-4-image");
+calls.length = 0;
+await toTab("/image.html", { type: "image", src: `http://localhost:${PORT}/remote.png` });
+check(await until(() => qm("[...document.querySelectorAll('gloss-ui')].filter(u => u.shadowRoot.querySelector('.blk')).length === 2")), "cross-origin picture fetched by the worker", calls);
+check(calls.find((cl) => cl.kind === "image")?.image.startsWith("data:image/png;base64,"), "…and sent as PNG", calls[0]);
+
+/* ---------- Video ---------- */
+
+const vid = await open(`${ORIGIN}/video.html`);
+const qv = (expr) => ev(c, vid.s, expr);
+check(await until(() => qv("document.querySelector('.gloss-subs .tr')?.textContent === '【译】Hello from the video'"), 8000), "video track: bilingual subtitles over the video", await qv("document.querySelector('.gloss-subs')?.innerText"));
+check(await qv("document.querySelector('.gloss-subs .or')?.textContent") === "Hello from the video", "…original line too", null);
+check(await qv("document.querySelector('video').textTracks[0].mode") === "hidden", "the browser's own subtitles hidden", null);
+
+const yt = await open("http://www.youtube.com/watch?v=abc");
+const qy = (expr) => ev(c, yt.s, expr);
+check(await until(() => qy("document.querySelector('.gloss-subs .tr')?.textContent === '【译】Welcome to the channel'"), 8000), "YouTube: the player's captions translated", await qy("document.querySelector('.gloss-subs')?.innerText"));
+check(await qy("getComputedStyle(document.querySelector('.ytp-caption-window-container')).display") === "none", "YouTube's own captions hidden", null);
+const subCall = calls.find((cl) => cl.user.includes("Welcome to the channel"));
+check(subCall?.sys.includes("subtitle lines") && subCall.sys.includes("Test video"), "subtitles prompt with the video title", subCall?.sys.slice(-200));
+await shot(yt.s, "gloss-5-youtube");
+
+/* ---------- Documents ---------- */
+
+const docs = await open(`${ext}/docs.html`);
+const qd = (expr) => ev(c, docs.s, expr);
+// Capture downloads instead of saving them.
+const capture = `(() => { window.__dl = []; const orig = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { if (this.download) { const name = this.download; fetch(this.href).then(r => r.arrayBuffer()).then(b => { let s = ""; const u = new Uint8Array(b); for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); window.__dl.push({ name, b64: btoa(s) }); }); return; } return orig.call(this); }; })()`;
+async function doc(file) {
+  await qd(capture);
+  await qd(`(() => { const i = document.querySelector('input[aria-label]:not([type=file])'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, '${ORIGIN}${file}'); i.dispatchEvent(new Event('input', { bubbles: true })); i.form.requestSubmit(); })()`);
+  // Wait for the previous document's panel to go, then for the new one.
+  await until(() => qd("document.querySelector('[role=status]')?.textContent !== 'Done.'"));
+  await until(() => qd("[...document.querySelectorAll('button')].some(b => b.textContent === 'Translate')"));
+  await qd("[...document.querySelectorAll('button')].find(b => b.textContent === 'Translate').click()");
+  await until(() => qd("document.querySelector('[role=status]')?.textContent === 'Done.'"), 10000);
+  const text = await qd("document.querySelector('.reader')?.innerText ?? ''");
+  await qd("[...document.querySelectorAll('button')].find(b => b.textContent === 'Download')?.click()");
+  const dl = await until(() => qd("window.__dl[0]"));
+  return { text, dl, status: await qd("document.querySelector('[role=status]')?.textContent") };
+}
+let d = await doc("/report.pdf");
+check(/A Short Report\n+【译】A Short Report/.test(d.text), "PDF: heading found", d.text.slice(0, 200));
+check(d.text.includes("This report has a first paragraph that runs over two lines of the page.\n") && d.text.includes("【译】This report has a first paragraph that runs over two lines of the page."), "PDF: two lines joined into one paragraph", d.text);
+check(d.text.includes("【译】A second paragraph starts after a gap.") && d.text.includes("【译】The second page has one paragraph."), "PDF: gap starts a paragraph; second page read", d.text);
+check(!/\n2\n/.test(d.text), "PDF: page number dropped", d.text);
+check(d.dl?.name === "report.zh-CN.html" && Buffer.from(d.dl.b64, "base64").toString().includes("【译】A Short Report"), "PDF: downloads a bilingual web page", d.dl?.name);
+await shot(docs.s, "gloss-6-docs-pdf", true);
+
+d = await doc("/book.epub");
+if (!d.dl) console.log("# epub", d.status, d.text.slice(0, 300), errors);
+const book = await JSZip.loadAsync(Buffer.from(d.dl.b64, "base64"));
+const ch1 = await book.file("OEBPS/text/ch1.xhtml").async("string");
+check(ch1.includes('<p class="gloss-t" lang="zh-CN">【译】It was a bright cold day in April.</p>') && ch1.includes('<h1 class="gloss-t" lang="zh-CN">【译】Chapter One</h1>'), "EPUB: translations after each paragraph and heading", ch1.slice(0, 600));
+check(Object.keys(book.files)[0] === "mimetype" && (await book.file("OEBPS/content.opf").async("string")).includes("Test Book (zh-CN bilingual)"), "EPUB: mimetype first, title marked", Object.keys(book.files));
+check(new DOMParserCheck(ch1).ok, "EPUB: chapter still well-formed XHTML", null);
+
+d = await doc("/subs.srt");
+check(Buffer.from(d.dl.b64, "base64").toString() === "1\n00:00:01,000 --> 00:00:02,000\nHello there\n【译】Hello there\n\n2\n00:00:03,000 --> 00:00:04,000\nGeneral Kenobi\n【译】General Kenobi\n", "SRT: bilingual file, times kept", Buffer.from(d.dl.b64, "base64").toString());
+d = await doc("/note.md");
+const mdOut = Buffer.from(d.dl.b64, "base64").toString();
+check(mdOut.includes("# Title of the note\n\n# 【译】Title of the note") && mdOut.includes("- first point  \n  【译】first point") && mdOut.includes("```js\nconst code = 1;\n```") && !mdOut.includes("【译】const"), "Markdown: headings, list items, code left alone", mdOut);
+d = await doc("/page.html");
+const htmlOut = Buffer.from(d.dl.b64, "base64").toString();
+check(htmlOut.includes('<h2 class="gloss-t" lang="zh-CN">【译】Section heading</h2>') && htmlOut.includes('<p class="gloss-t" lang="zh-CN">【译】Body text of the page.</p>'), "HTML file: translations after each block", htmlOut.slice(0, 400));
+
+/* ---------- Options and popup ---------- */
+
+for (const p of ["welcome", "general", "services", "ai", "sites", "interaction", "media", "backup"]) {
+  await c.send("Page.navigate", { url: `${ext}/options.html#${p}` }, opt.s);
+  await sleep(500);
+  const h1 = await x("document.querySelector('h1')?.textContent");
+  check(!!h1, `options: ${p} page shows (${h1})`, h1);
+  await shot(opt.s, `gloss-options-${p}`, true);
+}
+await c.send("Page.navigate", { url: `${ext}/options.html#services` }, opt.s);
+await sleep(500);
+await x("[...document.querySelectorAll('section#openai button')].find(b => b.textContent === 'Test').click()");
+const tested = await until(() => x("document.querySelector('section#openai p.text-\\\\[12\\\\.5px\\\\]:last-child')?.textContent ?? ''"));
+check(tested.startsWith("Works: “【译】Hello, world."), "options: testing a service", tested);
+
+const pop = await open(`${ext}/popup.html?url=${encodeURIComponent(`${ORIGIN}/article.html`)}`, 380, 600);
+const popText = await ev(c, pop.s, "document.body.innerText");
+check(popText.includes("Translate this page") && popText.includes("Always translate 127.0.0.1"), "popup shows", popText.slice(0, 200));
+await shot(pop.s, "gloss-7-popup");
+
+const ours = errors.filter((e) => !/Failed to load resource|favicon|net::ERR/.test(e));
+check(ours.length === 0, "no errors on any page", ours);
+
+console.log(failed ? `${failed} failed` : "all passed");
+bye(failed ? 1 : 0);
+
+/** Node has no DOMParser; a quick well-formedness check of XHTML: every tag opened is closed. */
+function DOMParserCheck(xml) {
+  const stack = [];
+  let ok = true;
+  for (const m of xml.replace(/<\?.*?\?>|<!DOCTYPE[^>]*>|<!--.*?-->/gs, "").matchAll(/<(\/?)([\w:-]+)[^>]*?(\/?)>/g)) {
+    if (m[3]) continue;
+    if (m[1]) {
+      if (stack.pop() !== m[2]) ok = false;
+    } else stack.push(m[2]);
+  }
+  this.ok = ok && stack.length === 0;
+}

@@ -1,0 +1,111 @@
+import type { KeyEncoding, Kind, Strength, UuidVersion } from "./password";
+
+export type Mode = "password" | "uuid" | "key";
+export const MODES: Mode[] = ["password", "uuid", "key"];
+
+export const ui = {
+  en: {
+    mode: "What to generate",
+    modes: { password: "Password", uuid: "UUID", key: "Random key" } satisfies Record<Mode, string>,
+    settings: "Settings",
+    local: "Generated in this page with the browser's cryptographic random source. Nothing is sent anywhere, and the results are not saved: they are gone when you close this tab.",
+
+    length: "Length",
+    lengthUnit: "characters",
+    kinds: "Characters",
+    kindNames: { lower: "Lower case a–z", upper: "Upper case A–Z", digits: "Digits 0–9", symbols: "Symbols" } satisfies Record<Kind, string>,
+    symbols: "Symbols to use",
+    symbolsReset: "Reset",
+    symbolsNote: "Letters, digits and spaces typed here are ignored.",
+    noLookalikes: "Leave out look-alikes (0 O o 1 l I |)",
+    requireEach: "At least one of each chosen kind",
+    count: "How many",
+    noChars: "No characters are left to draw from. Choose at least one kind of character.",
+
+    version: "Version",
+    versions: { v4: "v4 · random", v7: "v7 · time-ordered" } satisfies Record<UuidVersion, string>,
+    versionNotes: {
+      v4: "122 random bits. The usual choice when the ID only has to be unique.",
+      v7: "Starts with the current time in milliseconds, so newer IDs sort after older ones. Good for database keys; it reveals when it was made.",
+    } satisfies Record<UuidVersion, string>,
+    uuidFormat: "Format",
+    uuidUpper: "Upper case",
+    uuidHyphens: "Hyphens",
+    uuidBraces: "Braces { }",
+
+    keyBytes: "Size",
+    keyBytesUnit: "bytes",
+    keyBits: (bits: number) => `${bits} bits of randomness.`,
+    encoding: "Written as",
+    encodings: { hex: "Hex", base64: "Base64", base64url: "Base64URL" } satisfies Record<KeyEncoding, string>,
+
+    results: "Results",
+    regenerate: "Generate again",
+    copy: "Copy",
+    copied: "Copied",
+    copyAll: "Copy all",
+    download: "Download .txt",
+    entropy: (bits: string) => `${bits} bits of entropy`,
+    entropyNote: (chars: number) => `Each character is one of ${chars}. Every extra character multiplies the number of possible passwords by ${chars}.`,
+    strengths: { weak: "Weak", fair: "Fair", strong: "Strong", veryStrong: "Very strong" } satisfies Record<Strength, string>,
+    strengthNotes: {
+      weak: "Short enough to be guessed by a determined attacker. Fine for a throwaway account, not for anything that matters.",
+      fair: "Holds up against online guessing. For accounts that matter, go longer.",
+      strong: "Out of reach of brute force with today's hardware.",
+      veryStrong: "Far more than brute force can ever cover. Extra length adds nothing practical.",
+    } satisfies Record<Strength, string>,
+    fileName: { password: "passwords", uuid: "uuids", key: "keys" } satisfies Record<Mode, string>,
+  },
+  zh: {
+    mode: "生成什么",
+    modes: { password: "密码", uuid: "UUID", key: "随机密钥" } satisfies Record<Mode, string>,
+    settings: "设置",
+    local: "用浏览器的加密级随机数在这个页面里生成，不发送到任何地方，也不保存：关掉标签页，结果就没有了。",
+
+    length: "长度",
+    lengthUnit: "个字符",
+    kinds: "字符种类",
+    kindNames: { lower: "小写字母 a–z", upper: "大写字母 A–Z", digits: "数字 0–9", symbols: "符号" } satisfies Record<Kind, string>,
+    symbols: "使用哪些符号",
+    symbolsReset: "恢复默认",
+    symbolsNote: "这里输入的字母、数字和空格会被忽略。",
+    noLookalikes: "去掉容易看混的字符（0 O o 1 l I |）",
+    requireEach: "选中的每一种至少出现一次",
+    count: "生成几个",
+    noChars: "没有可用的字符了，至少选一种字符。",
+
+    version: "版本",
+    versions: { v4: "v4 · 随机", v7: "v7 · 按时间排序" } satisfies Record<UuidVersion, string>,
+    versionNotes: {
+      v4: "122 位随机数。只要求不重复时，一般就用它。",
+      v7: "开头是当前的毫秒时间，新生成的排在旧的后面，适合做数据库主键；别人能从中看出生成时间。",
+    } satisfies Record<UuidVersion, string>,
+    uuidFormat: "格式",
+    uuidUpper: "大写",
+    uuidHyphens: "带连字符",
+    uuidBraces: "加花括号 { }",
+
+    keyBytes: "大小",
+    keyBytesUnit: "字节",
+    keyBits: (bits: number) => `${bits} 位随机数。`,
+    encoding: "写成",
+    encodings: { hex: "十六进制", base64: "Base64", base64url: "Base64URL" } satisfies Record<KeyEncoding, string>,
+
+    results: "结果",
+    regenerate: "重新生成",
+    copy: "复制",
+    copied: "已复制",
+    copyAll: "全部复制",
+    download: "下载 .txt",
+    entropy: (bits: string) => `熵 ${bits} 位`,
+    entropyNote: (chars: number) => `每个字符有 ${chars} 种可能，每多一个字符，可能的密码数量就乘以 ${chars}。`,
+    strengths: { weak: "弱", fair: "一般", strong: "强", veryStrong: "非常强" } satisfies Record<Strength, string>,
+    strengthNotes: {
+      weak: "太短，下了决心的攻击者猜得出来。临时账号可以用，重要的账号不要用。",
+      fair: "挡得住在线猜测。重要的账号建议再长一些。",
+      strong: "以现在的硬件，暴力破解做不到。",
+      veryStrong: "远远超出暴力破解的能力，再加长已经没有实际意义。",
+    } satisfies Record<Strength, string>,
+    fileName: { password: "passwords", uuid: "uuids", key: "keys" } satisfies Record<Mode, string>,
+  },
+};

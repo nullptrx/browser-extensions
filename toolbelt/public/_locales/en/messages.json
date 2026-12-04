@@ -1,0 +1,5 @@
+{
+  "name": { "message": "Toolbelt: JSON, Encoding, Code and More" },
+  "shortName": { "message": "Toolbelt" },
+  "description": { "message": "Developer tools in one place: JSON viewer and editor, encoders, timestamps, QR codes, code formatter and obfuscator, base converter, passwords. Everything runs locally." }
+}

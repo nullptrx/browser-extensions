@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "__MSG_name__",
+  "short_name": "__MSG_shortName__",
+  "description": "__MSG_description__",
+  "version": "0.1.0",
+  "default_locale": "en",
+  "minimum_chrome_version": "116",
+  "icons": { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png" },
+  "action": { "default_popup": "popup.html", "default_title": "__MSG_shortName__" },
+  "options_ui": { "page": "options.html", "open_in_tab": true },
+  "background": { "service_worker": "background.js", "type": "module" },
+  "permissions": ["storage", "unlimitedStorage", "contextMenus"],
+  "host_permissions": ["<all_urls>"],
+  "content_scripts": [
+    { "matches": ["<all_urls>"], "js": ["content.js"], "run_at": "document_idle", "all_frames": true },
+    { "matches": ["*://www.youtube.com/*", "*://m.youtube.com/*"], "js": ["youtube-hook.js"], "run_at": "document_start", "world": "MAIN" }
+  ],
+  "commands": {
+    "toggle-page": { "suggested_key": { "default": "Alt+A" }, "description": "__MSG_cmdToggle__" },
+    "translate-whole": { "suggested_key": { "default": "Alt+W" }, "description": "__MSG_cmdWhole__" },
+    "toggle-mode": { "suggested_key": { "default": "Alt+S" }, "description": "__MSG_cmdMode__" },
+    "translate-images": { "description": "__MSG_cmdImages__" }
+  },
+  "homepage_url": "https://www.2140s.com/tools/"
+}

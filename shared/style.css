@@ -1,0 +1,53 @@
+/* The look both extensions share (the same colours and type as 2140s.com). Each extension's own style.css
+   imports this and adds its own sources, so Tailwind only generates the classes that are used. */
+@import "tailwindcss" source(none);
+@source "./tools";
+
+:root {
+  --background: #f7f7f5;
+  --foreground: #171717;
+  --muted: #62666b;
+  --line: #e4e4e0;
+  --card: #ffffff;
+  --button: #111111;
+  --button-fg: #ffffff;
+  --font-geist-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", Roboto, "Helvetica Neue", sans-serif;
+  --font-geist-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  color-scheme: light dark;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0e0f10;
+    --foreground: #ededed;
+    --muted: #9a9ea3;
+    --line: #26282b;
+    --card: #16181a;
+    --button: #f2f2f2;
+    --button-fg: #111111;
+  }
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-geist-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+@media (min-width: 1024px) {
+  :has(+ .settings-col) {
+    position: sticky;
+    top: 1rem;
+    align-self: start;
+  }
+}

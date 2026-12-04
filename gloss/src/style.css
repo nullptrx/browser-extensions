@@ -1,0 +1,8 @@
+@import "../../shared/style.css";
+@source "./";
+
+@media print {
+  .no-print { display: none !important; }
+  .reader { border: 0 !important; padding: 0 !important; }
+  body { background: #fff; color: #000; }
+}
