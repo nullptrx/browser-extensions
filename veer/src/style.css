@@ -11,13 +11,40 @@
   --blue: #2b7de9;
   --amber: #b77d1c;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --faint: #6c7075;
-    --hover: color-mix(in srgb, var(--foreground) 5%, transparent);
-    --red: #f0685d;
-    --amber: #e0a446;
-  }
+
+/*
+ * The theme: ui.tsx always sets <html data-theme> to "light" or "dark" (the chosen one, or the system's). The
+ * shared colours' own media query only shows for the moment before that runs.
+ *
+ * Dark is a soft charcoal rather than near-black, and the text is off-white: bright text on black glows and
+ * smears, which is what made the old dark pages hard to read.
+ */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --background: #f7f7f5;
+  --foreground: #171717;
+  --muted: #62666b;
+  --line: #e4e4e0;
+  --card: #ffffff;
+  --button: #111111;
+  --button-fg: #ffffff;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #1c1d20;
+  --foreground: #e2e3e5;
+  --muted: #a4a8ae;
+  --line: #36383d;
+  --card: #25262a;
+  --button: #e2e3e5;
+  --button-fg: #1c1d20;
+  --faint: #80858c;
+  --hover: color-mix(in srgb, var(--foreground) 6%, transparent);
+  --well: color-mix(in srgb, var(--foreground) 5%, transparent);
+  --red: #f07a70;
+  --green: #4dbb7c;
+  --blue: #5b9ef2;
+  --amber: #e3a94f;
 }
 
 /* Components: in a layer, so Tailwind utilities on an element still win over them. */

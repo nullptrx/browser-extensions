@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { initialState, newFixed, newId, newPac, newSwitch, COLORS, DIRECT, SYSTEM, type Kind, type Profile } from "../core/model";
 import { saveState } from "../store";
 import "../style.css";
-import { Dot, useStore, useStrings } from "../ui";
+import { Dot, useStore, useStrings, useTheme } from "../ui";
 import { BackupPage } from "./BackupPage";
 import { ListsPage } from "./ListsPage";
 import { ProfileEditor } from "./ProfileEditor";
@@ -24,6 +24,7 @@ function useView(): [string, (v: string) => void] {
 function Options() {
   const { state, save } = useStore();
   const t = useStrings(state);
+  useTheme(state);
   const [view, go] = useView();
   const [choosing, setChoosing] = useState(false);
 

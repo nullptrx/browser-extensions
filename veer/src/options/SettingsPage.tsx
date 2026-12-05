@@ -1,5 +1,5 @@
 import { Check } from "../../../shared/tools/ui";
-import type { Options, State } from "../core/model";
+import { THEMES, type Options, type State } from "../core/model";
 import { panel, select, useStrings, type Save } from "../ui";
 
 export function SettingsPage({ state, save }: { state: State; save: Save }) {
@@ -37,6 +37,16 @@ export function SettingsPage({ state, save }: { state: State; save: Save }) {
             {(["auto", "en", "zh"] as const).map((v) => (
               <option key={v} value={v}>
                 {t.languages[v]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className={row}>
+          <span>{t.theme}</span>
+          <select className={select} value={state.options.theme} onChange={(e) => set({ theme: e.target.value as Options["theme"] })}>
+            {THEMES.map((v) => (
+              <option key={v} value={v}>
+                {t.themes[v]}
               </option>
             ))}
           </select>

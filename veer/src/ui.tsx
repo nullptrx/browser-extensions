@@ -1,7 +1,7 @@
 /** Small pieces shared by the popup and the options page. */
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { answerOf, type Decision, type Origin } from "./core/engine";
-import { DIRECT, findList, findProfile, SYSTEM, type Profile, type State } from "./core/model";
+import { DIRECT, findList, findProfile, SYSTEM, type Profile, type State, type Theme } from "./core/model";
 import type { TempRules } from "./core/traffic";
 import { loadState, onSession, onStored, saveState, sessionGet } from "./store";
 import { langOf, strings, type Strings } from "./strings";
@@ -12,6 +12,32 @@ export function useStrings(state: State | null): Strings {
     document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
   }, [lang]);
   return strings[lang];
+}
+
+/* ---------- Theme ---------- */
+
+/**
+ * The theme goes on <html data-theme> as "light" or "dark", which style.css reads: the chosen one, or for
+ * "system" the browser's, followed as it changes. The choice is also kept in localStorage so the next page opens
+ * in it at once, before the saved state has been read.
+ */
+const THEME_KEY = "veer-theme";
+const systemDark = matchMedia("(prefers-color-scheme: dark)");
+let chosen: Theme = (localStorage.getItem(THEME_KEY) as Theme | null) ?? "system";
+function applyTheme() {
+  document.documentElement.dataset.theme = chosen === "system" ? (systemDark.matches ? "dark" : "light") : chosen;
+}
+applyTheme();
+systemDark.addEventListener("change", applyTheme);
+
+export function useTheme(state: State | null) {
+  const theme = state?.options.theme;
+  useEffect(() => {
+    if (!theme) return;
+    chosen = theme;
+    applyTheme();
+    localStorage.setItem(THEME_KEY, theme);
+  }, [theme]);
 }
 
 /* ---------- Looks ---------- */

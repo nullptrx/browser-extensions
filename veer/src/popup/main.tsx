@@ -7,7 +7,7 @@ import { freshLog, groupLog, hostOfUrl, noteFailure, noteRequest, putDomainRule,
 import { clearErrors, inExtension, loadErrors, mutate, mutateTemp, planFor, sessionGet, sessionSet, type ProxyError } from "../store";
 import type { Strings } from "../strings";
 import "../style.css";
-import { Chevron, colorOf, Dot, errorText, finalOf, ghostSelect, link, Menu, nameOf, summaryOf, targetItems, useSession, useStore, useStrings, whyOf } from "../ui";
+import { Chevron, colorOf, Dot, errorText, finalOf, ghostSelect, link, Menu, nameOf, summaryOf, targetItems, useSession, useStore, useStrings, useTheme, whyOf } from "../ui";
 
 /** The tab the popup was opened over: its address and id. */
 function useTab(): { url: string; id: number | null } {
@@ -64,6 +64,7 @@ const NO_TEMP: TempRules = {};
 function Popup() {
   const { state } = useStore();
   const t = useStrings(state);
+  useTheme(state);
   const tab = useTab();
   const level = useControl();
   const temp = useSession<TempRules>("temp", NO_TEMP);

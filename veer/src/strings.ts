@@ -210,6 +210,8 @@ const en = {
   quickSwitch: "The popup's “add a rule” goes into",
   language: "Language",
   languages: { auto: "Browser", en: "English", zh: "中文" },
+  theme: "Appearance",
+  themes: { system: "System", light: "Light", dark: "Dark" },
   privacy: "The extension makes no requests of its own apart from the list and PAC addresses you add. Everything stays in this browser.",
   website: "More tools on 2140s.com",
   // Popup, new layout
@@ -466,6 +468,8 @@ const zh: Strings = {
   quickSwitch: "弹窗里“添加规则”加到",
   language: "语言",
   languages: { auto: "跟随浏览器", en: "English", zh: "中文" },
+  theme: "外观",
+  themes: { system: "跟随系统", light: "浅色", dark: "深色" },
   privacy: "除了你添加的列表和 PAC 地址，扩展不会自己发任何请求。所有设置都只保存在这个浏览器里。",
   website: "2140s.com 上的更多工具",
   allDirect: "所有网站都直连",

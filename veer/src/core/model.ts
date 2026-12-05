@@ -120,7 +120,12 @@ export type Options = {
   quickSwitch: string;
   /** Language of the popup and options page; "auto" follows the browser. */
   language: "auto" | "en" | "zh";
+  /** Light or dark pages; "system" follows the browser. */
+  theme: Theme;
 };
+
+export type Theme = "system" | "light" | "dark";
+export const THEMES: Theme[] = ["system", "light", "dark"];
 
 export type State = {
   version: 1;
@@ -145,7 +150,7 @@ export function newSwitch(name: string, fallback: string, color = COLORS[1]): Sw
   return { id: newId(), kind: "switch", name, color, rules: [], fallback };
 }
 
-export const DEFAULT_OPTIONS: Options = { refreshHours: 24, resolveIp: false, badge: true, quickSwitch: "", language: "auto" };
+export const DEFAULT_OPTIONS: Options = { refreshHours: 24, resolveIp: false, badge: true, quickSwitch: "", language: "auto", theme: "system" };
 
 /** A first setup: a proxy at the port local tools such as Clash use, and an automatic profile that sends nothing to it yet. */
 export function initialState(): State {
@@ -165,7 +170,7 @@ export function normalise(s: Partial<State> | undefined): State {
     active: s.active && ids.has(s.active) ? s.active : SYSTEM,
     profiles,
     lists: Array.isArray(s.lists) ? s.lists : [],
-    options: { ...DEFAULT_OPTIONS, ...s.options },
+    options: { ...DEFAULT_OPTIONS, ...s.options, theme: THEMES.includes(s.options?.theme as Theme) ? (s.options!.theme as Theme) : "system" },
   };
 }
 
