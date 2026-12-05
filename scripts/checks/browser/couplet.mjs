@@ -59,6 +59,8 @@ ${para(1)}
 <ul><li id="li1">First item of the list</li><li id="li2">Second item, a little longer than the first one</li></ul>
 <div id="mixed">Loose text inside a div <div id="inner">An inner block with its own sentence.</div> and more loose text after it.</div>
 <table><tr><td id="td">A table cell with words</td></tr></table>
+<div id="flexrow" style="display:flex;align-items:center;gap:12px">Data center <svg width="14" height="14"><rect width="14" height="14"/></svg> <a href="/net">network</a><div id="badge" style="display:inline-flex;gap:8px"><i style="display:inline-block;width:7px;height:7px"></i>Likely a proxy</div></div>
+<div id="kv" style="display:flex;justify-content:space-between;align-items:center;width:600px"><span id="kvl" style="color:rgb(136, 136, 136)">Internet provider</span><span id="kvv" style="font-family:monospace"><span class="flag" style="display:inline-block;width:20px;height:14px;background:#ccc"></span> Example Networks Incorporated</span><button>Copy</button></div>
 <pre id="pre">const keep = "code blocks are never translated";</pre>
 ${Array.from({ length: 40 }, (_, i) => para(i + 2)).join("\n")}
 <p id="last">The very last paragraph of the article.</p>
@@ -256,6 +258,10 @@ check(await q("document.querySelector('#inner couplet-t')?.textContent") === "�
 const mixed = await q("[...document.querySelector('#mixed').childNodes].map(n => n.nodeName + ':' + (n.textContent||'').trim().slice(0,30)).join(' | ')");
 check(/#text:Loose text inside a div \| COUPLET-T:【译】Loose text inside a div \| DIV/.test(mixed) && /#text:and more loose text after it. \| COUPLET-T/.test(mixed), "text runs around a block each get their translation in place", mixed);
 check(await q("document.querySelector('#td couplet-t')?.textContent") === "【译】A table cell with words", "table cell translated", null);
+const flexT = await q("[...document.querySelectorAll('#flexrow > couplet-t')].map(t => t.innerHTML)");
+check(flexT.length === 1 && flexT[0].includes("<svg") && flexT[0].includes('<a href="/net">network</a>') && !(await q("document.querySelector('#flexrow > a couplet-t')")), "a flex row's text, icon and link are translated together", flexT);
+const kv = await q("[document.querySelectorAll('#kv > couplet-t').length, document.querySelector('#kvl couplet-t')?.textContent, document.querySelector('#kvv couplet-t')?.textContent]");
+check(kv[0] === 0 && kv[1] === "【译】Internet provider" && /^【译】 ?Example Networks Incorporated$/.test(kv[2]), "a flex row's label and value are translated apart", kv);
 const sentBatch = calls.find((cl) => cl.user.includes("JSON array"));
 check(!!sentBatch && sentBatch.sys.includes("Chinese (Simplified)") && sentBatch.sys.includes("A test article"), "AI gets a batch with target language and page title", sentBatch?.sys.slice(0, 300));
 check(await q("document.querySelector('#last couplet-t') === null"), "paragraphs far below aren't translated yet", null);
@@ -272,6 +278,12 @@ await toTab("/article.html", { type: "setMode", mode: "translation" });
 await sleep(400);
 const onlyState = await q("[getComputedStyle(document.querySelector('#p1')).fontSize, getComputedStyle(document.querySelector('#p1 couplet-t')).fontSize, document.querySelector('#p1 a:not(couplet-t a)').offsetParent === null, document.querySelector('#mixed couplet-o.couplet-off') !== null]");
 check(onlyState[0] === "0px" && onlyState[1] === "16px" && onlyState[2] && onlyState[3], "translation only: originals hidden, translations at their size", onlyState);
+// In a flex row the translation's pieces take the original's places, gaps included, so nothing moves.
+const flexOnly = await q("(() => { const t = document.querySelector('#flexrow > couplet-t'); const b = document.querySelector('#badge'); return [getComputedStyle(t).display, getComputedStyle(document.querySelector('#flexrow > couplet-o')).display, getComputedStyle(b).display, getComputedStyle(b.querySelector('couplet-t')).display]; })()");
+check(flexOnly.join() === "contents,none,flex,contents", "translation only in flex rows: laid out like the original", flexOnly);
+// A label/value row keeps each cell's look, and the cells stay where they were.
+const kvOnly = await q("(() => { const l = document.querySelector('#kvl couplet-t'), v = document.querySelector('#kvv couplet-t'); return [getComputedStyle(l).color, getComputedStyle(v).fontFamily, Math.round(document.querySelector('#kvv').getBoundingClientRect().x) > 200, !!document.querySelector('#kv > button').offsetWidth, v.querySelector('.flag')?.offsetWidth]; })()");
+check(kvOnly.join() === "rgb(136, 136, 136),monospace,true,true,20", "translation only in a label/value row: each cell keeps its style, place and empty flag", kvOnly);
 await shot(page.s, "couplet-2-translation-only");
 await toTab("/article.html", { type: "setMode", mode: "bilingual" });
 await sleep(300);
@@ -327,6 +339,15 @@ check(await q("document.querySelectorAll('couplet-t').length") === 1, "and only 
 await c.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Shift", code: "ShiftLeft", windowsVirtualKeyCode: 16 }, page.s);
 await sleep(300);
 check(await q("document.querySelector('#p3 couplet-t') === null"), "Shift again hides it", null);
+
+// The floating button stays put when its menu opens.
+const ballAt = () => q("(() => { const r = [...document.querySelectorAll('couplet-ui')].map(u => u.shadowRoot).find(r => r?.querySelector('.ball')); return Math.round(r.querySelector('.ball').getBoundingClientRect().top); })()");
+const ballTop = await ballAt();
+await c.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1260, y: ballTop + 18 }, page.s);
+await sleep(300);
+const menuOpen = await q("[...document.querySelectorAll('couplet-ui')].map(u => u.shadowRoot).find(r => r?.querySelector('.ball')).querySelector('.menu').getBoundingClientRect().height > 0");
+check(menuOpen && (await ballAt()) === ballTop, "the floating button doesn't move when its menu opens", [menuOpen, ballTop, await ballAt()]);
+await c.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 600, y: 400 }, page.s);
 
 // Selection: select a word, release the mouse, click the button.
 await q("(() => { const t = document.querySelector('#li1').firstChild; const rg = document.createRange(); rg.setStart(t, 0); rg.setEnd(t, 5); getSelection().removeAllRanges(); getSelection().addRange(rg); })()");

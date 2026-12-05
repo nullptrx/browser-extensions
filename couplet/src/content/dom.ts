@@ -55,8 +55,27 @@ export function isInline(el: Element): boolean {
   }
   const d = getComputedStyle(el).display;
   if (d === "inline" || d === "contents") return true;
+  // A flex or grid container lays out every child as a block, whatever it was declared as: a link in a flex row
+  // reports "block", an inline-flex badge "flex". When the container also holds loose text ("Data center <svg>
+  // <a>network</a>"), a "block" tag that is inline by nature (a link, a span, an icon) is part of that sentence.
+  // Without loose text the children are the row's cells (a label and a value) and each stays its own block;
+  // a "flex" or "grid" child (a badge, a chip) always stays apart.
+  if (d === "block" && (KEEP.has(tag) || ATOM.has(tag) || tag === "SPAN" || tag === "LABEL") && el.parentElement && laysOutAsBlocks(el.parentElement) && hasLooseText(el.parentElement)) return true;
   // Inline-blocks count as inline only for tags that are inline by nature (a badge, a styled link).
   return d.startsWith("inline") && (KEEP.has(tag) || ATOM.has(tag) || tag === "SPAN" || tag === "LABEL");
+}
+
+/** Whether an element has text directly inside it, not only in its children. */
+function hasLooseText(el: Element): boolean {
+  for (let n = el.firstChild; n; n = n.nextSibling) if (n.nodeType === Node.TEXT_NODE && n.textContent!.trim()) return true;
+  return false;
+}
+
+/** Whether an element is a flex or grid container, so its children's display says nothing about how they read. */
+export function laysOutAsBlocks(el: Element | null): boolean {
+  if (!el) return false;
+  const d = getComputedStyle(el).display;
+  return d.includes("flex") || d.includes("grid");
 }
 
 function skipped(el: Element, scan: Scan): boolean {
@@ -183,7 +202,9 @@ export function serialise(nodes: Node[]): Serialised {
       html += " ";
       return;
     }
-    if (ATOM.has(tag) || SKIP.has(tag)) {
+    // Copied whole: atoms, and elements with no text of their own (a flag, a dot, an icon-font glyph) that a
+    // service would otherwise drop.
+    if (ATOM.has(tag) || SKIP.has(tag) || !n.textContent?.trim()) {
       const i = refs.push(n) - 1;
       const inner = n.textContent ?? "";
       text += inner;
@@ -214,7 +235,7 @@ export function rebuild(html: string, refs: Element[]): DocumentFragment {
       if (isText(n)) into.appendChild(document.createTextNode(n.data));
       else if (isEl(n)) {
         const ref = n.hasAttribute("i") ? refs[Number(n.getAttribute("i"))] : undefined;
-        if (ref && (ATOM.has(tagOf(ref)) || SKIP.has(tagOf(ref)))) {
+        if (ref && (ATOM.has(tagOf(ref)) || SKIP.has(tagOf(ref)) || !ref.textContent?.trim())) {
           const c = ref.cloneNode(true) as Element;
           c.removeAttribute("id");
           into.appendChild(c);

@@ -39,6 +39,8 @@ couplet-t.couplet-wait i:nth-child(2){animation-delay:.15s}couplet-t.couplet-wai
 couplet-t.couplet-error > .couplet-body{display:inline-flex!important;flex-wrap:wrap;gap:0 .8em;align-items:baseline;color:#d6463a;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:.82em;font-style:normal;font-weight:400;filter:none;background:none;border:0;padding:0;box-shadow:none;text-decoration:none;opacity:1}
 couplet-t.couplet-error u{color:inherit;opacity:.75;cursor:pointer;text-decoration:underline;text-decoration-color:currentColor;text-decoration-thickness:1px;text-underline-offset:3px}
 couplet-t.couplet-error u:hover{opacity:1}
+couplet-t.couplet-swap{display:inline;margin:0}
+couplet-t.couplet-flat,couplet-t.couplet-flat > .couplet-body{display:contents!important}
 .couplet-hide{font-size:0!important;line-height:0!important}
 .couplet-hide > :not(couplet-t){display:none!important}
 .couplet-hide > couplet-t{font-size:var(--couplet-fs);line-height:var(--couplet-lh);margin:0}

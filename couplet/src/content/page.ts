@@ -7,7 +7,7 @@ import { rulesFor, type EngineId, type Mode, type Settings } from "../core/setti
 import { detectedIsTarget, inTarget, worthTranslating } from "../core/text";
 import { engineName, type Strings } from "../strings";
 import { detectLanguage, engineFor, keepsTags, translateTexts } from "../translator";
-import { collect, isOurs, isShort, rebuild, serialise, textOf, type Scan, type Unit } from "./dom";
+import { collect, isOurs, isShort, laysOutAsBlocks, rebuild, serialise, textOf, type Scan, type Unit } from "./dom";
 import { ensureStyle, pageCss, removeStyle } from "./styles";
 
 interface Item {
@@ -299,20 +299,27 @@ export class PageTranslator {
     const only = this.mode === "translation" && this.active;
     const u = it.unit;
     const host = u.host as HTMLElement;
-    if (u.whole) {
+    // In a flex or grid container each piece of the original is laid out on its own (with the container's gaps),
+    // so the translation's pieces take their places directly instead of sitting in one box.
+    const flat = only && laysOutAsBlocks(host);
+    it.el.classList.toggle("couplet-inline", !!it.short && !only);
+    // Elsewhere a translation that replaces part of a block flows in its place, like the words it replaces.
+    it.el.classList.toggle("couplet-swap", only && !u.whole && !flat);
+    it.el.classList.toggle("couplet-flat", flat);
+    if (u.whole && !flat) {
+      if (it.wrapper) this.unwrap(it);
       if (only && !host.classList.contains("couplet-hide")) {
         const cs = getComputedStyle(host);
-        hadAttrs.set(host, [host.getAttribute("class"), host.getAttribute("style")]);
+        hadAttrs.set(host, [host.getAttribute("class"), host.getAttribute("style"), host.style.cssText]);
         host.style.setProperty("--couplet-fs", cs.fontSize);
         host.style.setProperty("--couplet-lh", cs.lineHeight);
         host.classList.add("couplet-hide");
       } else if (!only) unhide(host);
-      it.el.classList.toggle("couplet-inline", !!it.short && !only);
       return;
     }
-    it.el.classList.toggle("couplet-inline", !!it.short && !only);
-    // A run inside a larger block: hide its nodes by wrapping them.
+    // Otherwise hide the original by wrapping its nodes.
     if (only && !it.wrapper) {
+      unhide(host);
       const w = document.createElement("couplet-o");
       w.className = "couplet-off";
       u.nodes[0].parentNode?.insertBefore(w, u.nodes[0]);
@@ -410,7 +417,8 @@ export class PageTranslator {
 }
 
 /** The class and style attributes a block had before translation-only mode hid it. */
-const hadAttrs = new WeakMap<HTMLElement, [string | null, string | null]>();
+/** A hidden host's class and style attributes as the page wrote them, and its style as the browser reads it. */
+const hadAttrs = new WeakMap<HTMLElement, [string | null, string | null, string]>();
 
 /** Undoes translation-only hiding, leaving the attributes exactly as they were. */
 function unhide(host: HTMLElement) {
@@ -422,5 +430,7 @@ function unhide(host: HTMLElement) {
   // Drop attributes that only exist because we added to them.
   if (was[0] === null && !host.getAttribute("class")) host.removeAttribute("class");
   if (was[1] === null && !host.getAttribute("style")) host.removeAttribute("style");
+  // Touching the style rewrites the attribute in the browser's own spelling; put the page's back if nothing else changed.
+  else if (was[1] !== null && host.style.cssText === was[2]) host.setAttribute("style", was[1]);
   hadAttrs.delete(host);
 }

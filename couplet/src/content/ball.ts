@@ -8,10 +8,10 @@ import type { Strings } from "../strings";
 import { h, LOGO, mount, svg, type Mounted } from "./ui";
 
 const CSS = `
-.wrap{position:fixed;z-index:2147483646;display:flex;align-items:center;gap:8px}
-.wrap.right{right:0;flex-direction:row-reverse}
+.wrap{position:fixed;z-index:2147483646}
+.wrap.right{right:0}
 .wrap.left{left:0}
-.ball{width:40px;height:36px;display:flex;align-items:center;justify-content:center;color:var(--faint);cursor:grab;position:relative;border-radius:0;transition:color .15s,width .15s}
+.ball{width:40px;height:36px;display:flex;align-items:center;justify-content:center;color:var(--faint);cursor:grab;position:relative;border-radius:0;transition:color .15s}
 .right .ball{border-radius:18px 0 0 18px;padding-left:3px}
 .left .ball{border-radius:0 18px 18px 0;padding-right:3px}
 .wrap:hover .ball{color:var(--muted)}
@@ -21,7 +21,14 @@ const CSS = `
 .ball.err .alert{display:block}
 .ball .spin{position:absolute;width:22px;height:22px;border-width:2px;border-color:transparent;border-top-color:var(--accent)}
 .right .ball .spin{left:12px}.left .ball .spin{left:6px}
-.menu{display:none;flex-direction:column;width:216px;padding:4px;border-radius:9px;font-size:12px}
+/* The menu floats beside the button, centred on it, so showing it doesn't move the button. */
+.menu{display:none;position:absolute;top:50%;transform:translateY(-50%);flex-direction:column;width:216px;padding:4px;border-radius:9px;font-size:12px}
+.right .menu{right:calc(100% + 8px)}
+.left .menu{left:calc(100% + 8px)}
+/* A strip over the gap, so the pointer can cross from the button to the menu without it closing. */
+.menu::after{content:"";position:absolute;top:0;bottom:0;width:12px}
+.right .menu::after{right:-12px}
+.left .menu::after{left:-12px}
 .wrap:hover .menu,.wrap:focus-within .menu{display:flex}
 .head{padding:4px 8px 3px;font-size:10.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .head.err{color:var(--red)}
@@ -98,6 +105,17 @@ export class Ball {
     );
     this.wrap = h("div", { class: "wrap" }, this.ball, menu);
     this.ui.root.append(this.wrap);
+    // Near the top or bottom of the window, nudge the menu back inside it.
+    const fit = () =>
+      requestAnimationFrame(() => {
+        menu.style.marginTop = "0px";
+        const r = menu.getBoundingClientRect();
+        if (!r.height) return;
+        const shift = r.top < 8 ? 8 - r.top : r.bottom > innerHeight - 8 ? innerHeight - 8 - r.bottom : 0;
+        menu.style.marginTop = `${shift}px`;
+      });
+    this.wrap.addEventListener("mouseenter", fit);
+    this.wrap.addEventListener("focusin", fit);
 
     // Click toggles; dragging moves it up or down the edge.
     let drag: { y: number; top: number; moved: boolean } | null = null;
