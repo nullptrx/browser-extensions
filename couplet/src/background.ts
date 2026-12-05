@@ -4,7 +4,9 @@
  */
 import { dictionary, EngineError, translate, translateImage, type Fetch } from "./core/engines";
 import { cacheKey, prepare, settingsKey } from "./core/pipeline";
-import type { Settings } from "./core/settings";
+import { expertFor } from "./core/experts";
+import { featureEngine, isAi, type Settings } from "./core/settings";
+import { iconImages, type IconState } from "./icon";
 import type { Failure, ToTab, ToWorker, TranslateRequest } from "./messages";
 import { loadSettings, onSettings, uiLang } from "./store";
 import { strings } from "./strings";
@@ -96,10 +98,11 @@ const inflight = new Map<string, Promise<string>>();
 
 async function onTranslate(m: TranslateRequest) {
   const s = await current();
-  const engine = m.engine ?? s.engines[m.feature];
+  const engine = m.engine ?? featureEngine(s, m.feature, m.url);
   if (engine === "browser") return fail(new EngineError("setup", "browser"), engine);
   try {
-    const sk = settingsKey(s, engine);
+    const expert = isAi(engine) ? expertFor(s, m.url).prompt : "";
+    const sk = settingsKey(s, engine, expert);
     const keys = m.texts.map((t) => cacheKey(sk, m.from, m.to, m.html, t));
     const cached = await cacheGet(keys, s.cacheDays);
     const results: string[] = m.texts.map((_, i) => cached[i] ?? "");
@@ -108,7 +111,7 @@ async function onTranslate(m: TranslateRequest) {
     const todo = missing.filter((i) => !inflight.has(keys[i]));
     if (todo.length) {
       const p = prepare(s, engine, todo.map((i) => m.texts[i]));
-      const run = translate(engine, s, { texts: p.texts, from: m.from, to: m.to, html: m.html, kind: m.kind, title: m.title, terms: p.terms }, fetcher).then(p.restore);
+      const run = translate(engine, s, { texts: p.texts, from: m.from, to: m.to, html: m.html, kind: m.kind, title: m.title, terms: p.terms, expert }, fetcher).then(p.restore);
       todo.forEach((i, k) => {
         const one = run.then((r) => r[k] ?? "");
         inflight.set(keys[i], one);
@@ -198,9 +201,40 @@ chrome.runtime.onMessage.addListener((msg: ToWorker, sender, reply) => {
       }
       case "cacheSize":
         return { count: await cacheCount() };
+      case "icon":
+        if (msg.dark !== dark) {
+          dark = msg.dark;
+          chrome.storage.session?.set({ dark }).catch(() => {});
+          void setIcon("idle");
+        }
+        if (sender.tab?.id !== undefined && sender.frameId === 0) await setIcon(msg.state, sender.tab.id);
+        return {};
     }
   })().then(reply, (e) => reply(fail(e)));
   return true;
+});
+
+// ---------------------------------------------------------------------------------------------------------
+// Toolbar icon: grey until the page is translated; a grey ring on pages Couplet can't run on.
+
+/** Whether the browser was last seen in dark mode (the worker can't ask; pages tell it). Kept across restarts. */
+let dark = false;
+chrome.storage.session?.get("dark").then((r) => (dark = !!r.dark)).catch(() => {});
+
+async function setIcon(state: IconState, tabId?: number) {
+  await chrome.action.setIcon({ imageData: iconImages(state, dark), ...(tabId === undefined ? {} : { tabId }) }).catch(() => {});
+}
+
+/**
+ * Pages the content script can't reach: the browser's own pages and the extension stores. Without the "tabs"
+ * permission the worker sees no URL for the browser's own pages, so a missing URL counts as one of them.
+ */
+const blockedUrl = (url: string | undefined) =>
+  !url || !/^(https?|file):/.test(url) || /^https:\/\/(chromewebstore\.google\.com|chrome\.google\.com\/webstore|microsoftedge\.microsoft\.com\/addons)/.test(url);
+
+chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
+  // A new page starts grey; the content script colours it once it translates.
+  if (info.status === "loading") void setIcon(blockedUrl(tab.url) ? "blocked" : "idle", tabId);
 });
 
 // ---------------------------------------------------------------------------------------------------------
@@ -241,11 +275,13 @@ chrome.commands.onCommand.addListener((command, tab) => {
 });
 
 chrome.runtime.onInstalled.addListener(async (d) => {
+  void setIcon("idle");
   const s = await current();
   await menus(s);
   if (d.reason === "install") chrome.tabs.create({ url: chrome.runtime.getURL("options.html#welcome") });
 });
 chrome.runtime.onStartup.addListener(async () => {
+  void setIcon("idle");
   const s = await current();
   await menus(s);
   if (s.cacheDays) cachePrune(s.cacheDays).catch(() => {});

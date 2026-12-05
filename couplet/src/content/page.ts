@@ -2,11 +2,11 @@
  * Translating a page: find the paragraphs, translate the ones near the screen as they come into view, put
  * each translation after its paragraph, and keep up with paragraphs the page adds or changes later.
  */
-import { EngineError } from "../core/engines";
-import { rulesFor, type Mode, type Settings } from "../core/settings";
+import { EngineError, type ErrorCode } from "../core/engines";
+import { rulesFor, type EngineId, type Mode, type Settings } from "../core/settings";
 import { detectedIsTarget, inTarget, worthTranslating } from "../core/text";
-import type { Strings } from "../strings";
-import { detectLanguage, keepsTags, translateTexts } from "../translator";
+import { engineName, type Strings } from "../strings";
+import { detectLanguage, engineFor, keepsTags, translateTexts } from "../translator";
 import { collect, isOurs, isShort, rebuild, serialise, textOf, type Scan, type Unit } from "./dom";
 import { ensureStyle, pageCss, removeStyle } from "./styles";
 
@@ -24,7 +24,11 @@ interface Item {
 export interface Progress {
   done: number;
   pending: number;
+  /** Paragraphs that failed, and the last failure: what went wrong and with which service. */
+  failed: number;
   error?: string;
+  errorCode?: ErrorCode;
+  errorEngine?: EngineId;
 }
 
 export class PageTranslator {
@@ -42,6 +46,7 @@ export class PageTranslator {
   private whole = false;
   private running = 0;
   private lastError = "";
+  private lastFail: { code: ErrorCode; engine: EngineId } | null = null;
   pageLanguage: string | undefined;
 
   constructor(
@@ -91,6 +96,7 @@ export class PageTranslator {
     this.active = true;
     this.whole = whole;
     this.lastError = "";
+    this.lastFail = null;
     this.css();
     this.io = new IntersectionObserver((entries) => this.onVisible(entries), { rootMargin: "120% 0px 120% 0px" });
     this.mo = new MutationObserver((records) => this.onMutations(records));
@@ -254,22 +260,31 @@ export class PageTranslator {
         this.show(it);
       });
       this.lastError = "";
+      this.lastFail = null;
     } catch (e) {
       const msg = e instanceof EngineError ? `${e.code}: ${e.message}` : String(e);
       this.lastError = msg;
+      const code: ErrorCode = e instanceof EngineError ? e.code : "network";
+      const engine = engineFor(s, { feature: "page" });
+      this.lastFail = { code, engine };
+      // Said where it happened: what went wrong, and the one thing to do about it.
+      const t = this.t();
+      const fix = code === "setup" || code === "key";
       for (const it of keep) {
         it.state = "error";
         it.el.className = "couplet-error";
         const body = document.createElement("span");
         body.className = "couplet-body";
-        body.textContent = "⚠ " + (e instanceof EngineError && e.code === "setup" ? this.t().pageSetup : this.t().pageRetry);
         body.title = msg;
-        body.onclick = (ev) => {
+        const act = document.createElement("u");
+        act.textContent = fix ? t.pop.fixKey : t.pop.retry;
+        act.onclick = (ev) => {
           ev.preventDefault();
           ev.stopPropagation();
-          if (e instanceof EngineError && e.code === "setup") chrome.runtime.sendMessage({ type: "openOptions", hash: "services" });
+          if (fix) chrome.runtime.sendMessage({ type: "openOptions", hash: "services" });
           else for (const x of keep) if (x.state === "error") this.enqueue(x, true);
         };
+        body.append(t.notTranslated(t.errorTitle(code, engineName(s, t, engine))), act);
         it.el.replaceChildren(body);
       }
     } finally {
@@ -374,11 +389,19 @@ export class PageTranslator {
   private report() {
     let done = 0;
     let pending = 0;
+    let failed = 0;
     for (const it of this.items.values()) {
       if (it.state === "done") done++;
       else if (it.state === "queued" || it.state === "busy") pending++;
+      else if (it.state === "error") failed++;
     }
-    this.onProgress({ done, pending, error: this.lastError || undefined });
+    const f = failed ? this.lastFail : null;
+    this.onProgress({ done, pending, failed, error: failed ? this.lastError || undefined : undefined, errorCode: f?.code, errorEngine: f?.engine });
+  }
+
+  /** Tries the failed paragraphs again (the popup's "Retry"). */
+  retry() {
+    for (const it of this.items.values()) if (it.state === "error") this.enqueue(it, true);
   }
 
   get busy() {

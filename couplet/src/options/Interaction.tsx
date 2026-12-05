@@ -1,105 +1,196 @@
 import { useEffect, useState } from "react";
-import { Check } from "../../../shared/tools/ui";
 import type { Modifier, SelectionMode, Settings } from "../core/settings";
-import { LanguageSelect, select } from "../ui";
-import { Note, Row, Section, smallBtn, type PageProps } from "./parts";
+import { languageOptions } from "../ui";
+import {
+  link,
+  ListPanel,
+  ListRow,
+  PageHead,
+  range,
+  TickRow,
+  type PageProps,
+} from "./parts";
+
+const shortcutsPage = () =>
+  navigator.userAgent.includes("Edg/")
+    ? "edge://extensions/shortcuts"
+    : "chrome://extensions/shortcuts";
 
 export function Interaction({ s, save, t }: PageProps) {
   const set = (patch: Partial<Settings>) => save({ ...s, ...patch });
   const [commands, setCommands] = useState<chrome.commands.Command[]>([]);
   useEffect(() => {
-    if (typeof chrome !== "undefined" && chrome.commands) chrome.commands.getAll().then(setCommands);
+    if (typeof chrome !== "undefined" && chrome.commands)
+      chrome.commands.getAll().then(setCommands);
   }, []);
   return (
-    <div className="flex flex-col gap-5">
-      <h1 className="text-[22px] font-semibold">{t.nav.interaction}</h1>
-      <Section title={t.hover}>
-        <Row label={t.hoverKey}>
-          <select className={select} value={s.hoverKey} onChange={(e) => set({ hoverKey: e.target.value as Modifier })}>
-            {(["Shift", "Alt", "Control", "Meta", "off"] as const).map((k) => (
-              <option key={k} value={k}>
-                {t.keys[k]}
-              </option>
-            ))}
-          </select>
-        </Row>
-      </Section>
-      <Section title={t.selection}>
-        <Row label={t.selectionMode}>
-          <select className={select} value={s.selection} onChange={(e) => set({ selection: e.target.value as SelectionMode })}>
+    <>
+      <PageHead title={t.nav.interaction} />
+      <ListPanel title={t.selection}>
+        <ListRow label={t.selectionMode}>
+          <select
+            aria-label={t.selectionMode}
+            className="ghost-select"
+            value={s.selection}
+            onChange={(e) =>
+              set({ selection: e.target.value as SelectionMode })
+            }
+          >
             {(["icon", "instant", "off"] as const).map((k) => (
               <option key={k} value={k}>
                 {t.selectionModes[k]}
               </option>
             ))}
           </select>
-        </Row>
-        <Check checked={s.dictionary} onChange={(dictionary) => set({ dictionary })} label={t.dictionary} />
-        <Row label={t.speechRate}>
-          <input type="range" min={0.5} max={2} step={0.1} value={s.speechRate} onChange={(e) => set({ speechRate: Number(e.target.value) })} aria-label={t.speechRate} />
-        </Row>
-      </Section>
-      <Section title={t.inputTitle}>
-        <Check checked={s.input.enabled} onChange={(enabled) => set({ input: { ...s.input, enabled } })} label={t.inputEnabled} />
-        <Row label={t.inputTarget}>
-          <LanguageSelect t={t} label={t.inputTarget} value={s.input.target} onChange={(target) => set({ input: { ...s.input, target } })} />
-        </Row>
-        <Row label={t.spaces}>
-          <select className={select} value={s.input.spaces} onChange={(e) => set({ input: { ...s.input, spaces: Number(e.target.value) } })}>
-            {[2, 3, 4, 5].map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </select>
-        </Row>
-        <Note>{t.inputNote}</Note>
-      </Section>
-      <Section title={t.ball}>
-        <Check checked={s.ball.enabled} onChange={(enabled) => set({ ball: { ...s.ball, enabled } })} label={t.ballEnabled} />
-        <Row label={t.side}>
-          <select className={select} value={s.ball.side} onChange={(e) => set({ ball: { ...s.ball, side: e.target.value as "left" | "right" } })}>
-            {(["right", "left"] as const).map((k) => (
+        </ListRow>
+        <TickRow
+          label={t.dictionary}
+          on={s.dictionary}
+          onChange={(dictionary) => set({ dictionary })}
+        />
+        <ListRow label={t.speechRate}>
+          <span className="tabular w-8 text-right text-[11.5px] text-[var(--muted)]">
+            {s.speechRate.toFixed(1)}×
+          </span>
+          <input
+            type="range"
+            className={range}
+            min={0.5}
+            max={2}
+            step={0.1}
+            value={s.speechRate}
+            onChange={(e) => set({ speechRate: Number(e.target.value) })}
+            aria-label={t.speechRate}
+          />
+        </ListRow>
+        <ListRow label={t.hoverKey}>
+          <select
+            aria-label={t.hoverKey}
+            className="ghost-select"
+            value={s.hoverKey}
+            onChange={(e) => set({ hoverKey: e.target.value as Modifier })}
+          >
+            {(["Shift", "Alt", "Control", "Meta", "off"] as const).map((k) => (
               <option key={k} value={k}>
-                {t.sides[k]}
+                {t.keys[k]}
               </option>
             ))}
           </select>
-        </Row>
-        {s.ball.hiddenSites.length > 0 && (
-          <div className="flex flex-col gap-1.5 text-[13px]">
-            <span className="text-[var(--muted)]">{t.hiddenSites}</span>
-            {s.ball.hiddenSites.map((site) => (
-              <div key={site} className="flex items-center gap-3">
-                <span className="font-mono text-[12.5px]">{site}</span>
-                <button type="button" className="text-[12px] text-[var(--muted)] hover:text-[var(--foreground)]" onClick={() => set({ ball: { ...s.ball, hiddenSites: s.ball.hiddenSites.filter((x) => x !== site) } })}>
-                  {t.remove}
-                </button>
-              </div>
-            ))}
-          </div>
+        </ListRow>
+      </ListPanel>
+
+      <ListPanel title={t.inputTitle}>
+        <TickRow
+          label={t.inputEnabled}
+          on={s.input.enabled}
+          onChange={(enabled) => set({ input: { ...s.input, enabled } })}
+        />
+        {s.input.enabled && (
+          <>
+            <ListRow label={t.inputTarget}>
+              <select
+                aria-label={t.inputTarget}
+                className="ghost-select"
+                value={s.input.target}
+                onChange={(e) =>
+                  set({ input: { ...s.input, target: e.target.value } })
+                }
+              >
+                {languageOptions(t)}
+              </select>
+            </ListRow>
+            <ListRow label={t.spaces}>
+              <select
+                aria-label={t.spaces}
+                className="ghost-select tabular"
+                value={s.input.spaces}
+                onChange={(e) =>
+                  set({ input: { ...s.input, spaces: Number(e.target.value) } })
+                }
+              >
+                {[2, 3, 4, 5].map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </ListRow>
+            <p className="border-t border-[var(--line)] px-3.5 py-2.5 text-[11.5px] leading-relaxed text-[var(--muted)]">
+              {t.inputNote}
+            </p>
+          </>
         )}
-      </Section>
-      <Section title={t.shortcuts}>
-        <ul className="flex flex-col gap-1.5 text-[13px]">
-          {commands.map((c) => (
-            <li key={c.name} className="flex items-center justify-between gap-4">
-              <span>{t.shortcutNames[c.name ?? ""] ?? c.description}</span>
-              <kbd className="rounded-md border border-[var(--line)] px-2 py-0.5 font-mono text-[12px]">{c.shortcut || t.unset}</kbd>
-            </li>
-          ))}
-          <li className="flex items-center justify-between gap-4">
-            <span>{t.inputTitle}</span>
-            <kbd className="rounded-md border border-[var(--line)] px-2 py-0.5 font-mono text-[12px]">Alt+I</kbd>
-          </li>
-        </ul>
-        <div className="flex flex-wrap items-center gap-2">
-          <Note>{t.shortcutsNote}</Note>
-          <button type="button" className={smallBtn} onClick={() => chrome.tabs.create({ url: navigator.userAgent.includes("Edg/") ? "edge://extensions/shortcuts" : "chrome://extensions/shortcuts" })}>
-            {navigator.userAgent.includes("Edg/") ? "edge://extensions/shortcuts" : "chrome://extensions/shortcuts"}
+      </ListPanel>
+
+      <ListPanel title={t.ball}>
+        <TickRow
+          label={t.ballEnabled}
+          on={s.ball.enabled}
+          onChange={(enabled) => set({ ball: { ...s.ball, enabled } })}
+        />
+        {s.ball.enabled && (
+          <ListRow label={t.side}>
+            <span className="seg">
+              {(["left", "right"] as const).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  aria-pressed={s.ball.side === k}
+                  onClick={() => set({ ball: { ...s.ball, side: k } })}
+                >
+                  {t.sides[k]}
+                </button>
+              ))}
+            </span>
+          </ListRow>
+        )}
+        {s.ball.hiddenSites.map((site) => (
+          <ListRow
+            key={site}
+            label={<span className="font-mono text-[12px]">{site}</span>}
+            note={t.hiddenSites}
+          >
+            <button
+              type="button"
+              className={link}
+              onClick={() =>
+                set({
+                  ball: {
+                    ...s.ball,
+                    hiddenSites: s.ball.hiddenSites.filter((x) => x !== site),
+                  },
+                })
+              }
+            >
+              {t.remove}
+            </button>
+          </ListRow>
+        ))}
+      </ListPanel>
+
+      <ListPanel title={t.shortcuts}>
+        {commands.map((c) => (
+          <ListRow
+            key={c.name}
+            label={t.shortcutNames[c.name ?? ""] ?? c.description}
+          >
+            <span className="kbd">{c.shortcut || t.unset}</span>
+          </ListRow>
+        ))}
+        <ListRow label={t.inputTitle}>
+          <span className="kbd">Alt+I</span>
+        </ListRow>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-[var(--line)] px-3.5 py-2.5 text-[11.5px] text-[var(--muted)]">
+          {t.shortcutsNote}
+          <button
+            type="button"
+            className={`${link} font-mono underline decoration-[var(--line)] underline-offset-2`}
+            onClick={() => chrome.tabs.create({ url: shortcutsPage() })}
+          >
+            {shortcutsPage()}
           </button>
         </div>
-      </Section>
-    </div>
+      </ListPanel>
+    </>
   );
 }

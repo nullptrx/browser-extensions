@@ -1,0 +1,978 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>Couplet 改版效果图</title>
+<style>
+  :root {
+    --background: #f7f7f5; --foreground: #171717; --muted: #62666b; --faint: #9a9ea3; --line: #e4e4e0; --card: #ffffff;
+    --button: #111111; --button-fg: #ffffff;
+    --well: color-mix(in srgb, var(--foreground) 4%, transparent);
+    --hover: color-mix(in srgb, var(--foreground) 3.5%, transparent);
+    --red: #c8382d; --green: #2f9c5c; --blue: #2b7de9;
+    --accent: #2f7cf6;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --serif: Georgia, "Songti SC", "Noto Serif SC", serif;
+    color-scheme: light dark;
+  }
+  :root.dark { --background: #0e0f10; --foreground: #ededed; --muted: #9a9ea3; --faint: #6c7075; --line: #26282b; --card: #16181a; --button: #f2f2f2; --button-fg: #111; --red: #f0685d; --accent: #5c9dff; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: color-mix(in srgb, var(--background) 93%, var(--foreground)); color: var(--foreground); font: 12.5px/1.45 var(--sans); -webkit-font-smoothing: antialiased; }
+  .page { max-width: 1180px; margin: 0 auto; padding: 40px 32px 80px; display: flex; flex-direction: column; gap: 52px; }
+  h1 { font-size: 22px; margin: 0 0 6px; letter-spacing: -.01em; }
+  h2 { font-size: 14px; margin: 0 0 16px; font-weight: 600; color: var(--muted); }
+  .lead { color: var(--muted); margin: 0; font-size: 13.5px; max-width: 820px; }
+  .mono { font-family: var(--mono); }
+  .muted { color: var(--muted); }
+  .faint { color: var(--faint); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; display: inline-block; }
+  .chev { display: inline-block; width: 4.5px; height: 4.5px; border-right: 1.3px solid currentColor; border-bottom: 1.3px solid currentColor; transform: rotate(45deg) translateY(-2px); opacity: .45; margin-left: 3px; }
+  .gear { width: 15px; height: 15px; color: var(--muted); }
+  .ico { width: 14px; height: 14px; color: var(--muted); flex-shrink: 0; }
+
+  /* frames + notes (as Veer) */
+  .stage { display: flex; gap: 28px; align-items: flex-start; flex-wrap: wrap; }
+  .frame { background: var(--background); border-radius: 12px; box-shadow: 0 0 0 1px var(--line), 0 16px 44px -22px rgb(0 0 0 / .28); overflow: hidden; }
+  .caption { margin-top: 10px; font-size: 11.5px; color: var(--muted); max-width: 320px; }
+  .notes { flex: 1; min-width: 240px; max-width: 330px; display: flex; flex-direction: column; gap: 12px; padding-top: 4px; }
+  .note { display: flex; gap: 9px; }
+  .note b, .pin { display: inline-flex; width: 16px; height: 16px; border-radius: 50%; background: var(--blue); color: #fff; font-size: 10px; font-weight: 600; align-items: center; justify-content: center; flex-shrink: 0; }
+  .note p { margin: 0; font-size: 12.5px; font-weight: 500; }
+  .note p span { display: block; color: var(--muted); font-weight: 400; margin-top: 2px; line-height: 1.5; }
+  .pin { position: absolute; box-shadow: 0 0 0 2px var(--background); z-index: 4; }
+  .rel { position: relative; }
+
+  /* small controls (as Veer) */
+  .btn { border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; font-size: 11.5px; white-space: nowrap; color: var(--foreground); }
+  .btn.dark { background: var(--button); color: var(--button-fg); border-color: var(--button); }
+  .link { color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+  .pick { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .seg { display: inline-flex; gap: 1px; background: var(--well); border-radius: 7px; padding: 2px; }
+  .seg span { border-radius: 5px; padding: 1px 8px; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+  .seg span.on { background: var(--card); color: var(--foreground); box-shadow: 0 0 0 .5px var(--line), 0 1px 2px rgb(0 0 0 / .06); }
+  .err { color: var(--red); font-size: 11px; white-space: nowrap; }
+  .ok { color: var(--green); font-size: 11px; white-space: nowrap; }
+  .check { width: 13px; height: 13px; border-radius: 3.5px; background: var(--button); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; vertical-align: middle; }
+  .check::after { content: ""; width: 6px; height: 3.5px; border-left: 1.4px solid var(--button-fg); border-bottom: 1.4px solid var(--button-fg); transform: rotate(-45deg) translate(.5px, -.5px); }
+  .check.off { background: none; box-shadow: inset 0 0 0 1.3px var(--faint); }
+  .check.off::after { display: none; }
+  .kbd { font-family: var(--mono); font-size: 10.5px; color: var(--faint); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; line-height: 15px; white-space: nowrap; }
+
+  /* service tiles, expert tiles, small icons */
+  .svc { --c: #888; width: 16px; height: 16px; border-radius: 4.5px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; font: 700 8px/1 var(--sans); font-style: normal; letter-spacing: -.03em; color: #fff; background: linear-gradient(135deg, color-mix(in srgb, var(--c) 70%, #fff), var(--c)); box-shadow: inset 0 0 0 .5px rgb(0 0 0 / .08); }
+  .svc.lg { width: 28px; height: 28px; border-radius: 8px; font-size: 11.5px; }
+  .svc.sm { width: 14px; height: 14px; border-radius: 4px; font-size: 7px; }
+  .svc.off { filter: grayscale(1); opacity: .4; }
+  .svc.logo { background: #fff; box-shadow: inset 0 0 0 .5px rgb(0 0 0 / .14); }
+  :root.dark .svc.logo { box-shadow: none; }
+  .svc.logo img { width: 76%; height: 76%; object-fit: contain; display: block; }
+  .svc svg { width: 62%; height: 62%; }
+  .xi { --c: #888; width: 20px; height: 20px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; font: 600 11px/1 var(--sans); font-style: normal; color: var(--c); background: color-mix(in srgb, var(--c) 13%, transparent); }
+  .xi.sm { width: 16px; height: 16px; border-radius: 4.5px; font-size: 9.5px; }
+  .ni { width: 15px; height: 15px; color: var(--muted); flex-shrink: 0; }
+  .nav a.on .ni { color: var(--accent); }
+  .fl { display: inline-flex; align-items: center; gap: 8px; }
+  .foot .link { display: inline-flex; align-items: center; gap: 5px; }
+  .foot .link .ni { width: 13px; height: 13px; }
+  .favi { width: 16px; height: 16px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; font: 700 9px/1 var(--serif); color: var(--muted); background: var(--well); box-shadow: inset 0 0 0 .5px var(--line); }
+  .site .host { display: inline-flex; align-items: center; gap: 7px; }
+
+  /* popup */
+  .popup { width: 320px; padding: 10px; display: flex; flex-direction: column; gap: 10px; position: relative; }
+  .phead { display: flex; justify-content: space-between; align-items: center; padding: 2px 4px 0; }
+  .brand { display: flex; align-items: center; gap: 7px; font-weight: 600; font-size: 13px; }
+  .site { background: var(--card); border-radius: 10px; box-shadow: 0 0 0 1px var(--line); padding: 9px 11px 8px; display: flex; flex-direction: column; gap: 3px; position: relative; overflow: hidden; }
+  .site .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .site .host { font-family: var(--mono); font-size: 12.5px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .site .to { display: inline-flex; align-items: center; gap: 5px; font-weight: 500; font-size: 12px; padding: 2px 4px 2px 8px; border-radius: 6px; background: var(--well); white-space: nowrap; }
+  .site .to .ar { color: var(--faint); font-weight: 400; }
+  .why { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; gap: 8px; white-space: nowrap; }
+  .prog { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--accent); }
+  .go { display: flex; align-items: center; justify-content: center; gap: 8px; height: 32px; border-radius: 999px; background: var(--button); color: var(--button-fg); font-size: 13px; font-weight: 600; }
+  .go .k { font-family: var(--mono); font-size: 10.5px; font-weight: 400; opacity: .55; }
+  .go.ghost { background: none; color: var(--foreground); box-shadow: inset 0 0 0 1px var(--line); font-weight: 500; }
+  .group { display: flex; flex-direction: column; }
+  .ghead { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--faint); padding: 0 6px 3px; }
+  .prow { display: flex; align-items: center; gap: 9px; min-height: 28px; padding: 0 6px; border-radius: 7px; font-size: 12.5px; }
+  .prow > .l { color: var(--muted); }
+  .prow > .r { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
+  .pick .svc, .pick .xi { margin-right: 1px; }
+  .prow.hov { background: var(--hover); }
+  .sep { height: 1px; background: var(--line); margin: 3px 6px; }
+  .foot { display: flex; align-items: center; gap: 14px; padding: 8px 6px 0; border-top: 1px solid var(--line); }
+  .foot .link { color: var(--foreground); }
+  .foot .n { color: var(--faint); margin-left: 3px; font-size: 10.5px; }
+
+  /* menus (as Veer) */
+  .menu { position: absolute; width: 216px; background: var(--card); border-radius: 9px; padding: 4px; box-shadow: 0 0 0 1px var(--line), 0 10px 28px -8px rgb(0 0 0 / .28); z-index: 3; }
+  .mh { font-size: 10.5px; color: var(--faint); padding: 4px 8px 3px; }
+  .mi { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 8px; border-radius: 6px; font-size: 12px; white-space: nowrap; }
+  .mi.hov { background: var(--hover); }
+  .mi.dim { color: var(--faint); }
+  .mi .tick { margin-left: auto; font-size: 11px; }
+  .mi .side { margin-left: auto; font-size: 10.5px; color: var(--faint); }
+  .msep { height: 1px; background: var(--line); margin: 4px 6px; }
+
+  /* options (as Veer) */
+  .opts { width: 1060px; display: flex; gap: 26px; padding: 24px 26px 26px; position: relative; }
+  aside.side { width: 184px; flex-shrink: 0; display: flex; flex-direction: column; gap: 16px; }
+  .nav { display: flex; flex-direction: column; gap: 1px; }
+  .nav a { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 9px; border-radius: 7px; font-size: 12.5px; color: inherit; text-decoration: none; position: relative; white-space: nowrap; }
+  .nav a.on { background: color-mix(in srgb, var(--accent) 9%, transparent); font-weight: 500; }
+  .nav a.on::before { content: ""; position: absolute; left: 0; top: 7px; bottom: 7px; width: 2.5px; border-radius: 2px; background: var(--accent); }
+  .nav a .r { margin-left: auto; font-size: 10.5px; color: var(--faint); font-weight: 400; }
+  .nav p { margin: 0 0 3px; padding: 0 9px; font-size: 11px; color: var(--faint); }
+  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+  .ph { display: flex; align-items: center; gap: 9px; height: 30px; }
+  .ph .title { font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .ptitle { display: flex; align-items: center; gap: 8px; padding: 10px 14px 4px; font-size: 11px; color: var(--faint); }
+  .test { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--hover); }
+  .test .in { flex: 1; font-family: var(--mono); font-size: 12px; }
+  .test .out { display: flex; align-items: center; gap: 6px; font-size: 12px; white-space: nowrap; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-weight: 400; font-size: 11px; color: var(--faint); padding: 8px 8px 5px; white-space: nowrap; }
+  td { padding: 0 8px; height: 32px; border-top: 1px solid var(--line); vertical-align: middle; white-space: nowrap; }
+  th:first-child, td:first-child { padding-left: 14px; }
+  th:last-child, td:last-child { padding-right: 14px; }
+  tr.hit td { background: color-mix(in srgb, var(--blue) 6%, transparent); }
+  tr.hit td:first-child { box-shadow: inset 2px 0 0 var(--blue); }
+  tr.last td { height: 36px; background: var(--hover); }
+  td.pat { font-family: var(--mono); font-size: 12px; width: 100%; }
+  td.act { color: var(--faint); font-size: 13px; }
+  .hit-tag { font-family: var(--sans); font-size: 10.5px; color: var(--blue); margin-left: 8px; }
+  .srow { display: flex; align-items: center; gap: 12px; min-height: 34px; padding: 0 14px; border-top: 1px solid var(--line); font-size: 12.5px; }
+  .srow:first-of-type { border-top: none; }
+  .srow > .l { color: var(--foreground); }
+  .srow > .r { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }
+  .srow .sub { font-size: 11px; color: var(--faint); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; }
+  .grid2 .srow:nth-child(2) { border-top: none; }
+  .grid2 .srow:nth-child(odd) { border-right: 1px solid var(--line); }
+
+  /* services list */
+  .li { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 14px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--muted); position: relative; }
+  .li:first-child { border-top: none; }
+  .li .nm { color: var(--foreground); font-weight: 500; font-size: 12.5px; }
+  .li .u { font-size: 11px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .li .c { white-space: nowrap; }
+  .li .oa { font-size: 10px; font-weight: 400; color: var(--faint); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; margin-left: 6px; line-height: 15px; vertical-align: 1px; }
+  .li .stt { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; width: 70px; }
+  .li.open { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+  .li.open::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 2.5px; border-radius: 2px; background: var(--accent); }
+  .xr { display: flex; align-items: center; gap: 14px; min-height: 34px; padding: 0 14px; border-top: 1px solid var(--line); position: relative; }
+  .ptitle + .xr { border-top: none; }
+  .xr .xn { display: inline-flex; align-items: center; gap: 9px; width: 132px; flex-shrink: 0; font-size: 12.5px; }
+  .xr .xd { flex: 1; min-width: 0; font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .xr .xt { font-size: 10.5px; color: var(--faint); white-space: nowrap; }
+  .xr.on { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+  .xr.on .xn { font-weight: 500; }
+  .xr.on::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 2.5px; border-radius: 2px; background: var(--accent); }
+  .xr.open { background: var(--hover); }
+  .xr.last { min-height: 36px; background: var(--hover); }
+  .xform { display: grid; grid-template-columns: 132px 1fr; gap: 0 14px; padding: 2px 14px 12px; background: var(--hover); }
+  .xform .k { font-size: 11.5px; color: var(--muted); padding-top: 6px; }
+  .form { padding: 2px 14px 12px 14px; background: color-mix(in srgb, var(--accent) 6%, transparent); display: grid; grid-template-columns: 92px 1fr; gap: 0 12px; align-items: center; }
+  .form .k { font-size: 11.5px; color: var(--muted); height: 30px; display: flex; align-items: center; }
+  .form .v { height: 30px; display: flex; align-items: center; }
+  .field { flex: 1; max-width: 360px; height: 24px; display: flex; align-items: center; padding: 0 8px; border-radius: 6px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); font-family: var(--mono); font-size: 11.5px; }
+  .form .acts { grid-column: 2; display: flex; align-items: center; gap: 14px; padding-top: 6px; }
+
+  /* style tiles */
+  .tiles { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; padding: 4px 12px 12px; }
+  .tile .en { white-space: nowrap; overflow: hidden; }
+  .tile { border-radius: 8px; padding: 7px 8px 6px; display: flex; flex-direction: column; gap: 2px; box-shadow: inset 0 0 0 1px var(--line); position: relative; }
+  .tile .en { font-size: 10.5px; color: var(--faint); font-family: var(--serif); }
+  .tile .zh { font-size: 11.5px; white-space: nowrap; font-family: var(--serif); --gc: var(--accent); }
+  .tile .nm { font-size: 10.5px; color: var(--muted); margin-top: 3px; }
+  .tile.on { box-shadow: inset 0 0 0 1.5px var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+  .tile.on .nm { color: var(--foreground); font-weight: 500; }
+  .sw { width: 16px; height: 16px; border-radius: 50%; display: inline-block; }
+  .sw.on { box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px currentColor; }
+
+  /* language chips */
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 14px 12px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 6px 0 10px; border-radius: 999px; background: var(--well); font-size: 12px; }
+  .chip i { font-style: normal; color: var(--faint); font-size: 12px; }
+  .chip.add { background: none; box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); padding: 0 10px; }
+
+  /* web page mock */
+  .web { width: 1060px; height: 640px; position: relative; overflow: hidden; background: #fbfaf7; color: #1a1a1a; font-family: var(--serif); }
+  :root.dark .web { background: #151617; color: #e6e6e6; }
+  .web .bar { height: 40px; border-bottom: 1px solid color-mix(in srgb, currentColor 10%, transparent); display: flex; align-items: center; padding: 0 140px; font: 600 13px var(--sans); gap: 6px; }
+  .web .bar i { width: 6px; height: 6px; border-radius: 50%; background: #c4552b; }
+  .web article { width: 600px; margin: 30px 0 0 140px; font-size: 16px; line-height: 1.75; }
+  .web h3 { font-size: 30px; line-height: 1.2; margin: 0 0 4px; }
+  .web .t { display: block; margin-top: .25em; }
+  .web .t.u { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 1.5px; text-underline-offset: .22em; }
+  .web p { margin: 0 0 18px; }
+  .web mark { background: color-mix(in srgb, var(--blue) 22%, transparent); color: inherit; }
+  .pg { font-family: var(--sans); font-size: 12.5px; color: var(--foreground); }
+  .ball { position: absolute; right: 0; top: 196px; width: 40px; height: 36px; border-radius: 18px 0 0 18px; background: var(--card); box-shadow: 0 6px 22px rgb(0 0 0 / .14), 0 0 0 1px var(--line); display: flex; align-items: center; justify-content: center; padding-left: 3px; }
+  .bubble { position: absolute; width: 300px; background: var(--card); border-radius: 12px; box-shadow: 0 0 0 1px var(--line), 0 14px 36px -10px rgb(0 0 0 / .3); padding: 10px 12px 6px; display: flex; flex-direction: column; gap: 6px; }
+  .bubble .src { display: flex; align-items: baseline; gap: 8px; }
+  .bubble .w { font-weight: 600; font-size: 14px; }
+  .bubble .ipa { font-family: var(--mono); font-size: 11px; color: var(--faint); }
+  .bubble .tr { font-size: 14px; }
+  .bubble .dict { display: grid; grid-template-columns: 34px 1fr; gap: 2px 6px; font-size: 12px; padding-top: 6px; border-top: 1px solid var(--line); }
+  .bubble .dict .pos { color: var(--faint); font-style: italic; font-size: 11.5px; }
+  .bubble .bf { display: flex; align-items: center; gap: 2px; margin: 0 -4px; }
+  .bubble .bf .ib { width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; color: var(--muted); }
+  .seldot { position: absolute; width: 24px; height: 24px; border-radius: 7px; background: var(--card); box-shadow: 0 0 0 1px var(--line), 0 4px 12px -2px rgb(0 0 0 / .18); display: flex; align-items: center; justify-content: center; }
+  .inline-err { font-family: var(--sans); font-size: 12.5px; color: var(--red); display: flex; gap: 10px; align-items: center; margin-top: .25em; }
+  .inline-err u { color: var(--muted); text-decoration-color: var(--line); text-underline-offset: 3px; }
+
+  /* copy table (as Veer) */
+  .copy { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .copy th { padding: 9px 14px 7px; border-bottom: 1px solid var(--line); }
+  .copy td { height: auto; padding: 7px 14px; border-top: 1px solid var(--line); white-space: normal; font-size: 12px; vertical-align: top; }
+  .copy td.where { color: var(--muted); width: 130px; }
+  .copy s { color: var(--faint); text-decoration-color: color-mix(in srgb, var(--faint) 60%, transparent); margin-right: 6px; }
+  .copy tr:first-child td { border-top: none; }
+
+  .lang { position: sticky; top: 12px; z-index: 5; align-self: flex-end; margin-bottom: -40px; display: flex; gap: 8px; }
+  .lang .seg span { cursor: pointer; padding: 2px 12px; font-size: 12px; }
+</style>
+</head>
+<body>
+<!-- The icon: a coin, two lines cut out, the lower one half-cut (couplet/design/icons.html, "深浅两行" in the current blue). -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <linearGradient id="glg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#69a1f9"/><stop offset="1" stop-color="#2f7cf6"/></linearGradient>
+    <mask id="glm" maskUnits="userSpaceOnUse" x="0" y="0" width="16" height="16"><rect width="16" height="16" fill="#fff"/><path d="M4.7 6.1H11.3" stroke="#000" stroke-width="1.9" stroke-linecap="round" fill="none"/><path d="M4.7 9.9H9.1" stroke="#7a7a7a" stroke-width="1.9" stroke-linecap="round" fill="none"/></mask>
+  </defs>
+  <symbol id="gl" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="url(#glg)" mask="url(#glm)"/></symbol>
+  <symbol id="glmono" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="currentColor" mask="url(#glm)"/></symbol>
+  <symbol id="gear" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Z M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></symbol>
+  <symbol id="i-general" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></g></symbol><symbol id="i-services" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></g></symbol><symbol id="i-ai" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-4 3v-3H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M8 9.5h8M8 13h5"/></g></symbol><symbol id="i-sites" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.6 3.5 5.4 3.5 8.5s-1 5.9-3.5 8.5M12 3.5C9.5 6.1 8.5 8.9 8.5 12s1 5.9 3.5 8.5"/></g></symbol><symbol id="i-selection" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6M9 20h6M12 4v16"/><path d="M4 8v8M20 8v8" opacity=".5"/></g></symbol><symbol id="i-media" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 15h4M13 15h4"/></g></symbol><symbol id="i-backup" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4v13M4.5 13.5 8 17l3.5-3.5M16 20V7M12.5 10.5 16 7l3.5 3.5"/></g></symbol><symbol id="i-docs" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></g></symbol><symbol id="i-page" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 8.5h18M7 12.5h10M7 16h6"/></g></symbol><symbol id="i-input" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="10" rx="2.5"/><path d="M7 10v4"/></g></symbol><symbol id="i-image" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 9"/></g></symbol><symbol id="i-whole" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/><path d="M8 10h8M8 14h5"/></g></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m15.5 15.5 5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="speak" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></g></symbol>
+  <symbol id="copy" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></g></symbol>
+  <symbol id="pin" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5M8 3h8l-1 6 3 3v2H6v-2l3-3z"/></g></symbol>
+</svg>
+
+<div class="page">
+
+  <div class="lang"><div class="seg" id="theme"><span data-m="light" class="on">浅色</span><span data-m="dark">深色</span></div><div class="seg" id="lang"><span data-l="zh" class="on">中文</span><span data-l="en">English</span></div></div>
+
+  <header>
+    <h1>Couplet 改版效果图 · 第三版</h1>
+    <p class="lead">第三版：翻译服务、专家、导航和常用操作加了图标；OpenAI 兼容的服务可以加多个；AI 服务可以选“专家”。照 Veer 改版的规格来：正文 12.5px、行高 28px、少边框、文字链接代替圆角按钮、每屏最多一个黑按钮、选中项用 B 色条。图标见 <a href="icons.html" style="color:inherit">icons.html</a>，这里用的是定下来的“硬币 · 深浅两行 · 现在的蓝”。右上角切换语言和深浅色。</p>
+  </header>
+
+  <!-- ========== POPUP ========== -->
+  <section>
+    <h2>弹出窗口</h2>
+    <div class="stage">
+
+      <!-- A: not translated -->
+      <div>
+        <div class="frame">
+          <div class="popup">
+            <div class="phead">
+              <span class="brand"><svg width="18" height="18"><use href="#gl"/></svg>Couplet</span>
+              <svg class="gear"><use href="#gear"/></svg>
+            </div>
+
+            <div class="rel">
+              <span class="pin" style="left:-6px;top:-6px">1</span>
+              <div class="site">
+                <div class="top">
+                  <span class="host"><i class="favi">N</i>nytimes.com</span>
+                  <span class="to"><span data-t="en"></span><span class="ar">→</span><span data-t="zhCN"></span><span class="chev"></span></span>
+                </div>
+                <div class="why"><span data-t="whyIdle"></span></div>
+              </div>
+            </div>
+
+            <div class="go rel"><span class="pin" style="right:-6px;top:-6px">2</span><span data-t="translate"></span><span class="k">Alt+A</span></div>
+
+            <div class="group rel">
+              <span class="pin" style="right:-6px;top:2px">3</span>
+              <div class="prow"><span class="l" data-t="show"></span><span class="r"><span class="seg"><span class="on" data-t="bilingual"></span><span data-t="transOnly"></span></span></span></div>
+              <div class="prow"><span class="l" data-t="service"></span><span class="r"><span class="pick"><i class="svc" data-s="google"></i><span data-t="google"></span><span class="chev"></span></span></span></div>
+            </div>
+
+            <div class="group rel" style="border-top:1px solid var(--line);padding-top:8px">
+              <span class="pin" style="right:-6px;top:-8px">4</span>
+              <div class="ghead"><span data-t="autoHead"></span></div>
+              <div class="prow"><span class="mono" style="font-size:12px">nytimes.com</span><span class="r"><span class="seg"><span class="on" data-t="sDefault"></span><span data-t="sAlways"></span><span data-t="sNever"></span></span></span></div>
+              <div class="prow"><span data-t="enPages"></span><span class="r"><span class="seg"><span class="on" data-t="sManual"></span><span data-t="sAuto"></span></span></span></div>
+            </div>
+
+            <div class="foot rel">
+              <span class="pin" style="right:-6px;top:-8px">5</span>
+              <span class="link"><svg class="ni"><use href="#i-whole"/></svg><span data-t="whole"></span></span>
+              <span class="link"><svg class="ni"><use href="#i-image"/></svg><span data-t="images"></span><span class="n">3</span></span>
+              <span style="flex:1"></span>
+              <span class="link" style="color:var(--muted)"><svg class="ni"><use href="#i-docs"/></svg><span data-t="docs"></span></span>
+            </div>
+          </div>
+        </div>
+        <div class="caption">英文网页，还没翻译</div>
+      </div>
+
+      <!-- B: translating, service menu open -->
+      <div>
+        <div class="frame" style="overflow:visible">
+          <div class="popup">
+            <div class="phead">
+              <span class="brand"><svg width="18" height="18"><use href="#gl"/></svg>Couplet</span>
+              <svg class="gear"><use href="#gear"/></svg>
+            </div>
+            <div class="site">
+              <div class="top">
+                <span class="host"><i class="favi">N</i>nytimes.com</span>
+                <span class="to"><span data-t="en"></span><span class="ar">→</span><span data-t="zhCN"></span><span class="chev"></span></span>
+              </div>
+              <div class="why"><span data-t="whyBusy"></span><span class="faint" data-t="whyAuto"></span></div>
+              <div class="prog" style="width:84%"></div>
+            </div>
+            <div class="go ghost"><span data-t="original"></span><span class="k">Alt+A</span></div>
+            <div class="group rel">
+              <div class="prow"><span class="l" data-t="show"></span><span class="r"><span class="seg"><span class="on" data-t="bilingual"></span><span data-t="transOnly"></span></span></span></div>
+              <div class="prow hov"><span class="l" data-t="service"></span><span class="r"><span class="pick" style="color:var(--foreground)"><i class="svc" data-s="google"></i><span data-t="google"></span><span class="chev"></span></span></span></div>
+
+              <div class="menu" style="right:0;top:58px">
+                <span class="pin" style="left:-8px;top:-8px">6</span>
+                <div class="mh" data-t="pageUses"></div>
+                <div class="mi"><i class="svc" data-s="google"></i><span data-t="google"></span><span class="tick">✓</span></div>
+                <div class="mi hov"><i class="svc" data-s="browser"></i><span data-t="browser"></span><span class="side" data-t="onDevice"></span></div>
+                <div class="mi"><i class="svc" data-s="deepseek"></i>DeepSeek<span class="side">AI</span></div>
+                <div class="mi"><i class="svc" data-s="openrouter"></i>OpenRouter<span class="side">AI</span></div>
+                <div class="mi"><i class="svc" data-s="ollama"></i>Ollama<span class="side"><span data-t="onDevice"></span> · AI</span></div>
+                <div class="mi dim"><i class="svc off" data-s="deepl"></i>DeepL<span class="side" data-t="noKey"></span></div>
+                <div class="msep"></div>
+                <div class="mi"><span class="muted" data-t="manage"></span></div>
+              </div>
+            </div>
+            <div class="group" style="border-top:1px solid var(--line);padding-top:8px">
+              <div class="ghead"><span data-t="autoHead"></span></div>
+              <div class="prow"><span class="mono" style="font-size:12px">nytimes.com</span><span class="r"><span class="seg"><span data-t="sDefault"></span><span class="on" data-t="sAlways"></span><span data-t="sNever"></span></span></span></div>
+              <div class="prow"><span data-t="enPages"></span><span class="r"><span class="seg"><span class="on" data-t="sManual"></span><span data-t="sAuto"></span></span></span></div>
+            </div>
+            <div class="foot">
+              <span class="link"><svg class="ni"><use href="#i-whole"/></svg><span data-t="whole"></span></span>
+              <span class="link"><svg class="ni"><use href="#i-image"/></svg><span data-t="images"></span><span class="n">3</span></span>
+              <span style="flex:1"></span>
+              <span class="link" style="color:var(--muted)"><svg class="ni"><use href="#i-docs"/></svg><span data-t="docs"></span></span>
+            </div>
+          </div>
+        </div>
+        <div class="caption" style="margin-top:68px">本站设成“总是翻译”，正在翻，换服务的菜单打开着</div>
+      </div>
+
+      <div class="notes">
+        <div class="note"><b>1</b><p>一张卡片说清这一页<span>网站、语言对（点开改原文和译文语言）和状态写在一起，代替原来分开的两个语言下拉框和“已译 9 段”。</span></p></div>
+        <div class="note"><b>2</b><p>唯一的黑按钮<span>高度从 40 降到 32。翻译后变成描边的“显示原文”，黑按钮只在要动手的时候出现。</span></p></div>
+        <div class="note"><b>3</b><p>一行一项<span>“显示”“服务”两行 28px，左边名字右边值；原来的“网页用的翻译服务”会折成两行，现在不会。</span></p></div>
+        <div class="note"><b>4</b><p>三个勾选变成两个开关<span>“总是翻译 / 从不翻译”本来就互斥，合成一个三段开关“默认 / 总是 / 从不”；“英语网页总是自动翻译”变成“手动 / 自动”。</span></p></div>
+        <div class="note"><b>5</b><p>按钮变成链接<span>“翻译整页”“图片 3”“文档”放在底部一行，和 Veer 的“全部 ›”一样是文字。图片数是本页能翻的图片，没有就不显示。</span></p></div>
+        <div class="note"><b>6</b><p>服务菜单带状态<span>绿点是能用的，缺密钥的灰着但还在，点了去设置页填。OpenAI 兼容的服务可以加好几个，菜单里各占一行，显示自己的名字（DeepSeek、OpenRouter、Ollama），不再是一个“OpenAI 兼容的 AI”。</span></p></div>
+      </div>
+    </div>
+
+    <div class="stage" style="margin-top:28px">
+      <!-- E: AI service, expert menu open -->
+      <div>
+        <div class="frame" style="overflow:visible">
+          <div class="popup">
+            <div class="phead">
+              <span class="brand"><svg width="18" height="18"><use href="#gl"/></svg>Couplet</span>
+              <svg class="gear"><use href="#gear"/></svg>
+            </div>
+            <div class="site">
+              <div class="top">
+                <span class="host"><i class="favi">G</i>github.com</span>
+                <span class="to"><span data-t="en"></span><span class="ar">→</span><span data-t="zhCN"></span><span class="chev"></span></span>
+              </div>
+              <div class="why"><span data-t="whyIdle"></span></div>
+            </div>
+            <div class="go"><span data-t="translate"></span><span class="k">Alt+A</span></div>
+            <div class="group rel">
+              <div class="prow"><span class="l" data-t="show"></span><span class="r"><span class="seg"><span class="on" data-t="bilingual"></span><span data-t="transOnly"></span></span></span></div>
+              <div class="prow"><span class="l" data-t="service"></span><span class="r"><span class="pick"><i class="svc" data-s="deepseek"></i>DeepSeek<span class="chev"></span></span></span></div>
+              <div class="prow hov rel"><span class="pin" style="right:-16px;top:6px">7</span><span class="l" data-t="expert"></span><span class="r"><span class="pick" style="color:var(--foreground)"><i class="xi sm" data-x="auto"></i><span data-t="xAuto"></span><span class="faint">· <span data-t="xTech"></span></span><span class="chev"></span></span></span></div>
+
+              <div class="menu" style="right:0;top:88px;width:228px">
+                <div class="mi"><i class="xi sm" data-x="auto"></i><span data-t="xAuto"></span><span class="side"><span data-t="xTech"></span></span><span class="tick" style="margin-left:8px">✓</span></div>
+                <div class="msep"></div>
+                <div class="mi"><i class="xi sm" data-x="general"></i><span data-t="xGeneral"></span></div>
+                <div class="mi"><i class="xi sm" data-x="tech"></i><span data-t="xTech"></span></div>
+                <div class="mi hov"><i class="xi sm" data-x="academic"></i><span data-t="xAcademic"></span></div>
+                <div class="mi"><i class="xi sm" data-x="news"></i><span data-t="xNews"></span></div>
+                <div class="mi"><i class="xi sm" data-x="fiction"></i><span data-t="xFiction"></span></div>
+                <div class="mi"><i class="xi sm" data-x="social"></i><span data-t="xSocial"></span></div>
+                <div class="mi"><i class="xi sm" data-x="more"></i><span data-t="xMore"></span><span class="side">3</span></div>
+                <div class="mi"><i class="xi sm" data-x="game"></i><span data-t="xGame"></span><span class="side" data-t="customTag"></span></div>
+                <div class="msep"></div>
+                <div class="mi"><span class="muted" data-t="manageX"></span></div>
+                <div class="mi"><span class="check off" style="width:12px;height:12px"></span><span data-t="xForSite"></span></div>
+              </div>
+            </div>
+            <div class="group" style="border-top:1px solid var(--line);padding-top:8px">
+              <div class="ghead"><span data-t="autoHead"></span></div>
+              <div class="prow"><span class="mono" style="font-size:12px">github.com</span><span class="r"><span class="seg"><span class="on" data-t="sDefault"></span><span data-t="sAlways"></span><span data-t="sNever"></span></span></span></div>
+            </div>
+            <div class="foot">
+              <span class="link"><svg class="ni"><use href="#i-whole"/></svg><span data-t="whole"></span></span>
+              <span style="flex:1"></span>
+              <span class="link" style="color:var(--muted)"><svg class="ni"><use href="#i-docs"/></svg><span data-t="docs"></span></span>
+            </div>
+          </div>
+        </div>
+        <div class="caption" style="margin-top:225px">网页用 DeepSeek，打开 github.com，专家菜单打开着</div>
+      </div>
+
+      <div class="notes">
+        <div class="note"><b>7</b><p>AI 专家<span>服务是 AI 时多一行“专家”，谷歌、DeepL 这类不显示。默认“智能选择”，按网站挑一个，后面浅色字写这次挑的是哪个（github.com → 技术文档）。也可以直接指定一个。</span></p></div>
+        <div class="note"><b>·</b><p>只对本站<span>菜单底部勾“只对本站”，选的专家记在网站表里（比如 arxiv.org 用学术论文），不改全局。</span></p></div>
+        <div class="note"><b>·</b><p>不多花一次请求<span>“智能选择”按网址判断，不另外问 AI。选好的专家只是在提示词里加一段说明，和原来的“附加说明”一样。</span></p></div>
+      </div>
+    </div>
+
+    <div class="stage" style="margin-top:28px">
+      <!-- C: error -->
+      <div>
+        <div class="frame">
+          <div class="popup">
+            <div class="phead">
+              <span class="brand"><svg width="18" height="18"><use href="#gl"/></svg>Couplet</span>
+              <svg class="gear"><use href="#gear"/></svg>
+            </div>
+            <div class="site">
+              <div class="top">
+                <span class="host"><i class="favi">L</i>lemonde.fr</span>
+                <span class="to"><span data-t="fr"></span><span class="ar">→</span><span data-t="zhCN"></span><span class="chev"></span></span>
+              </div>
+              <div class="why"><span><span data-t="whyDone"></span> · <span style="color:var(--red)" data-t="failed3"></span></span><span class="faint" data-t="whyFr"></span></div>
+            </div>
+            <div class="group" style="background:color-mix(in srgb,var(--red) 7%,transparent);border-radius:8px;padding:7px 9px;gap:2px">
+              <span style="color:var(--red);font-size:12px;font-weight:500" data-t="errTitle"></span>
+              <span style="font-size:11px;color:var(--muted)" data-t="errBody"></span>
+              <span style="display:flex;gap:14px;margin-top:3px"><span class="link" style="color:var(--foreground)" data-t="retry"></span><span class="link" data-t="fixKey"></span></span>
+            </div>
+            <div class="go ghost"><span data-t="original"></span><span class="k">Alt+A</span></div>
+            <div class="group">
+              <div class="prow"><span class="l" data-t="show"></span><span class="r"><span class="seg"><span data-t="bilingual"></span><span class="on" data-t="transOnly"></span></span></span></div>
+              <div class="prow"><span class="l" data-t="service"></span><span class="r"><span class="pick"><i class="svc" data-s="deepl"></i>DeepL<span class="chev"></span></span></span></div>
+            </div>
+            <div class="foot">
+              <span class="link"><svg class="ni"><use href="#i-whole"/></svg><span data-t="whole"></span></span>
+              <span style="flex:1"></span>
+              <span class="link" style="color:var(--muted)"><svg class="ni"><use href="#i-docs"/></svg><span data-t="docs"></span></span>
+            </div>
+          </div>
+        </div>
+        <div class="caption">法语网页自动翻译，DeepL 密钥不对，有 3 段没翻成</div>
+      </div>
+
+      <!-- D: can't run / PDF -->
+      <div style="display:flex;flex-direction:column;gap:22px">
+        <div>
+          <div class="frame">
+            <div class="popup">
+              <div class="phead">
+                <span class="brand"><svg width="18" height="18"><use href="#gl"/></svg>Couplet</span>
+                <svg class="gear"><use href="#gear"/></svg>
+              </div>
+              <div class="site">
+                <div class="top"><span class="host">arxiv.org/…/2412.01234.pdf</span><span class="kbd">PDF</span></div>
+                <div class="why"><span data-t="pdfWhy"></span></div>
+              </div>
+              <div class="go"><span data-t="pdfGo"></span></div>
+              <div class="group">
+                <div class="prow"><span class="l" data-t="service"></span><span class="r"><span class="pick"><i class="svc" data-s="deepseek"></i>DeepSeek<span class="chev"></span></span></span></div>
+              </div>
+            </div>
+          </div>
+          <div class="caption">打开的是 PDF</div>
+        </div>
+        <div>
+          <div class="frame">
+            <div class="popup">
+              <div class="phead">
+                <span class="brand"><svg width="18" height="18"><use href="#gl"/></svg>Couplet</span>
+                <svg class="gear"><use href="#gear"/></svg>
+              </div>
+              <div class="site">
+                <div class="top"><span class="host">chrome://extensions</span></div>
+                <div class="why"><span data-t="blockedWhy"></span></div>
+              </div>
+              <div class="foot" style="border-top:none;padding-top:0">
+                <span class="link"><svg class="ni"><use href="#i-docs"/></svg><span data-t="docs"></span></span>
+                <span style="flex:1"></span>
+                <span class="link" style="color:var(--muted)" data-t="settings"></span>
+              </div>
+            </div>
+          </div>
+          <div class="caption">浏览器自己的页面，不能翻译</div>
+        </div>
+      </div>
+
+      <div class="notes">
+        <div class="note"><b>·</b><p>出错写在弹出窗口里<span>原来错误只在一行小字里，截到 120 个字。现在单独一块：哪个服务、什么错、几段没翻成，下面直接“重试”和“去填密钥”。工具栏图标同时出现红点。</span></p></div>
+        <div class="note"><b>·</b><p>自动翻译说明原因<span>卡片右下角写为什么自动翻了：“法语网页自动翻译”“本站总是翻译”。不想要就在下面直接改。</span></p></div>
+        <div class="note"><b>·</b><p>PDF 和不能运行的页面<span>PDF 只给一件事：在 Couplet 里翻译它。浏览器页面不再是一段长说明，一行讲清楚，文档翻译还能用。</span></p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== OPTIONS: SERVICES ========== -->
+  <section>
+    <h2>设置页 · 翻译服务</h2>
+    <div class="frame" style="display:inline-block">
+      <div class="opts">
+        <aside class="side rel">
+          <span class="pin" style="left:-18px;top:44px">1</span>
+          <div class="brand" style="font-size:14px;padding:4px 8px"><svg width="22" height="22"><use href="#gl"/></svg>Couplet</div>
+          <nav class="nav">
+            <a><svg class="ni"><use href="#i-general"/></svg><span data-t="nGeneral"></span></a>
+            <a class="on"><svg class="ni"><use href="#i-services"/></svg><span data-t="nServices"></span></a>
+            <a><svg class="ni"><use href="#i-ai"/></svg><span data-t="nAi"></span></a>
+            <a><svg class="ni"><use href="#i-sites"/></svg><span data-t="nSites"></span></a>
+          </nav>
+          <nav class="nav">
+            <p data-t="nOnPage"></p>
+            <a><svg class="ni"><use href="#i-selection"/></svg><span data-t="nSelection"></span></a>
+            <a><svg class="ni"><use href="#i-media"/></svg><span data-t="nMedia"></span></a>
+          </nav>
+          <nav class="nav" style="border-top:1px solid var(--line);padding-top:12px">
+            <a><svg class="ni"><use href="#i-backup"/></svg><span data-t="nBackup"></span></a>
+            <a class="muted"><svg class="ni"><use href="#i-docs"/></svg><span data-t="docsNav"></span><span class="r">↗</span></a>
+          </nav>
+        </aside>
+
+        <main class="main">
+          <div class="ph">
+            <span class="title" data-t="nServices"></span>
+            <span class="faint" style="font-size:11.5px" data-t="keysNote"></span>
+            <span style="flex:1"></span>
+            <span class="link" data-t="testAll"></span>
+          </div>
+
+          <div class="panel rel">
+            <span class="pin" style="left:-24px;top:10px">2</span>
+            <div class="ptitle" data-t="usedWhere"></div>
+            <div class="grid2">
+              <div class="srow"><span class="l fl"><svg class="ni"><use href="#i-page"/></svg><span data-t="fPage"></span></span><span class="r pick"><i class="svc" data-s="google"></i><span data-t="google"></span><span class="chev"></span></span></div>
+              <div class="srow"><span class="l fl"><svg class="ni"><use href="#i-selection"/></svg><span data-t="fSelection"></span></span><span class="r pick"><i class="svc" data-s="google"></i><span data-t="google"></span><span class="chev"></span></span></div>
+              <div class="srow"><span class="l fl"><svg class="ni"><use href="#i-input"/></svg><span data-t="fInput"></span></span><span class="r pick"><i class="svc" data-s="google"></i><span data-t="google"></span><span class="chev"></span></span></div>
+              <div class="srow"><span class="l fl"><svg class="ni"><use href="#i-media"/></svg><span data-t="fSubs"></span></span><span class="r pick"><i class="svc" data-s="google"></i><span data-t="google"></span><span class="chev"></span></span></div>
+              <div class="srow"><span class="l fl"><svg class="ni"><use href="#i-docs"/></svg><span data-t="fDocs"></span></span><span class="r pick"><i class="svc" data-s="deepseek"></i>DeepSeek<span class="chev"></span></span></div>
+              <div class="srow"><span class="l fl"><svg class="ni"><use href="#i-image"/></svg><span data-t="fImages"></span><span class="sub" data-t="needsVision"></span></span><span class="r pick"><i class="svc" data-s="openrouter"></i>OpenRouter<span class="chev"></span></span></div>
+            </div>
+          </div>
+
+          <div class="panel rel">
+            <span class="pin" style="left:-24px;top:16px">3</span>
+            <span class="pin" style="left:-24px;top:154px">4</span>
+            <span class="pin" style="left:-24px;top:340px">5</span>
+            <div class="li"><i class="svc lg" data-s="google"></i><div style="flex:1;min-width:0"><div class="nm" data-t="google"></div><div class="u" data-t="googleU"></div></div><span class="c" style="width:200px" data-t="usedG"></span><span class="stt"><span class="dot" style="background:var(--green)"></span><span data-t="ready"></span></span><span class="faint">›</span></div>
+            <div class="li"><i class="svc lg" data-s="browser"></i><div style="flex:1;min-width:0"><div class="nm" data-t="browser"></div><div class="u" data-t="browserU"></div></div><span class="c" style="width:200px">—</span><span class="stt"><span class="dot" style="background:var(--green)"></span><span data-t="ready"></span></span><span class="faint">›</span></div>
+            <div class="li open"><i class="svc lg" data-s="deepseek"></i><div style="flex:1;min-width:0"><div class="nm">DeepSeek <span class="oa" data-t="openaiTag"></span></div><div class="u mono">deepseek-chat · api.deepseek.com</div></div><span class="c" style="width:200px" data-t="usedD"></span><span class="stt"><span class="dot" style="background:var(--green)"></span><span data-t="ready"></span></span><span class="faint" style="transform:rotate(90deg)">›</span></div>
+            <div class="form">
+              <span class="k" data-t="nameK"></span><span class="v"><span class="field" style="font-family:var(--sans)">DeepSeek</span></span>
+              <span class="k" data-t="provider"></span><span class="v"><span class="pick" style="font-size:12px"><i class="svc" data-s="deepseek"></i>DeepSeek<span class="chev"></span></span></span>
+              <span class="k" data-t="baseUrl"></span><span class="v"><span class="field">https://api.deepseek.com/v1</span></span>
+              <span class="k" data-t="apiKey"></span><span class="v"><span class="field">sk-••••••••••••••••3f9a</span></span>
+              <span class="k" data-t="model"></span><span class="v"><span class="field">deepseek-chat</span></span>
+              <span class="acts"><span class="btn" data-t="test"></span><span class="ok" data-t="testOk"></span><span style="flex:1"></span><span class="link" data-t="getKey"></span><span class="link" data-t="removeIt"></span></span>
+            </div>
+            <div class="li"><i class="svc lg" data-s="openrouter"></i><div style="flex:1;min-width:0"><div class="nm">OpenRouter <span class="oa" data-t="openaiTag"></span></div><div class="u mono">openai/gpt-5-mini · openrouter.ai</div></div><span class="c" style="width:200px" data-t="usedImg"></span><span class="stt"><span class="dot" style="background:var(--green)"></span><span data-t="ready"></span></span><span class="faint">›</span></div>
+            <div class="li"><i class="svc lg" data-s="ollama"></i><div style="flex:1;min-width:0"><div class="nm">Ollama <span class="oa" data-t="openaiTag"></span></div><div class="u mono">qwen3:8b · localhost:11434</div></div><span class="c" style="width:200px">—</span><span class="stt"><span class="dot" style="background:var(--green)"></span><span data-t="ready"></span></span><span class="faint">›</span></div>
+            <div class="li" style="height:40px;background:var(--hover)"><i class="svc lg" style="--c:transparent;background:none;box-shadow:inset 0 0 0 1px var(--line);color:var(--faint);font-size:15px;font-weight:400">+</i><span class="link" style="color:var(--foreground)" data-t="addOpenai"></span><span class="faint" style="font-size:11px" data-t="addOpenaiNote"></span></div>
+            <div class="li"><i class="svc lg off" data-s="claude"></i><div style="flex:1;min-width:0"><div class="nm">Claude</div><div class="u" data-t="claudeU"></div></div><span class="c" style="width:200px">—</span><span class="stt faint"><span class="dot" style="background:var(--line)"></span><span data-t="noKey"></span></span><span class="faint">›</span></div>
+            <div class="li"><i class="svc lg off" data-s="gemini"></i><div style="flex:1;min-width:0"><div class="nm">Gemini</div><div class="u" data-t="geminiU"></div></div><span class="c" style="width:200px">—</span><span class="stt faint"><span class="dot" style="background:var(--line)"></span><span data-t="noKey"></span></span><span class="faint">›</span></div>
+            <div class="li"><i class="svc lg off" data-s="deepl"></i><div style="flex:1;min-width:0"><div class="nm">DeepL</div><div class="u" data-t="deeplU"></div></div><span class="c" style="width:200px">—</span><span class="stt faint"><span class="dot" style="background:var(--line)"></span><span data-t="noKey"></span></span><span class="faint">›</span></div>
+            <div class="li"><i class="svc lg off" data-s="microsoft"></i><div style="flex:1;min-width:0"><div class="nm" data-t="microsoft"></div><div class="u" data-t="msU"></div></div><span class="c" style="width:200px">—</span><span class="stt faint"><span class="dot" style="background:var(--line)"></span><span data-t="noKey"></span></span><span class="faint">›</span></div>
+          </div>
+        </main>
+      </div>
+    </div>
+
+    <div class="stage" style="margin-top:18px">
+      <div class="notes" style="max-width:none;flex-direction:row;flex-wrap:wrap;gap:14px 34px">
+        <div class="note" style="max-width:240px"><b>1</b><p>导航从 8 项减到 6 项<span>名字缩短：“AI、术语表、隐私”→“AI 与术语”，“悬停、划词、输入框”→“划词与输入”，“备份和缓存”→“导入导出”（和 Veer 一样）。“快速上手”只在装好时打开一次，不占导航。选中项用 B 色条，Couplet 的蓝色。</span></p></div>
+        <div class="note" style="max-width:240px"><b>2</b><p>“各处用哪个服务”搬到这里<span>原来在“基本设置”里，六个下拉框一字排开。现在和服务列表放一起，两列六格；选的服务不能用时标红说明，比如给“图片”选了看不了图的模型。</span></p></div>
+        <div class="note" style="max-width:240px"><b>3</b><p>七个服务变成一张列表<span>原来每个服务一张大卡片，一屏只看得到两三个。现在一行一个：名字、一句话说明、用在哪、能不能用。没填密钥的灰着。</span></p></div>
+        <div class="note" style="max-width:240px"><b>4</b><p>点开就地填<span>点一行展开它的设置，同一时间只展开一个。“测试”放在填写的地方，结果写在旁边。</span></p></div>
+        <div class="note" style="max-width:240px"><b>·</b><p>服务图标<span>用各家的官方图标，原样放在白色圆角小方块里，深色模式下也看得清。没填密钥的变灰。浏览器自带翻译用通用图标；自己加的服务（比如 Kimi、通义千问）没有图标时，用服务颜色加首字母。</span></p></div>
+        <div class="note" style="max-width:240px"><b>5</b><p>OpenAI 兼容可以加多个<span>每个有自己的名字、地址、密钥和模型，比如网页用便宜的 DeepSeek，图片用 OpenRouter 上能看图的模型，再加一个本机的 Ollama。名字默认取服务商，重名时加上模型。Claude、Gemini 还是各一个。</span></p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== OPTIONS: AI ========== -->
+  <section>
+    <h2>设置页 · AI 与术语</h2>
+    <div class="frame" style="display:inline-block">
+      <div class="opts">
+        <aside class="side">
+          <div class="brand" style="font-size:14px;padding:4px 8px"><svg width="22" height="22"><use href="#gl"/></svg>Couplet</div>
+          <nav class="nav">
+            <a><svg class="ni"><use href="#i-general"/></svg><span data-t="nGeneral"></span></a>
+            <a><svg class="ni"><use href="#i-services"/></svg><span data-t="nServices"></span></a>
+            <a class="on"><svg class="ni"><use href="#i-ai"/></svg><span data-t="nAi"></span></a>
+            <a><svg class="ni"><use href="#i-sites"/></svg><span data-t="nSites"></span></a>
+          </nav>
+          <nav class="nav">
+            <p data-t="nOnPage"></p>
+            <a><svg class="ni"><use href="#i-selection"/></svg><span data-t="nSelection"></span></a>
+            <a><svg class="ni"><use href="#i-media"/></svg><span data-t="nMedia"></span></a>
+          </nav>
+          <nav class="nav" style="border-top:1px solid var(--line);padding-top:12px">
+            <a><svg class="ni"><use href="#i-backup"/></svg><span data-t="nBackup"></span></a>
+            <a class="muted"><svg class="ni"><use href="#i-docs"/></svg><span data-t="docsNav"></span><span class="r">↗</span></a>
+          </nav>
+        </aside>
+        <main class="main">
+          <div class="ph"><span class="title" data-t="nAi"></span><span class="faint" style="font-size:11.5px" data-t="aiOnly"></span></div>
+          <div class="panel rel">
+            <span class="pin" style="left:-24px;top:10px">1</span>
+            <span class="pin" style="left:-24px;top:46px">2</span>
+            <span class="pin" style="left:-24px;top:186px">3</span>
+            <div class="test">
+              <svg class="ico" style="color:var(--faint)"><use href="#search"/></svg>
+              <span class="in">https://github.com/vercel/next.js/issues/71234</span>
+              <span class="out">→ <b style="font-weight:500" data-t="xTech"></b> <span class="faint">· <span data-t="bySite"></span></span></span>
+            </div>
+            <div class="ptitle" data-t="experts"></div>
+              <div class="xr on"><span class="xn"><i class="xi" data-x="auto"></i><span data-t="xAuto"></span></span><span class="xd" data-t="dAuto"></span><span class="xt" data-t="inUse"></span><span class="faint">›</span></div>
+              <div class="xr "><span class="xn"><i class="xi" data-x="general"></i><span data-t="xGeneral"></span></span><span class="xd" data-t="dGeneral"></span><span class="faint">›</span></div>
+              <div class="xr "><span class="xn"><i class="xi" data-x="tech"></i><span data-t="xTech"></span></span><span class="xd" data-t="dTech"></span><span class="faint">›</span></div>
+              <div class="xr open"><span class="xn"><i class="xi" data-x="academic"></i><span data-t="xAcademic"></span></span><span class="xd" data-t="dAcademic"></span><span class="faint" style="transform:rotate(90deg)">›</span></div>
+              <div class="xform"><span class="k" data-t="xPrompt"></span><span class="field" style="max-width:none;height:auto;padding:6px 8px;line-height:1.5;white-space:normal">The text is from an academic paper. Use formal written {{to}} and the standard terms of the field, keep them consistent, and leave citations, formulas and variable names unchanged.</span>
+                <span></span><span style="display:flex;gap:14px;padding-top:6px"><span class="faint" style="font-size:11px" data-t="builtin"></span><span style="flex:1"></span><span class="link" style="color:var(--foreground)" data-t="dupEdit"></span></span></div>
+              <div class="xr "><span class="xn"><i class="xi" data-x="news"></i><span data-t="xNews"></span></span><span class="xd" data-t="dNews"></span><span class="faint">›</span></div>
+              <div class="xr "><span class="xn"><i class="xi" data-x="fiction"></i><span data-t="xFiction"></span></span><span class="xd" data-t="dFiction"></span><span class="faint">›</span></div>
+              <div class="xr "><span class="xn"><i class="xi" data-x="social"></i><span data-t="xSocial"></span></span><span class="xd" data-t="dSocial"></span><span class="faint">›</span></div>
+              <div class="xr "><span class="xn"><i class="xi" data-x="legal"></i><span data-t="xLegal"></span></span><span class="xd" data-t="dLegal"></span><span class="faint">›</span></div>
+              <div class="xr "><span class="xn"><i class="xi" data-x="medical"></i><span data-t="xMedical"></span></span><span class="xd" data-t="dMedical"></span><span class="faint">›</span></div>
+              <div class="xr "><span class="xn"><i class="xi" data-x="finance"></i><span data-t="xFinance"></span></span><span class="xd" data-t="dFinance"></span><span class="faint">›</span></div>
+              <div class="xr"><span class="xn"><i class="xi" data-x="game"></i><span data-t="xGame"></span></span><span class="xd" data-t="dGame"></span><span class="xt" data-t="customTag"></span><span class="faint">›</span></div>
+              <div class="xr last"><span class="link" style="color:var(--foreground)" data-t="newX"></span></div>
+          </div>
+          <div class="panel rel">
+            <span class="pin" style="left:-24px;top:8px">4</span>
+            <div class="srow" style="border-top:none"><span class="l"><span data-t="glossary"></span> <span class="sub" data-t="glossaryNote"></span></span><span class="r"><span class="muted" data-t="n24"></span><span class="faint">›</span></span></div>
+            <div class="srow"><span class="l"><span data-t="privacy"></span> <span class="sub" data-t="privacyNote"></span></span><span class="r"><span class="check"></span></span></div>
+            <div class="srow"><span class="l"><span data-t="aiAdvanced"></span> <span class="sub" data-t="aiAdvancedNote"></span></span><span class="r faint">›</span></div>
+          </div>
+        </main>
+      </div>
+    </div>
+    <div class="stage" style="margin-top:18px">
+      <div class="notes" style="max-width:none;flex-direction:row;flex-wrap:wrap;gap:14px 34px">
+        <div class="note" style="max-width:240px"><b>1</b><p>输入网址看用哪个专家<span>和网站页、Veer 的规则搜索同一个框：输入网址，显示会用哪个专家、为什么（按网站、网站表里指定的、全局选的）。</span></p></div>
+        <div class="note" style="max-width:240px"><b>2</b><p>专家一行一个<span>名字和一句话说明。“使用中”的那个用 B 色条，默认是智能选择。内置十个，够覆盖大多数网页。</span></p></div>
+        <div class="note" style="max-width:240px"><b>3</b><p>看得到发给 AI 的话<span>点开显示这个专家加进提示词的那段英文说明。内置的不能改，“复制一份来改”变成自定义专家；原来的“附加说明”就是一个自定义专家。</span></p></div>
+        <div class="note" style="max-width:240px"><b>4</b><p>其余收成三行<span>术语表点开再编辑；隐私一个勾；提示词、温度、批量、并发这些很少动的放进“高级”。原来这一页有四个数字框和一个大文本框铺满一屏。</span></p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== OPTIONS: GENERAL ========== -->
+  <section>
+    <h2>设置页 · 常规</h2>
+    <div class="stage">
+      <div class="frame" style="width:800px">
+        <div style="padding:22px 24px;display:flex;flex-direction:column;gap:12px">
+          <div class="ph"><span class="title" data-t="nGeneral"></span></div>
+          <div class="panel">
+            <div class="srow"><span class="l" data-t="targetLang"></span><span class="r pick"><span data-t="zhCN"></span><span class="chev"></span></span></div>
+            <div class="srow"><span class="l" data-t="sourceLang"></span><span class="r pick"><span data-t="detect"></span><span class="chev"></span></span></div>
+            <div class="srow"><span class="l" data-t="show"></span><span class="r"><span class="seg"><span class="on" data-t="bilingual"></span><span data-t="transOnly"></span></span></span></div>
+            <div class="srow"><span class="l"><span data-t="mainOnly"></span> <span class="sub" data-t="mainOnlyNote"></span></span><span class="r"><span class="check"></span></span></div>
+            <div class="srow"><span class="l" data-t="uiLang"></span><span class="r pick"><span data-t="followBrowser"></span><span class="chev"></span></span></div>
+          </div>
+          <div class="panel rel">
+            <span class="pin" style="left:-24px;top:8px">1</span>
+            <div class="ptitle"><span data-t="styleHead"></span><span style="flex:1"></span>
+              <span class="rel" style="display:inline-flex;gap:8px;align-items:center">
+                <span class="pin" style="left:-24px;top:-1px">2</span>
+                <span class="sw on" style="background:#2f7cf6;color:#2f7cf6"></span><span class="sw" style="background:#0e9f8c"></span><span class="sw" style="background:#e0763a"></span><span class="sw" style="background:#d6457a"></span><span class="sw" style="background:#6a5be0"></span><span class="sw" style="background:#8a8f98"></span><span class="link" data-t="custom"></span>
+              </span>
+            </div>
+            <div class="tiles" id="tiles"></div>
+          </div>
+        </div>
+      </div>
+      <div class="notes">
+        <div class="note"><b>1</b><p>样式一行八个<span>16 种样式原来四个一行、四行大卡片，现在两行小样片，选中的是蓝色描边。样片用衬线字，更像真实网页里的样子。</span></p></div>
+        <div class="note"><b>2</b><p>颜色给预设<span>原来是系统取色器。现在六个常用色点一下就行，“自定”再打开取色器。默认色还是现在的蓝，和图标一样。</span></p></div>
+        <div class="note"><b>·</b><p>设置都是一行<span>左边名字、右边值，34px 一行；说明写在名字后面的浅色小字里，不另起一段。</span></p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== OPTIONS: SITES ========== -->
+  <section>
+    <h2>设置页 · 网站</h2>
+    <div class="stage">
+      <div class="frame" style="width:800px">
+        <div style="padding:22px 24px;display:flex;flex-direction:column;gap:12px">
+          <div class="ph"><span class="title" data-t="nSites"></span><span class="faint" style="font-size:11.5px" data-t="sitesNote"></span></div>
+          <div class="panel rel">
+            <span class="pin" style="left:-24px;top:10px">1</span>
+            <span class="pin" style="left:-24px;top:72px">2</span>
+            <div class="test">
+              <svg class="ico" style="color:var(--faint)"><use href="#search"/></svg>
+              <span class="in">https://www.lemonde.fr/economie/</span>
+              <span class="out">→ <b style="font-weight:500" data-t="autoTr"></b> <span class="faint">· <span data-t="byFrench"></span></span></span>
+            </div>
+            <table>
+              <thead><tr><th data-t="cSite"></th><th style="width:84px" data-t="cTranslate"></th><th style="width:104px" data-t="cShow"></th><th style="width:110px" data-t="cService"></th><th style="width:104px" data-t="cExpert"></th><th style="width:14px"></th></tr></thead>
+              <tbody>
+                <tr><td class="pat">nytimes.com</td><td><span class="pick"><span data-t="sAlways"></span><span class="chev"></span></span></td><td><span class="pick faint"><span data-t="dflt"></span><span class="chev"></span></span></td><td><span class="pick faint"><span data-t="dflt"></span><span class="chev"></span></span></td><td><span class="pick faint"><span data-t="dflt"></span><span class="chev"></span></span></td><td class="act">×</td></tr>
+                <tr><td class="pat">news.ycombinator.com</td><td><span class="pick"><span data-t="sAlways"></span><span class="chev"></span></span></td><td><span class="pick"><span data-t="transOnly"></span><span class="chev"></span></span></td><td><span class="pick faint"><span data-t="dflt"></span><span class="chev"></span></span></td><td><span class="pick faint"><span data-t="dflt"></span><span class="chev"></span></span></td><td class="act">×</td></tr>
+                <tr><td class="pat">arxiv.org</td><td><span class="pick faint"><span data-t="dflt"></span><span class="chev"></span></span></td><td><span class="pick faint"><span data-t="dflt"></span><span class="chev"></span></span></td><td><span class="pick"><i class="svc" data-s="deepseek"></i>DeepSeek<span class="chev"></span></span></td><td><span class="pick"><i class="xi sm" data-x="academic"></i><span data-t="xAcademic"></span><span class="chev"></span></span></td><td class="act">×</td></tr>
+                <tr><td class="pat">github.com</td><td><span class="pick"><span data-t="sNever"></span><span class="chev"></span></span></td><td class="faint">—</td><td class="faint">—</td><td class="faint">—</td><td class="act">×</td></tr>
+                <tr><td class="pat">*.bank.example</td><td><span class="pick"><span data-t="sNever"></span><span class="chev"></span></span></td><td class="faint">—</td><td class="faint">—</td><td class="faint">—</td><td class="act">×</td></tr>
+                <tr class="last"><td><span class="link" style="color:var(--foreground)" data-t="addSite"></span><span class="link" style="margin-left:14px" data-t="asText"></span></td><td colspan="2"><span class="faint" style="font-size:11.5px;margin-right:8px" data-t="others"></span><span class="pick" style="font-weight:500"><span data-t="byLang"></span><span class="chev"></span></span></td><td colspan="3"></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="panel rel">
+            <span class="pin" style="left:-24px;top:8px">3</span>
+            <div class="ptitle" data-t="autoLangs"></div>
+            <div class="chips"><span class="chip" data-chip="en"></span><span class="chip" data-chip="fr"></span><span class="chip" data-chip="ja"></span><span class="chip add" data-t="addLang"></span></div>
+          </div>
+          <div class="panel">
+            <div class="srow" style="border-top:none"><span class="l"><span data-t="advanced"></span> <span class="sub" data-t="advancedNote"></span></span><span class="r faint">›</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="notes">
+        <div class="note"><b>1</b><p>输入网址，看会不会翻<span>和 Veer 的规则搜索一样：输入文字筛出网站，输入网址显示这页会怎样、为什么。</span></p></div>
+        <div class="note"><b>2</b><p>一个网站一行<span>原来“总是翻译”“从不翻译”“单独设了显示方式的网站”是三个分开的文本框和列表，同一个网站要到三处找。现在一张表：翻不翻、怎么显示、用哪个服务，空着的跟默认。“按文本编辑”还能一次粘贴很多。</span></p></div>
+        <div class="note"><b>3</b><p>语言是几个标签<span>原来是 40 多个勾选框铺满一屏，现在只列选了的，“＋ 添加”从菜单里挑。</span></p></div>
+        <div class="note"><b>·</b><p>网站规则和 CSS 收起来<span>选择器规则和自定义 CSS 很少有人用，放进“高级”，点开才看到。</span></p></div>
+        <div class="note"><b>·</b><p>“服务”“专家”两列是新的<span>现在每个网站只能设显示方式。加两列：arxiv.org 用 DeepSeek、专家选学术论文，其他网站照旧。弹出窗口专家菜单里勾“只对本站”就记到这里。要改设置的数据结构（normalise 兼容旧数据）。</span></p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== ON THE PAGE ========== -->
+  <section>
+    <h2>网页里：悬浮按钮、划词、出错</h2>
+    <div class="frame" style="display:inline-block">
+      <div class="web" id="web">
+        <div class="bar"><i></i>Crumb &amp; Crust</div>
+        <article>
+          <h3>The quiet science of stale bread</h3>
+          <span class="t" style="font-size:26px;line-height:1.3;margin-bottom:18px;display:block">面包变硬背后的科学</span>
+          <p>Bread does not go stale because it dries out. A loaf sealed in plastic still turns hard within days, even though it keeps almost all of its water.<span class="t u">面包变硬并不是因为变干了。用塑料袋封好的面包几乎没有失去水分，几天之内照样会变硬。</span></p>
+          <p class="rel">The real cause is starch. In the oven, heat and moisture loosen the starch grains into a soft, open gel.<span class="inline-err rel"><span class="pin" style="left:-26px;top:3px">3</span><span data-t="segErr"></span><u data-t="retry"></u></span></p>
+          <p>As the loaf cools, the long starch chains slowly pack back together into tight <mark id="selword">crystals</mark>, and the crumb firms up.</p>
+        </article>
+
+        <div class="seldot" id="seldot"><svg width="14" height="14" style="color:var(--accent)"><use href="#glmono"/></svg></div>
+
+        <div class="bubble pg" id="bubble">
+          <span class="pin" style="left:-8px;top:-8px">2</span>
+          <div class="src"><span class="w">crystal</span><span class="ipa">/ˈkrɪs.təl/</span><span style="flex:1"></span><svg class="ico" style="width:13px;height:13px"><use href="#pin"/></svg></div>
+          <div class="tr" data-t="crystalTr"></div>
+          <div class="dict"><span class="pos">n.</span><span data-t="crystalN"></span><span class="pos">adj.</span><span data-t="crystalAdj"></span></div>
+          <div class="bf"><span class="ib"><svg class="ico"><use href="#speak"/></svg></span><span class="ib"><svg class="ico"><use href="#copy"/></svg></span><span style="flex:1"></span><span class="pick link" style="padding-right:4px"><span data-t="en"></span> → <span data-t="zhCN"></span> · <i class="svc sm" data-s="google"></i><span data-t="google"></span><span class="chev"></span></span></div>
+        </div>
+
+        <div class="ball pg"><span class="pin" style="left:-8px;top:-8px">1</span><svg width="18" height="18"><use href="#gl"/></svg></div>
+        <div class="menu pg" style="right:48px;top:150px;width:200px">
+          <div class="mh" data-t="ballStatus"></div>
+          <div class="mi hov" data-t="transOnly"></div>
+          <div class="mi" data-t="whole"></div>
+          <div class="mi"><span data-t="images"></span><span class="side">3</span></div>
+          <div class="msep"></div>
+          <div class="mi" data-t="docsNav"></div>
+          <div class="mi" data-t="settings"></div>
+          <div class="mi muted" data-t="hideHere"></div>
+        </div>
+      </div>
+    </div>
+    <div class="stage" style="margin-top:18px">
+      <div class="notes" style="max-width:none;flex-direction:row;flex-wrap:wrap;gap:14px 34px">
+        <div class="note" style="max-width:300px"><b>1</b><p>悬浮按钮用新图标<span>灰白底上放彩色图标，翻译后保持彩色，没翻译时单色。菜单和 Veer 的菜单同一套：26px 一行，没有图标，状态写在顶上。</span></p></div>
+        <div class="note" style="max-width:300px"><b>2</b><p>划词气泡更紧凑<span>单词时音标、词性释义直接排在译文下面；朗读、复制放左下，语言和服务放右下，点开能换。右上角图钉把气泡固定住，不会一点别处就关掉。</span></p></div>
+        <div class="note" style="max-width:300px"><b>3</b><p>段落出错就地说明<span>原来是一行红色虚线小字，看不出是什么错。现在写“没翻成：DeepL 密钥无效”，旁边“重试”。</span></p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== COPY TABLE ========== -->
+  <section>
+    <h2>文案对照（划线的是现在的）</h2>
+    <table class="copy">
+      <thead><tr><th>位置</th><th>中文</th><th>English</th></tr></thead>
+      <tbody>
+        <tr><td class="where">弹出窗口页头</td><td><s>Couplet 双语对照读网页 设置</s>Couplet ⚙</td><td><s>Couplet Read pages side by side Options</s>Couplet ⚙</td></tr>
+        <tr><td class="where">主按钮</td><td><s>翻译这个网页</s>翻译本页</td><td><s>Translate this page</s>Translate page</td></tr>
+        <tr><td class="where">进度</td><td><s>已译 9 段，还有 3 段</s>已译 42 · 还剩 8</td><td><s>9 done, 3 to go</s>42 done · 8 left</td></tr>
+        <tr><td class="where">语言</td><td><s>原文 [自动检测] ⇄ 译为 [简体中文]</s>英语 → 简体中文 ▾</td><td><s>From [Detect] ⇄ To [Chinese]</s>English → Chinese ▾</td></tr>
+        <tr><td class="where">服务</td><td><s>网页用的翻译服务</s>服务</td><td><s>Service for pages</s>Service</td></tr>
+        <tr><td class="where">本站</td><td><s>总是翻译 x.com / 从不翻译 x.com</s>本站 默认 / 总是 / 从不</td><td><s>Always translate x.com / Never translate x.com</s>This site Default / Always / Never</td></tr>
+        <tr><td class="where">按语言</td><td><s>英语网页总是自动翻译</s>英语网页 手动 / 自动</td><td><s>Always translate English pages</s>English pages Manual / Auto</td></tr>
+        <tr><td class="where">底部</td><td><s>翻译整个网页 / 翻译网页上的图片 / 翻译文档</s>翻译整页 · 图片 3 · 文档 ›</td><td><s>Translate the whole page / … / Translate documents</s>Whole page · Images 3 · Documents ›</td></tr>
+        <tr><td class="where">不能运行</td><td><s>Couplet 在这个页面上用不了（浏览器自己的页面和扩展商店都不允许）。文档翻译照常可用。</s>浏览器自己的页面不能翻译</td><td><s>Couplet can't run on this page (…)</s>Browser pages can't be translated</td></tr>
+        <tr><td class="where">服务名</td><td><s>谷歌（免费）/ 浏览器自带，本机翻译（免费）/ OpenAI 兼容的 AI</s>谷歌 / 浏览器自带 / OpenAI 兼容（菜单里显示服务商名）</td><td><s>Google (free) / Browser, on device (free)</s>Google / Browser / OpenAI-compatible</td></tr>
+        <tr><td class="where">服务状态</td><td><s>免费 / 要填密钥</s>可用 / 缺密钥 / 密钥无效</td><td><s>Free / Needs a key</s>Ready / No key / Bad key</td></tr>
+        <tr><td class="where">导航</td><td><s>基本设置 / AI、术语表、隐私 / 悬停、划词、输入框 / 视频和图片 / 备份和缓存 / 快速上手</s>常规 / AI 与术语 / 划词与输入 / 字幕与图片 / 导入导出 /（快速上手不放导航）</td><td><s>AI, glossary, privacy / Hover, selection, typing / Video and pictures / Backup and cache</s>AI &amp; glossary / Selection &amp; typing / Subtitles &amp; images / Import &amp; export</td></tr>
+        <tr><td class="where">网站页</td><td><s>总是翻译这些网站 / 从不翻译这些网站 / 单独设了显示方式的网站</s>网站 · 翻译 · 显示 · 服务（一张表）</td><td><s>Always translate these sites / Never … / Sites with their own display</s>Site · Translate · Show · Service</td></tr>
+        <tr><td class="where">网站搜索框</td><td>搜索网站，或输入网址看看会不会翻</td><td>Search sites or test a URL</td></tr>
+        <tr><td class="where">强调色</td><td><s>强调色 [取色器]</s>六个色点 + 自定</td><td><s>Accent colour</s>Six swatches + Custom</td></tr>
+        <tr><td class="where">OpenAI 兼容</td><td><s>OpenAI 兼容的 AI（只能一个）</s>每个用自己的名字：DeepSeek / OpenRouter / Ollama · ＋ 添加 OpenAI 兼容服务</td><td>Each by its own name · + Add OpenAI-compatible service</td></tr>
+        <tr><td class="where">专家（新）</td><td>专家：智能选择 · 技术文档 / 只对本站 / 管理专家 ›</td><td>Expert: Auto · Tech docs / This site only / Manage experts ›</td></tr>
+        <tr><td class="where">内置专家</td><td>通用 / 技术文档 / 学术论文 / 新闻 / 小说 / 论坛和社交 / 法律 / 医学 / 财经</td><td>General / Tech docs / Academic / News / Fiction / Forums &amp; social / Legal / Medical / Finance</td></tr>
+        <tr><td class="where">附加说明</td><td><s>附加说明</s>自定义专家（复制一份来改）</td><td><s>Extra instructions</s>Custom expert (Duplicate to edit)</td></tr>
+        <tr><td class="where">段落出错</td><td><s>（红色虚线的错误原文）</s>没翻成：DeepL 密钥无效 重试</td><td>Not translated: DeepL key is invalid Retry</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+</div>
+<script>
+const T = {
+  zh: {
+    en: "英语", fr: "法语", ja: "日语", zhCN: "简体中文", detect: "自动检测",
+    whyIdle: "没翻译", whyBusy: "已译 42 · 还剩 8", whyAuto: "本站总是翻译", whyDone: "已译 18", failed3: "3 段没翻成", whyFr: "法语网页自动翻译",
+    translate: "翻译本页", original: "显示原文",
+    show: "显示", bilingual: "双语对照", transOnly: "只看译文", service: "服务",
+    google: "谷歌", browser: "浏览器自带", onDevice: "本机", microsoft: "微软翻译", openai: "OpenAI 兼容",
+    autoHead: "自动翻译", sDefault: "默认", sAlways: "总是", sNever: "从不", enPages: "英语网页", sManual: "手动", sAuto: "自动",
+    whole: "翻译整页", images: "图片", docs: "文档 ›", docsNav: "翻译文档", settings: "设置",
+    pageUses: "网页用", noKey: "缺密钥", manage: "管理翻译服务 ›",
+    errTitle: "DeepL 密钥无效", errBody: "3 段没翻成，其余是之前存下的译文", retry: "重试", fixKey: "去填密钥",
+    pdfWhy: "PDF 文档 · 12 页", pdfGo: "在 Couplet 里翻译这个 PDF", blockedWhy: "浏览器自己的页面不能翻译",
+    nGeneral: "常规", nServices: "翻译服务", nAi: "AI 与术语", nSites: "网站", nOnPage: "网页里", nSelection: "划词与输入", nMedia: "字幕与图片", nBackup: "导入导出",
+    keysNote: "密钥只存在这个浏览器里", testAll: "全部测试", usedWhere: "各处用哪个",
+    fPage: "网页", fSelection: "划词", fInput: "输入框", fSubs: "视频字幕", fDocs: "文档", fImages: "图片", needsVision: "要能看图", noVision: "看不了图",
+    googleU: "不用密钥，不是官方接口，翻得多时可能变慢", browserU: "Chrome 138 起自带，不联网，每对语言第一次要下载",
+    openaiU: "OpenAI 格式的接口：DeepSeek、Kimi、OpenRouter、Ollama…", claudeU: "Anthropic 的 API 密钥", geminiU: "Google AI Studio 的密钥", deeplU: "免费版和专业版密钥都行", msU: "要 Azure 翻译资源的密钥和区域",
+    usedG: "网页、划词、输入框、字幕", usedD: "文档、图片", ready: "可用",
+    provider: "服务商", baseUrl: "接口地址", apiKey: "密钥", model: "模型", test: "测试", testOk: "✓ 你好，世界。翻译正常。", getKey: "申请密钥 ↗",
+    targetLang: "译为", sourceLang: "原文", uiLang: "界面语言", followBrowser: "跟随浏览器", mainOnly: "只翻正文", mainOnlyNote: "跳过导航、页头、页脚", styleHead: "译文样式", custom: "自定",
+    sitesNote: "空着的跟默认", autoTr: "自动翻译", byFrench: "法语网页", cSite: "网站", cTranslate: "翻译", cShow: "显示", cService: "服务", dflt: "默认",
+    addSite: "＋ 添加网站", asText: "按文本编辑", others: "其他网站", byLang: "按语言", autoLangs: "这些语言的网页一打开就翻译", addLang: "＋ 添加",
+    advanced: "高级", advancedNote: "按选择器指定翻哪些、跳过哪些，自定义译文 CSS",
+    segErr: "没翻成：DeepL 密钥无效", crystalTr: "晶体", crystalN: "晶体；结晶；水晶", crystalAdj: "水晶的；透明的", ballStatus: "已译 42 段 · 双语对照", hideHere: "在这个网站隐藏",
+    expert: "专家", xAuto: "智能选择", xGeneral: "通用", xTech: "技术文档", xAcademic: "学术论文", xNews: "新闻", xFiction: "小说", xSocial: "论坛和社交", xLegal: "法律", xMedical: "医学", xFinance: "财经", xMore: "法律、医学、财经", xGame: "游戏本地化",
+    customTag: "自定义", manageX: "管理专家 ›", xForSite: "只对本站", newX: "＋ 新建专家", dupEdit: "复制一份来改", builtin: "内置专家，不能直接改", xPrompt: "发给 AI 的说明", inUse: "使用中",
+    aiOnly: "只对 AI 服务生效", bySite: "按网站 github.com", experts: "专家",
+    dAuto: "按网站挑：GitHub、Stack Overflow → 技术，arXiv、.edu → 学术，新闻网站 → 新闻，Reddit、X → 论坛，其余通用",
+    dGeneral: "自然流畅，保留原文语气", dTech: "术语用业内通行译法，代码、命令、API 名不翻", dAcademic: "严谨书面语，术语统一，引用和公式不动", dNews: "简洁客观，人名地名用通行译名",
+    dFiction: "保留文风和人物口吻，对话自然", dSocial: "口语化，网络用语和梗按意思翻", dLegal: "字句严谨，不增不减，条款编号保留", dMedical: "医学术语规范，剂量和单位不改", dFinance: "金融术语规范，数字、币种、百分比准确",
+    dGame: "技能、道具名按术语表，台词口语化，界面文字要短",
+    glossary: "术语表", glossaryNote: "AI 照着翻，也可以用在谷歌、DeepL 上", n24: "24 条", privacy: "隐私保护", privacyNote: "邮箱、电话、卡号换成占位符再发出去", aiAdvanced: "高级", aiAdvancedNote: "提示词、温度、每批多少段、同时几批",
+    openaiTag: "OpenAI 兼容", nameK: "名字", removeIt: "删除", addOpenai: "＋ 添加 OpenAI 兼容服务", addOpenaiNote: "DeepSeek、Kimi、通义千问、OpenRouter、Ollama…", usedImg: "图片", cExpert: "专家",
+  },
+  en: {
+    en: "English", fr: "French", ja: "Japanese", zhCN: "Chinese", detect: "Detect",
+    whyIdle: "Not translated", whyBusy: "42 done · 8 left", whyAuto: "Always on this site", whyDone: "18 done", failed3: "3 failed", whyFr: "Auto for French",
+    translate: "Translate page", original: "Show original",
+    show: "Show", bilingual: "Bilingual", transOnly: "Translation only", service: "Service",
+    google: "Google", browser: "Browser", onDevice: "on device", microsoft: "Microsoft", openai: "OpenAI-compatible",
+    autoHead: "Auto translate", sDefault: "Default", sAlways: "Always", sNever: "Never", enPages: "English pages", sManual: "Manual", sAuto: "Auto",
+    whole: "Whole page", images: "Images", docs: "Documents ›", docsNav: "Translate documents", settings: "Settings",
+    pageUses: "Pages use", noKey: "No key", manage: "Manage services ›",
+    errTitle: "DeepL key is invalid", errBody: "3 paragraphs failed; the rest came from the cache", retry: "Retry", fixKey: "Add a key",
+    pdfWhy: "PDF · 12 pages", pdfGo: "Translate this PDF in Couplet", blockedWhy: "Browser pages can't be translated",
+    nGeneral: "General", nServices: "Services", nAi: "AI & glossary", nSites: "Sites", nOnPage: "On the page", nSelection: "Selection & typing", nMedia: "Subtitles & images", nBackup: "Import & export",
+    keysNote: "Keys stay in this browser", testAll: "Test all", usedWhere: "Where each is used",
+    fPage: "Pages", fSelection: "Selection", fInput: "Typing", fSubs: "Subtitles", fDocs: "Documents", fImages: "Images", needsVision: "needs vision", noVision: "can't read images",
+    googleU: "No key. Not an official API; may slow down on big pages", browserU: "Built into Chrome 138+. Offline; downloads each language pair once",
+    openaiU: "Any OpenAI-style API: DeepSeek, Kimi, OpenRouter, Ollama…", claudeU: "An Anthropic API key", geminiU: "A Google AI Studio key", deeplU: "Free or Pro key", msU: "An Azure Translator key and region",
+    usedG: "Pages, selection, typing, subtitles", usedD: "Documents, images", ready: "Ready",
+    provider: "Provider", baseUrl: "Base URL", apiKey: "Key", model: "Model", test: "Test", testOk: "✓ Works: 你好，世界。", getKey: "Get a key ↗",
+    targetLang: "Translate to", sourceLang: "From", uiLang: "Language", followBrowser: "Browser's", mainOnly: "Main text only", mainOnlyNote: "skips menus, headers, footers", styleHead: "Translation style", custom: "Custom",
+    sitesNote: "Blank means default", autoTr: "Auto translate", byFrench: "French page", cSite: "Site", cTranslate: "Translate", cShow: "Show", cService: "Service", dflt: "Default",
+    addSite: "+ Add site", asText: "Edit as text", others: "Other sites", byLang: "By language", autoLangs: "Translate pages in these languages on open", addLang: "+ Add",
+    advanced: "Advanced", advancedNote: "selectors to include or skip, custom CSS",
+    segErr: "Not translated: DeepL key is invalid", crystalTr: "晶体", crystalN: "晶体；结晶；水晶", crystalAdj: "水晶的；透明的", ballStatus: "42 done · Bilingual", hideHere: "Hide on this site",
+    expert: "Expert", xAuto: "Auto", xGeneral: "General", xTech: "Tech docs", xAcademic: "Academic", xNews: "News", xFiction: "Fiction", xSocial: "Forums & social", xLegal: "Legal", xMedical: "Medical", xFinance: "Finance", xMore: "Legal, medical, finance", xGame: "Game localisation",
+    customTag: "Custom", manageX: "Manage experts ›", xForSite: "This site only", newX: "+ New expert", dupEdit: "Duplicate to edit", builtin: "Built in; duplicate it to change it", xPrompt: "Sent to the AI", inUse: "In use",
+    aiOnly: "Only for AI services", bySite: "by site github.com", experts: "Experts",
+    dAuto: "Picks by site: GitHub, Stack Overflow → Tech; arXiv, .edu → Academic; news sites → News; Reddit, X → Forums; else General",
+    dGeneral: "Natural and fluent; keeps the tone", dTech: "Standard industry terms; code, commands and API names untouched", dAcademic: "Formal and precise; consistent terms; citations and formulas untouched", dNews: "Plain and neutral; usual spellings of names and places",
+    dFiction: "Keeps the voice and how each character speaks", dSocial: "Casual; slang and memes rendered by meaning", dLegal: "Exact; nothing added or dropped; clause numbers kept", dMedical: "Standard medical terms; doses and units unchanged", dFinance: "Standard financial terms; figures, currencies and percentages exact",
+    dGame: "Skills and items from the glossary; casual dialogue; short UI text",
+    glossary: "Glossary", glossaryNote: "AI follows it; can also apply to Google and DeepL", n24: "24 terms", privacy: "Privacy", privacyNote: "emails, phone and card numbers become placeholders before sending", aiAdvanced: "Advanced", aiAdvancedNote: "prompt, temperature, batch size, concurrency",
+    openaiTag: "OpenAI-compatible", nameK: "Name", removeIt: "Remove", addOpenai: "+ Add OpenAI-compatible service", addOpenaiNote: "DeepSeek, Kimi, Qwen, OpenRouter, Ollama…", usedImg: "Images", cExpert: "Expert",
+  },
+};
+
+// The 16 translation styles, as in couplet/src/content/styles.ts.
+const STYLES = [
+  ["plain", "默认", "Plain", ""],
+  ["faded", "淡色", "Faded", "opacity:.62"],
+  ["underline", "下划线", "Underline", "text-decoration:underline;text-decoration-color:var(--gc);text-decoration-thickness:1.5px;text-underline-offset:.22em"],
+  ["dashed", "虚下划线", "Dashed", "text-decoration:underline dashed;text-decoration-color:var(--gc);text-underline-offset:.22em"],
+  ["dotted", "点下划线", "Dotted", "text-decoration:underline dotted;text-decoration-color:var(--gc);text-decoration-thickness:2px;text-underline-offset:.22em"],
+  ["wavy", "波浪线", "Wavy", "text-decoration:underline wavy;text-decoration-color:var(--gc);text-underline-offset:.22em"],
+  ["highlight", "高亮", "Highlight", "background:color-mix(in srgb,var(--gc) 16%,transparent);border-radius:3px"],
+  ["marker", "荧光笔", "Marker", "background:linear-gradient(transparent 58%,color-mix(in srgb,var(--gc) 32%,transparent) 58%)"],
+  ["background", "底色", "Shaded", "background:color-mix(in srgb,currentColor 8%,transparent);padding:0 .3em;border-radius:4px"],
+  ["divider", "上方分隔线", "Line above", "display:block;border-top:1px dashed color-mix(in srgb,currentColor 30%,transparent);padding-top:2px"],
+  ["quote", "左侧竖线", "Side bar", "display:block;border-left:2.5px solid var(--gc);padding-left:5px"],
+  ["card", "卡片", "Card", "display:block;background:color-mix(in srgb,currentColor 5%,transparent);padding:1px 5px;border-radius:5px;box-shadow:0 0 0 1px color-mix(in srgb,currentColor 10%,transparent)"],
+  ["border", "虚线框", "Dashed box", "display:block;border:1px dashed var(--gc);padding:0 4px;border-radius:4px"],
+  ["italic", "斜体", "Italic", "font-style:italic"],
+  ["bold", "加粗", "Bold", "font-weight:600"],
+  ["blur", "模糊", "Blur", "filter:blur(3px)"],
+];
+
+function setLang(l) {
+  document.documentElement.lang = l === "zh" ? "zh-CN" : "en";
+  document.querySelectorAll("[data-t]").forEach((el) => (el.textContent = T[l][el.dataset.t] ?? "?" + el.dataset.t));
+  document.querySelectorAll("[data-chip]").forEach((el) => (el.innerHTML = `${T[l][el.dataset.chip]}<i>×</i>`));
+  document.getElementById("tiles").innerHTML = STYLES.map(([id, zh, en, css]) =>
+    `<div class="tile ${id === "underline" ? "on" : ""}"><span class="en">Hello, world</span><span class="zh"><span style="${css}">你好，世界</span></span><span class="nm">${l === "zh" ? zh : en}</span></div>`).join("");
+  document.querySelectorAll("#lang span").forEach((s) => s.classList.toggle("on", s.dataset.l === l));
+}
+document.querySelectorAll("#lang span").forEach((s) => s.addEventListener("click", () => setLang(s.dataset.l)));
+/** Puts the selection button and bubble under the selected word, wherever the text wrapped. */
+function placeBubble() {
+  const web = document.getElementById("web").getBoundingClientRect();
+  const w = document.getElementById("selword").getBoundingClientRect();
+  const dot = document.getElementById("seldot"), b = document.getElementById("bubble");
+  dot.style.left = w.right - web.left + 4 + "px";
+  dot.style.top = w.top - web.top - 26 + "px";
+  b.style.left = Math.max(20, w.left - web.left - 20) + "px";
+  b.style.top = w.bottom - web.top + 8 + "px";
+}
+// Service tiles: initials on the service's colour (no logos: other companies' marks aren't bundled).
+const BROWSER = '<svg viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 20h8"/></g></svg>';
+const SVC = { google: ["G", "#4285f4"], browser: [BROWSER, "#6b7380"], microsoft: ["M", "#0a7bd6"], deepl: ["D", "#0f2b46"], deepseek: ["DS", "#4d6bfe"], openrouter: ["OR", "#6467f2"], ollama: ["O", "#3b3e44"], claude: ["C", "#d97757"], gemini: ["G", "#7c6cf0"] };
+// Official logos (logos/, from each company's own site or repository), shown unchanged on a white tile.
+const LOGO = { google: "google-translate.png", gemini: "gemini.svg", deepseek: "deepseek-mark.svg", ollama: "ollama.png", openrouter: "openrouter.svg", deepl: "deepl.svg", claude: "claude.svg", microsoft: "microsoft.png" };
+document.querySelectorAll(".svc[data-s]").forEach((el) => {
+  const [t, c] = SVC[el.dataset.s] ?? ["?", "#888"];
+  el.style.setProperty("--c", c);
+  if (LOGO[el.dataset.s]) { el.classList.add("logo"); el.innerHTML = `<img src="logos/${LOGO[el.dataset.s]}" alt="">`; }
+  else el.innerHTML = t;
+});
+// Expert tiles: a symbol on a light tint.
+const XI = { auto: ["A", "#0e9f8c"], general: ["文", "#62666b"], tech: ["</>", "#2b7de9"], academic: ["∑", "#6a5be0"], news: ["N", "#c4552b"], fiction: ["“", "#b0458a"], social: ["#", "#e0763a"], legal: ["§", "#5f6b7a"], medical: ["+", "#d64545"], finance: ["%", "#2f9c5c"], game: ["◆", "#a07a12"], more: ["…", "#8a8f98"] };
+document.querySelectorAll(".xi[data-x]").forEach((el) => { const [t, c] = XI[el.dataset.x]; el.textContent = t; el.style.setProperty("--c", c); if (t === "</>") el.style.fontSize = el.classList.contains("sm") ? "7px" : "8.5px"; if (t === "“" || t === "N") el.style.fontFamily = "var(--serif)"; });
+// Panels clip their corners, so their numbered pins move out to the panel's parent.
+document.querySelectorAll(".panel > .pin").forEach((pin) => {
+  const panel = pin.parentElement, host = panel.parentElement;
+  if (getComputedStyle(host).position === "static") host.style.position = "relative";
+  host.append(pin);
+  if (pin.style.left) pin.style.left = parseFloat(pin.style.left) + panel.offsetLeft + "px";
+  if (pin.style.right) pin.style.right = parseFloat(pin.style.right) + (host.clientWidth - panel.offsetLeft - panel.offsetWidth) + "px";
+  pin.style.top = parseFloat(pin.style.top) + panel.offsetTop + "px";
+});
+function setTheme(m) {
+  document.documentElement.classList.toggle("dark", m === "dark");
+  document.querySelectorAll("#theme span").forEach((x) => x.classList.toggle("on", x.dataset.m === m));
+}
+document.querySelectorAll("#theme span").forEach((x) => x.addEventListener("click", () => setTheme(x.dataset.m)));
+const qTheme = new URLSearchParams(location.search).get("theme");
+setTheme(qTheme === "dark" || (!qTheme && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light");
+setLang(new URLSearchParams(location.search).get("lang") === "en" ? "en" : "zh");
+placeBubble();
+document.fonts?.ready.then(placeBubble);
+</script>
+</body>
+</html>

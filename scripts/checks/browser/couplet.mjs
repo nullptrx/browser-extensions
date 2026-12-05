@@ -460,13 +460,16 @@ for (const p of ["welcome", "general", "services", "ai", "sites", "interaction",
 }
 await c.send("Page.navigate", { url: `${ext}/options.html#services` }, opt.s);
 await sleep(500);
-await x("[...document.querySelectorAll('section#openai button')].find(b => b.textContent === 'Test').click()");
-const tested = await until(() => x("document.querySelector('section#openai p.text-\\\\[12\\\\.5px\\\\]:last-child')?.textContent ?? ''"));
+// The old single OpenAI setting became one service in the list; open its row and test it.
+await x("document.querySelector('[data-service^=\"openai:\"]').click()");
+await sleep(200);
+await x("[...document.querySelectorAll('button')].find(b => b.textContent === 'Test').click()");
+const tested = await until(() => x("document.querySelector('[data-result]')?.textContent ?? ''"));
 check(tested.startsWith("Works: “【译】Hello, world."), "options: testing a service", tested);
 
 const pop = await open(`${ext}/popup.html?url=${encodeURIComponent(`${ORIGIN}/article.html`)}`, 380, 600);
 const popText = await ev(c, pop.s, "document.body.innerText");
-check(popText.includes("Translate this page") && popText.includes("Always translate 127.0.0.1"), "popup shows", popText.slice(0, 200));
+check(popText.includes("Translate page") && popText.includes("127.0.0.1") && popText.includes("OpenAI"), "popup shows (button, site, service)", popText.slice(0, 300));
 await shot(pop.s, "couplet-7-popup");
 
 const ours = errors.filter((e) => !/Failed to load resource|favicon|net::ERR/.test(e));

@@ -5,17 +5,20 @@
 import { ensureStyle } from "./styles";
 
 export const UI_CSS = `
-:host{all:initial;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",Roboto,sans-serif;font-size:14px;line-height:1.5;color:#171717;
-  --bg:#ffffff;--fg:#171717;--muted:#62666b;--line:#e4e4e0;--soft:#f3f3f0;--accent:#2f7cf6;--shadow:0 8px 30px rgba(0,0,0,.16),0 0 0 1px rgba(0,0,0,.06);}
-@media (prefers-color-scheme: dark){:host{color:#ededed;--bg:#1b1d1f;--fg:#ededed;--muted:#9a9ea3;--line:#2c2f33;--soft:#24272a;--shadow:0 8px 30px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.08);}}
+:host{all:initial;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",Roboto,sans-serif;font-size:12.5px;line-height:1.5;color:#171717;
+  --bg:#ffffff;--fg:#171717;--muted:#62666b;--faint:#9a9ea3;--line:#e4e4e0;--soft:rgba(23,23,23,.045);--accent:#2f7cf6;--red:#c8382d;
+  --shadow:0 0 0 1px var(--line),0 10px 28px -8px rgba(0,0,0,.28);}
+@media (prefers-color-scheme: dark){:host{color:#e2e3e5;--bg:#25262a;--fg:#e2e3e5;--muted:#a4a8ae;--faint:#80858c;--line:#36383d;--soft:rgba(226,227,229,.07);--accent:#5b9ef2;--red:#f07a70;
+  --shadow:0 0 0 1px var(--line),0 12px 32px -8px rgba(0,0,0,.6);}}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
-.card{background:var(--bg);color:var(--fg);border-radius:14px;box-shadow:var(--shadow)}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:28px;min-width:28px;padding:0 8px;border-radius:8px;color:var(--muted);font-size:12.5px}
+.card{background:var(--bg);color:var(--fg);border-radius:12px;box-shadow:var(--shadow)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:26px;min-width:26px;padding:0 6px;border-radius:6px;color:var(--muted);font-size:12px}
 .btn:hover{background:var(--soft);color:var(--fg)}
 .muted{color:var(--muted)}
 .row{display:flex;align-items:center;gap:4px}
-select{font:inherit;font-size:12.5px;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:2px 4px}
+select{font:inherit;font-size:12px;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:2px 4px}
 .spin{width:14px;height:14px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--accent);animation:spin .8s linear infinite;display:inline-block}
 @keyframes spin{to{transform:rotate(360deg)}}
 `;
@@ -47,10 +50,14 @@ export const h = <K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<s
   return el;
 };
 
-/** Couplet's mark: two offset lines, original and translation. */
-export const LOGO = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="5" width="13" height="3" rx="1.5" fill="currentColor" opacity=".45"/><rect x="3" y="10.5" width="18" height="3" rx="1.5" fill="currentColor"/><rect x="3" y="16" width="10" height="3" rx="1.5" fill="currentColor" opacity=".45"/></svg>`;
+/**
+ * Couplet's mark in one colour (currentColor): the coin with two lines cut out, the upper one right through,
+ * the lower one halfway. The cuts are painted in the colour behind it (--bg), so it sits on a card.
+ */
+export const LOGO = `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor"/><g stroke="var(--bg)" stroke-width="1.9" stroke-linecap="round"><path d="M4.7 6.1h6.6"/><path d="M4.7 9.9h4.4" opacity=".52"/></g></svg>`;
 
 export const ICON = {
+  pin: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5M8 3h8l-1 6 3 3v2H6v-2l3-3z"/></svg>`,
   copy: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>`,
   speak: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>`,
   close: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>`,

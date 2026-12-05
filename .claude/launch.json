@@ -11,6 +11,15 @@
       "port": 5181
     },
     {
+      "name": "couplet",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "couplet:dev"
+      ],
+      "port": 5182
+    },
+    {
       "name": "2140s-preview",
       "runtimeExecutable": "npm",
       "runtimeArgs": [

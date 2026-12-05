@@ -7,7 +7,7 @@ import { sameLanguage } from "../core/languages";
 import { autoTranslate, matchesAny, modeFor, siteKey, type Mode, type Settings } from "../core/settings";
 import type { TabState, ToTab } from "../messages";
 import { loadSettings, onSettings, saveSettings, uiLang } from "../store";
-import { strings } from "../strings";
+import { engineName, strings } from "../strings";
 import { detectLanguage } from "../translator";
 import { Ball } from "./ball";
 import { unitAt } from "./dom";
@@ -30,7 +30,7 @@ async function main() {
   let s: Settings = await loadSettings();
   const settings = () => s;
   const t = () => strings[uiLang(s)];
-  let progress: Progress = { done: 0, pending: 0 };
+  let progress: Progress = { done: 0, pending: 0, failed: 0 };
 
   const page = new PageTranslator(
     settings,
@@ -58,7 +58,16 @@ async function main() {
   });
   ball.onMoved = (top) => saveSettings({ ...s, ball: { ...s.ball, top } });
 
+  let icon = "";
   function refresh() {
+    if (top) {
+      const state = !page.active ? "idle" : page.busy ? "busy" : progress.failed ? "error" : "done";
+      const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+      if (state + dark !== icon) {
+        icon = state + dark;
+        chrome.runtime.sendMessage({ type: "icon", state, dark }).catch(() => {});
+      }
+    }
     ball.update({
       on: page.active,
       busy: page.busy,
@@ -66,7 +75,11 @@ async function main() {
       done: progress.done,
       pending: progress.pending,
       subtitles: subtitles.available,
-      error: progress.error,
+      error: progress.failed
+        ? progress.errorCode && progress.errorEngine
+          ? `${t().pop.failed(progress.failed)} · ${t().errorTitle(progress.errorCode, engineName(s, t(), progress.errorEngine))}`
+          : progress.error
+        : undefined,
     });
   }
 
@@ -140,6 +153,9 @@ async function main() {
       case "images":
         if (top) void images.all();
         break;
+      case "retry":
+        page.retry();
+        break;
       case "state": {
         if (!top) return;
         const state: TabState = {
@@ -149,7 +165,10 @@ async function main() {
           pageLanguage: page.pageLanguage,
           done: progress.done,
           pending: progress.pending,
+          failed: progress.failed,
           error: progress.error,
+          errorCode: progress.errorCode,
+          errorEngine: progress.errorEngine,
           video: subtitles.available,
           images: Array.from(document.images).filter((i) => i.width >= s.images.minSize && i.height >= s.images.minSize).length,
         };

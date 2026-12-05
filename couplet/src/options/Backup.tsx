@@ -18,7 +18,10 @@ export function Backup({ s, save, t }: PageProps) {
 
   function exportIt() {
     const out: Settings = JSON.parse(JSON.stringify(s));
-    if (!keys) for (const k of ["microsoft", "deepl", "openai", "claude", "gemini"] as const) out.config[k].key = "";
+    if (!keys) {
+      for (const k of ["microsoft", "deepl", "claude", "gemini"] as const) out.config[k].key = "";
+      for (const o of out.config.openai) o.key = "";
+    }
     download(JSON.stringify({ format: "couplet-settings", version: 1, settings: out }, null, 2), `couplet-settings-${new Date().toISOString().slice(0, 10)}.json`, "application/json");
   }
 
@@ -28,7 +31,8 @@ export function Backup({ s, save, t }: PageProps) {
       if (j?.format !== "couplet-settings" || !j.settings) throw new Error();
       const next = normalise(j.settings, navigator.languages);
       // An export without keys keeps the keys already here.
-      for (const k of ["microsoft", "deepl", "openai", "claude", "gemini"] as const) if (!next.config[k].key) next.config[k].key = s.config[k].key;
+      for (const k of ["microsoft", "deepl", "claude", "gemini"] as const) if (!next.config[k].key) next.config[k].key = s.config[k].key;
+      for (const o of next.config.openai) if (!o.key) o.key = s.config.openai.find((x) => x.id === o.id)?.key ?? "";
       save(next);
       setMsg(t.imported);
     } catch {

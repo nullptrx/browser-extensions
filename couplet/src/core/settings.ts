@@ -5,10 +5,17 @@
 import { AUTO, findLanguage } from "./languages";
 import type { Term } from "./text";
 
-export type EngineId = "google" | "browser" | "microsoft" | "deepl" | "openai" | "claude" | "gemini";
-export const ENGINES: EngineId[] = ["google", "browser", "microsoft", "deepl", "openai", "claude", "gemini"];
-export const AI_ENGINES: EngineId[] = ["openai", "claude", "gemini"];
-export const isAi = (e: EngineId) => AI_ENGINES.includes(e);
+/** A service: one of the fixed ones, or one of the user's OpenAI-compatible services ("openai:<its id>"). */
+export type EngineId = "google" | "browser" | "microsoft" | "deepl" | "claude" | "gemini" | `openai:${string}`;
+export const isOpenAi = (e: string): e is `openai:${string}` => e.startsWith("openai:");
+export const isAi = (e: EngineId) => isOpenAi(e) || e === "claude" || e === "gemini";
+
+/** Every service the user can pick, in menu order: the user's OpenAI-compatible services sit with the AIs. */
+export const allEngines = (c: EngineConfig): EngineId[] => ["google", "browser", "deepl", "microsoft", ...c.openai.map((o) => `openai:${o.id}` as const), "claude", "gemini"];
+export const aiEngines = (c: EngineConfig): EngineId[] => allEngines(c).filter(isAi);
+
+/** The OpenAI-compatible service an engine id names, if it still exists. */
+export const openAiService = (c: EngineConfig, e: EngineId): OpenAiService | undefined => (isOpenAi(e) ? c.openai.find((o) => o.id === e.slice(7)) : undefined);
 
 /** Where a translation is used; each can have its own service. */
 export type Feature = "page" | "selection" | "input" | "subtitles" | "documents" | "images";
@@ -79,19 +86,43 @@ export const OPENAI_PRESETS: OpenAiPreset[] = [
   { id: "custom", name: "Custom", baseUrl: "", model: "" },
 ];
 
+/** A few lines added to the AI prompt for a kind of text; see experts.ts. */
+export interface Expert {
+  id: string;
+  /** Built-in experts have no name here (the interface names them); custom ones carry the user's. */
+  name?: string;
+  /** Added to the prompt in the {{extra}} slot. {{to}} and {{from}} are filled in. */
+  prompt: string;
+}
+export const AUTO_EXPERT = "auto";
+/** The built-in experts' ids, besides "auto"; their prompts are in experts.ts. */
+export const BUILT_IN_EXPERT_IDS = ["general", "tech", "academic", "news", "fiction", "social", "legal", "medical", "finance"];
+
+/** One of the user's OpenAI-compatible services. */
+export interface OpenAiService {
+  id: string;
+  /** Shown in menus: "DeepSeek", "Ollama", or whatever the user calls it. */
+  name: string;
+  /** The preset it started from (for the icon and the key link); "custom" if none. */
+  preset: string;
+  baseUrl: string;
+  key: string;
+  model: string;
+}
+
 export interface EngineConfig {
   microsoft: { key: string; region: string };
   deepl: { key: string; /** Formality for languages that have it. */ formality: "default" | "more" | "less" };
-  openai: { preset: string; baseUrl: string; key: string; model: string };
+  openai: OpenAiService[];
   claude: { key: string; model: string };
   gemini: { key: string; model: string };
 }
 
 export interface AiOptions {
-  /** Replaces the built-in system prompt when not empty. Variables: {{to}} {{from}} {{title}} {{terms}} {{kind}}. */
+  /** Replaces the built-in system prompt when not empty. Variables: {{to}} {{from}} {{title}} {{terms}} {{extra}} {{kind}}. */
   systemPrompt: string;
-  /** Extra instructions appended to the built-in prompt (style, audience), used when systemPrompt is empty. */
-  extra: string;
+  /** The expert used unless a site has its own: "auto", a built-in one or a custom one's id. */
+  expert: string;
   temperature: number;
   /** Paragraphs per request and characters per request. */
   batchItems: number;
@@ -123,6 +154,8 @@ export interface Settings {
   engines: Record<Feature, EngineId>;
   config: EngineConfig;
   ai: AiOptions;
+  /** The user's own experts (built-in ones aren't stored). */
+  experts: Expert[];
 
   // Page translation
   mode: Mode;
@@ -138,6 +171,10 @@ export interface Settings {
   autoLanguages: string[];
   /** Sites where the page is shown translation-only even though the default is bilingual (and the reverse). */
   modeSites: Record<string, Mode>;
+  /** Sites whose pages use another service than the default page service (keyed by siteKey). */
+  serviceSites: Record<string, EngineId>;
+  /** Sites with their own expert (keyed by siteKey). */
+  expertSites: Record<string, string>;
   rules: SiteRule[];
   /** Added to every page that Couplet translates. */
   css: string;
@@ -191,15 +228,16 @@ export function defaultSettings(browserLanguages: readonly string[] = ["en"]): S
     ui: "auto",
     target,
     source: AUTO,
-    engines: { page: "google", selection: "google", input: "google", subtitles: "google", documents: "google", images: "openai" },
+    engines: { page: "google", selection: "google", input: "google", subtitles: "google", documents: "google", images: "gemini" },
     config: {
       microsoft: { key: "", region: "" },
       deepl: { key: "", formality: "default" },
-      openai: { preset: "openai", baseUrl: OPENAI_PRESETS[0].baseUrl, key: "", model: OPENAI_PRESETS[0].model },
+      openai: [],
       claude: { key: "", model: "claude-haiku-5-5" },
       gemini: { key: "", model: "gemini-2.5-flash" },
     },
-    ai: { systemPrompt: "", extra: "", temperature: 0.2, batchItems: 20, batchChars: 2400, concurrency: 3, pageContext: true },
+    ai: { systemPrompt: "", expert: AUTO_EXPERT, temperature: 0.2, batchItems: 20, batchChars: 2400, concurrency: 3, pageContext: true },
+    experts: [],
     mode: "bilingual",
     style: "plain",
     color: "#2f7cf6",
@@ -208,6 +246,8 @@ export function defaultSettings(browserLanguages: readonly string[] = ["en"]): S
     neverSites: [],
     autoLanguages: [],
     modeSites: {},
+    serviceSites: {},
+    expertSites: {},
     rules: [],
     css: "",
     hoverKey: "Shift",
@@ -242,7 +282,6 @@ export function normalise(raw: unknown, browserLanguages: readonly string[] = ["
   const config = obj(r.config);
   const ms = obj(config.microsoft);
   const dl = obj(config.deepl);
-  const oa = obj(config.openai);
   const cl = obj(config.claude);
   const ge = obj(config.gemini);
   const ai = obj(r.ai);
@@ -252,35 +291,60 @@ export function normalise(raw: unknown, browserLanguages: readonly string[] = ["
   const images = obj(r.images);
   const modeSites = obj(r.modeSites);
   const target = lang(r.target, d.target);
+  const zh = browserLanguages.some((l) => l.toLowerCase().startsWith("zh"));
+
+  // OpenAI-compatible services. Before 1.1 there was one, as an object, and engines named it "openai".
+  const openai = openAiServices(config.openai, engines);
+  const legacyOpenAi = openai.length && !Array.isArray(config.openai) ? `openai:${openai[0].id}` : "";
+  const cfg = { openai } as EngineConfig;
+  const known = allEngines(cfg);
+  const engine = (v: unknown, fallback: EngineId, list = known): EngineId => {
+    const e = v === "openai" ? legacyOpenAi : v;
+    return list.includes(e as EngineId) ? (e as EngineId) : fallback;
+  };
+
+  // Experts. Before 1.1 there was one "extra instructions" box; it becomes a custom expert, in use.
+  const experts: Expert[] = [];
+  for (const x of Array.isArray(r.experts) ? r.experts : []) {
+    const o = obj(x);
+    const id = str(o.id);
+    if (!id || id === AUTO_EXPERT || BUILT_IN_EXPERT_IDS.includes(id) || experts.some((e) => e.id === id)) continue;
+    experts.push({ id, name: str(o.name) || id, prompt: str(o.prompt) });
+  }
+  let expert = str(ai.expert);
+  const extra = str(ai.extra).trim();
+  if (extra && !("expert" in ai) && !experts.some((e) => e.id === "extra")) {
+    experts.push({ id: "extra", name: zh ? "我的附加说明" : "My instructions", prompt: extra });
+    expert = "extra";
+  }
+  const expertIds = [AUTO_EXPERT, ...BUILT_IN_EXPERT_IDS, ...experts.map((e) => e.id)];
+  if (!expertIds.includes(expert)) expert = d.ai.expert;
+
   return {
     version: 1,
     ui: pick(r.ui, ["auto", "en", "zh"] as const, d.ui),
     target: target === AUTO ? d.target : target,
     source: lang(r.source, d.source),
     engines: Object.fromEntries(
-      Object.entries(d.engines).map(([f, e]) => [f, f === "images" ? pick(engines[f], AI_ENGINES, e) : pick(engines[f], ENGINES, e)]),
+      Object.entries(d.engines).map(([f, e]) => [f, f === "images" ? engine(engines[f], e, known.filter(isAi)) : engine(engines[f], e)]),
     ) as Settings["engines"],
     config: {
       microsoft: { key: str(ms.key), region: str(ms.region) },
       deepl: { key: str(dl.key), formality: pick(dl.formality, ["default", "more", "less"] as const, "default") },
-      openai: {
-        preset: pick(oa.preset, OPENAI_PRESETS.map((p) => p.id), d.config.openai.preset),
-        baseUrl: str(oa.baseUrl, d.config.openai.baseUrl),
-        key: str(oa.key),
-        model: str(oa.model, d.config.openai.model),
-      },
+      openai,
       claude: { key: str(cl.key), model: str(cl.model, d.config.claude.model) || d.config.claude.model },
       gemini: { key: str(ge.key), model: str(ge.model, d.config.gemini.model) || d.config.gemini.model },
     },
     ai: {
       systemPrompt: str(ai.systemPrompt),
-      extra: str(ai.extra),
+      expert,
       temperature: num(ai.temperature, d.ai.temperature, 0, 2),
       batchItems: Math.round(num(ai.batchItems, d.ai.batchItems, 1, 100)),
       batchChars: Math.round(num(ai.batchChars, d.ai.batchChars, 200, 20000)),
       concurrency: Math.round(num(ai.concurrency, d.ai.concurrency, 1, 10)),
       pageContext: bool(ai.pageContext, d.ai.pageContext),
     },
+    experts,
     mode: pick(r.mode, ["bilingual", "translation"] as const, d.mode),
     style: pick(r.style, STYLES, d.style),
     color: typeof r.color === "string" && /^#[0-9a-f]{6}$/i.test(r.color) ? r.color : d.color,
@@ -289,6 +353,12 @@ export function normalise(raw: unknown, browserLanguages: readonly string[] = ["
     neverSites: strings(r.neverSites),
     autoLanguages: strings(r.autoLanguages).filter((l) => findLanguage(l)),
     modeSites: Object.fromEntries(Object.entries(modeSites).filter(([, m]) => m === "bilingual" || m === "translation")) as Record<string, Mode>,
+    serviceSites: Object.fromEntries(
+      Object.entries(obj(r.serviceSites))
+        .map(([k, v]) => [k, engine(v, "" as EngineId)])
+        .filter(([, v]) => v),
+    ),
+    expertSites: Object.fromEntries(Object.entries(obj(r.expertSites)).filter(([, v]) => typeof v === "string" && expertIds.includes(v))) as Record<string, string>,
     rules: (Array.isArray(r.rules) ? r.rules : []).map((x, i) => {
       const o = obj(x);
       return { id: str(o.id) || `r${i}`, match: str(o.match), include: str(o.include), exclude: str(o.exclude), css: str(o.css) };
@@ -324,6 +394,42 @@ export function normalise(raw: unknown, browserLanguages: readonly string[] = ["
     cacheDays: Math.round(num(r.cacheDays, d.cacheDays, 0, 365)),
   };
 }
+
+/** The OpenAI-compatible services from stored settings: a list now, a single object before 1.1. */
+function openAiServices(raw: unknown, engines: Record<string, unknown>): OpenAiService[] {
+  const one = (o: Record<string, unknown>, fallbackId: string): OpenAiService => {
+    const preset = pick(o.preset, OPENAI_PRESETS.map((p) => p.id), "custom");
+    const p = OPENAI_PRESETS.find((x) => x.id === preset)!;
+    return {
+      id: str(o.id).replace(/[^\w-]/g, "") || fallbackId,
+      name: str(o.name).trim() || (preset === "custom" ? "OpenAI" : p.name),
+      preset,
+      baseUrl: str(o.baseUrl, p.baseUrl),
+      key: str(o.key),
+      model: str(o.model, p.model),
+    };
+  };
+  if (Array.isArray(raw)) {
+    const out: OpenAiService[] = [];
+    raw.forEach((x, i) => {
+      const s = one(obj(x), `s${i + 1}`);
+      if (!out.some((o) => o.id === s.id)) out.push(s);
+    });
+    return out;
+  }
+  const o = obj(raw);
+  if (!Object.keys(o).length) return [];
+  // Keep the old service if it was set up or in use; an untouched default isn't worth a row.
+  const used = Object.values(engines).includes("openai");
+  const local = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(str(o.baseUrl));
+  if (!used && !str(o.key) && !local) return [];
+  const s = one(o, str(o.preset) && str(o.preset) !== "custom" ? str(o.preset) : "openai");
+  return [{ ...s, name: s.name.replace(/ \((local|DashScope|Moonshot)\)$/, "") }];
+}
+
+/** The service a feature uses on a page: the site's own for page translation, else the feature's. */
+export const featureEngine = (s: Settings, feature: Feature, url?: string): EngineId =>
+  (feature === "page" && url && s.serviceSites[siteKey(url)]) || s.engines[feature];
 
 // ---------------------------------------------------------------------------------------------------------
 // Sites

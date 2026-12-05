@@ -1,6 +1,239 @@
 @import "../../shared/style.css";
 @source "./";
 
+/* Couplet's own colours on top of the shared ones. */
+:root {
+  --faint: #9a9ea3;
+  --hover: color-mix(in srgb, var(--foreground) 4%, transparent);
+  --well: color-mix(in srgb, var(--foreground) 4%, transparent);
+  --red: #c8382d;
+  --green: #2f9c5c;
+  --accent: #2f7cf6;
+}
+
+/*
+ * Dark: a soft charcoal with off-white text, the same as Veer's. Bright text on near-black glows and smears,
+ * which is what made the first dark pages hard to read.
+ */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #1c1d20;
+    --foreground: #e2e3e5;
+    --muted: #a4a8ae;
+    --line: #36383d;
+    --card: #25262a;
+    --button: #e2e3e5;
+    --button-fg: #1c1d20;
+    --faint: #80858c;
+    --hover: color-mix(in srgb, var(--foreground) 6%, transparent);
+    --well: color-mix(in srgb, var(--foreground) 5%, transparent);
+    --red: #f07a70;
+    --green: #4dbb7c;
+    --accent: #5b9ef2;
+  }
+}
+
+@layer components {
+  /* A selected row: a tint of the row's own colour (--c) and a bar of it on the left. */
+  .pick-row {
+    position: relative;
+  }
+  .pick-row[data-on="true"] {
+    background: color-mix(in srgb, var(--c, var(--foreground)) 10%, transparent);
+    font-weight: 500;
+  }
+  .pick-row[data-on="true"]::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 7px;
+    bottom: 7px;
+    width: 2.5px;
+    border-radius: 2px;
+    background: var(--c, var(--foreground));
+  }
+
+  /* The small arrow after a value that opens a menu. */
+  .chev {
+    display: inline-block;
+    flex-shrink: 0;
+    width: 4.5px;
+    height: 4.5px;
+    margin-left: 3px;
+    border-right: 1.3px solid currentColor;
+    border-bottom: 1.3px solid currentColor;
+    transform: rotate(45deg) translateY(-2px);
+    opacity: 0.45;
+  }
+
+  /* Two or three choices side by side in a well. */
+  .seg {
+    display: inline-flex;
+    gap: 1px;
+    padding: 2px;
+    border-radius: 7px;
+    background: var(--well);
+  }
+  .seg button {
+    border-radius: 5px;
+    padding: 1px 8px;
+    font-size: 11.5px;
+    line-height: 18px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .seg button:hover {
+    color: var(--foreground);
+  }
+  .seg button[aria-pressed="true"] {
+    background: var(--card);
+    color: var(--foreground);
+    box-shadow:
+      0 0 0 0.5px var(--line),
+      0 1px 2px rgb(0 0 0 / 0.06);
+  }
+
+  /* A service's tile: its logo on white, or its initials on its colour. */
+  .svc {
+    --c: #888;
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    border-radius: 4.5px;
+    font: 700 8px/1 var(--font-geist-sans);
+    letter-spacing: -0.03em;
+    color: #fff;
+    background: linear-gradient(135deg, color-mix(in srgb, var(--c) 70%, #fff), var(--c));
+    box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.08);
+  }
+  .svc.lg {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    font-size: 11.5px;
+  }
+  .svc.logo {
+    background: #fff;
+    box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.14);
+  }
+  .svc.logo img {
+    display: block;
+    width: 76%;
+    height: 76%;
+    object-fit: contain;
+  }
+  .svc svg {
+    width: 62%;
+    height: 62%;
+  }
+  .svc.off {
+    filter: grayscale(1);
+    opacity: 0.4;
+  }
+
+  /* An expert's tile: a sign on a tint of its colour. */
+  .xi {
+    --c: #888;
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    font: 600 11px/1 var(--font-geist-sans);
+    color: var(--c);
+    background: color-mix(in srgb, var(--c) 13%, transparent);
+  }
+  .xi.sm {
+    width: 16px;
+    height: 16px;
+    border-radius: 4.5px;
+    font-size: 9.5px;
+  }
+
+  /* A site's letter, where a favicon would be. */
+  .favi {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    font: 700 9px/1 Georgia, "Songti SC", serif;
+    color: var(--muted);
+    background: var(--well);
+    box-shadow: inset 0 0 0 0.5px var(--line);
+  }
+
+  .kbd {
+    padding: 0 4px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    font-family: var(--font-geist-mono);
+    font-size: 10.5px;
+    line-height: 15px;
+    color: var(--faint);
+    white-space: nowrap;
+  }
+
+  /* A drop-down that reads as text with a small arrow, and shows its edge only when pointed at or in use. */
+  .ghost-select {
+    appearance: none;
+    max-width: 100%;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 2px 16px 2px 4px;
+    margin-left: -5px;
+    background: transparent
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5'%3E%3Cpath d='M1 1l3 3 3-3' fill='none' stroke='%239a9ea3' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+      no-repeat right 4px center;
+    color: inherit;
+    font: inherit;
+    outline: none;
+    cursor: pointer;
+    text-overflow: ellipsis;
+  }
+  .ghost-select:hover,
+  .ghost-select:focus-visible {
+    border-color: var(--line);
+  }
+  .ghost-select option {
+    color: var(--foreground);
+    background: var(--card);
+  }
+
+  /* A text field that reads as plain text until pointed at or in use. */
+  .ghost-input {
+    width: 100%;
+    min-width: 0;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 2px 5px;
+    margin-left: -6px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    outline: none;
+  }
+  .ghost-input:hover,
+  .ghost-input:focus {
+    border-color: var(--line);
+    background: var(--background);
+  }
+  .ghost-input::placeholder {
+    color: var(--faint);
+  }
+
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
 @media print {
   .no-print { display: none !important; }
   .reader { border: 0 !important; padding: 0 !important; }

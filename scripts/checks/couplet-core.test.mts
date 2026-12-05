@@ -6,13 +6,17 @@ import {
   batches, detectedIsTarget, fill, hash, inTarget, maskPrivate, maskTerms, splitLong, termsIn, unmask, worthTranslating,
 } from "../../couplet/src/core/text.ts";
 import { defaultTarget, findLanguage, languages, sameLanguage } from "../../couplet/src/core/languages.ts";
-import { autoTranslate, defaultSettings, matchesSite, modeFor, normalise, rulesFor, type Settings } from "../../couplet/src/core/settings.ts";
+import { autoTranslate, defaultSettings, featureEngine, matchesSite, modeFor, normalise, rulesFor, type Settings } from "../../couplet/src/core/settings.ts";
+import { autoExpert, expertFor } from "../../couplet/src/core/experts.ts";
+import { settingsKey } from "../../couplet/src/core/pipeline.ts";
 import {
   cleanSingle, dictionary, EngineError, parseArray, parseImageBlocks, ready, systemPrompt, translate, translateImage, type Fetch,
 } from "../../couplet/src/core/engines.ts";
 import {
   cueAt, detectFormat, formatAssTime, formatTime, fromYouTube, parseAss, parseSrtVtt, parseTime, writeAss, writeSrt, writeVtt,
 } from "../../couplet/src/core/subtitles.ts";
+
+const OA = "openai:deepseek" as const;
 
 let n = 0;
 const eq = (a: unknown, b: unknown, why?: string) => { assert.deepEqual(a, b, why); n++; };
@@ -114,7 +118,7 @@ eq(new Set(languages.map((l) => l.code)).size, languages.length, "codes are uniq
   eq(bad.mode, "bilingual");
   eq(bad.style, "plain");
   eq(bad.engines.page, "google");
-  eq(bad.engines.images, "openai", "images need a vision model");
+  eq(bad.engines.images, "gemini", "images need a vision model");
   eq(bad.ai.temperature, 2);
   eq(bad.ai.batchItems, 1);
   eq(bad.color, "#2f7cf6");
@@ -303,7 +307,7 @@ const job = (texts: string[], html = false) => ({ texts, from: "auto", to: "zh-C
 {
   // OpenAI-compatible: a JSON array in, a JSON array out; a bad reply falls back to one at a time.
   const s = base();
-  s.config.openai = { preset: "deepseek", baseUrl: "https://api.deepseek.com/v1/", key: "sk", model: "deepseek-chat" };
+  s.config.openai = [{ id: "deepseek", name: "DeepSeek", preset: "deepseek", baseUrl: "https://api.deepseek.com/v1/", key: "sk", model: "deepseek-chat" }];
   s.glossary = [{ source: "Couplet", target: "Couplet" }];
   const o = fake((r) => {
     const b = JSON.parse(r.body);
@@ -311,19 +315,19 @@ const job = (texts: string[], html = false) => ({ texts, from: "auto", to: "zh-C
     const arr = user.includes("JSON array") ? JSON.parse(user.slice(user.indexOf("["))) : null;
     return { json: { choices: [{ message: { content: arr ? "```json\n" + JSON.stringify(arr.map((t: string) => `AI:${t}`)) + "\n```" : `"AI:${user}"` } }] } };
   });
-  eq(await translate("openai", s, { ...job(["one", "two"]), terms: [{ source: "one", target: "壹" }] }, o.fetch), ["AI:one", "AI:two"]);
+  eq(await translate(OA, s, { ...job(["one", "two"]), terms: [{ source: "one", target: "壹" }] }, o.fetch), ["AI:one", "AI:two"]);
   eq(o.seen[0].url, "https://api.deepseek.com/v1/chat/completions");
   eq(o.seen[0].headers.Authorization, "Bearer sk");
   const body = JSON.parse(o.seen[0].body);
   eq(body.model, "deepseek-chat");
   eq(body.temperature, 0.2);
   ok(body.messages[0].content.includes("Chinese (Simplified)") && body.messages[0].content.includes("one → 壹") && body.messages[0].content.includes("“A page”"), body.messages[0].content);
-  eq(await translate("openai", s, job(["solo"]), o.fetch), ["AI:solo"], "one text: plain reply, quotes removed");
+  eq(await translate(OA, s, job(["solo"]), o.fetch), ["AI:solo"], "one text: plain reply, quotes removed");
   const merged = fake((r) => {
     const user: string = JSON.parse(r.body).messages[1].content;
     return { json: { choices: [{ message: { content: user.includes("JSON array") ? '["merged both"]' : `T(${user})` } }] } };
   });
-  eq(await translate("openai", s, job(["a", "b"]), merged.fetch), ["T(a)", "T(b)"], "wrong count: one at a time");
+  eq(await translate(OA, s, job(["a", "b"]), merged.fetch), ["T(a)", "T(b)"], "wrong count: one at a time");
   eq(merged.seen.length, 3);
   s.ai.batchItems = 2;
   const counted = fake((r) => {
@@ -331,23 +335,23 @@ const job = (texts: string[], html = false) => ({ texts, from: "auto", to: "zh-C
     const arr = JSON.parse(user.slice(user.indexOf("[")));
     return { json: { choices: [{ message: { content: JSON.stringify(arr) } }] } };
   });
-  eq(await translate("openai", s, job(["1", "2", "3", "4", "5"]), counted.fetch), ["1", "2", "3", "4", "5"]);
+  eq(await translate(OA, s, job(["1", "2", "3", "4", "5"]), counted.fetch), ["1", "2", "3", "4", "5"]);
   eq(counted.seen.length, 3, "batch size respected");
-  s.config.openai.model = "gpt-5-mini";
-  await translate("openai", s, job(["x"]), o.fetch);
+  s.config.openai[0].model = "gpt-5-mini";
+  await translate(OA, s, job(["x"]), o.fetch);
   ok(!("temperature" in JSON.parse(o.seen[o.seen.length - 1].body)), "no temperature for reasoning models");
-  s.config.openai.model = "some-model";
+  s.config.openai[0].model = "some-model";
   let tries = 0;
   const noTemp = fake((r) => {
     tries++;
     return "temperature" in JSON.parse(r.body) ? { status: 400, json: { error: { message: "Unsupported parameter: temperature" } } } : { json: { choices: [{ message: { content: "ok" } }] } };
   });
-  eq(await translate("openai", s, job(["x"]), noTemp.fetch), ["ok"]);
+  eq(await translate(OA, s, job(["x"]), noTemp.fetch), ["ok"]);
   eq(tries, 2, "retried without temperature");
-  s.config.openai = { preset: "ollama", baseUrl: "http://localhost:11434/v1", key: "", model: "qwen2.5:7b" };
-  eq(ready("openai", s.config), null, "local servers need no key");
-  s.config.openai.baseUrl = "https://api.openai.com/v1";
-  eq(ready("openai", s.config)?.message, "openai.key");
+  s.config.openai = [{ id: "deepseek", name: "Ollama", preset: "ollama", baseUrl: "http://localhost:11434/v1", key: "", model: "qwen2.5:7b" }];
+  eq(ready(OA, s.config), null, "local servers need no key");
+  s.config.openai[0].baseUrl = "https://api.openai.com/v1";
+  eq(ready(OA, s.config)?.message, "openai.key");
 }
 {
   const s = base();
@@ -379,9 +383,9 @@ const job = (texts: string[], html = false) => ({ texts, from: "auto", to: "zh-C
   const sent = JSON.parse(img.seen[0].body);
   eq(sent.contents[0].parts[0], { inline_data: { mime_type: "image/png", data: "AAAA" } });
   eq(sent.generationConfig.responseMimeType, "application/json");
-  s.config.openai.key = "k";
+  s.config.openai = [{ id: "deepseek", name: "DeepSeek", preset: "deepseek", baseUrl: "https://api.deepseek.com/v1", key: "k", model: "deepseek-chat" }];
   const oi = fake(() => ({ json: { choices: [{ message: { content: '{"blocks":[]}' } }] } }));
-  eq(await translateImage("openai", s, { data: "BBBB", mime: "image/jpeg" }, "en", oi.fetch), []);
+  eq(await translateImage(OA, s, { data: "BBBB", mime: "image/jpeg" }, "en", oi.fetch), []);
   eq(JSON.parse(oi.seen[0].body).messages[1].content[1], { type: "image_url", image_url: { url: "data:image/jpeg;base64,BBBB" } });
   s.config.claude.key = "k";
   const ci = fake(() => ({ json: { content: [{ type: "text", text: '{"blocks":[]}' }] } }));
@@ -393,13 +397,48 @@ const job = (texts: string[], html = false) => ({ texts, from: "auto", to: "zh-C
   s.ai.systemPrompt = "Translate to {{to}} from {{from}} for {{kind}}.{{terms}}";
   eq(systemPrompt(s, { ...job(["x"]), kind: "subtitles" }), "Translate to Chinese (Simplified) from the source language for subtitles.");
   s.ai.systemPrompt = "";
-  s.ai.extra = "Use a casual tone.";
   s.ai.pageContext = false;
-  const p = systemPrompt(s, job(["x"]));
-  ok(p.endsWith("Use a casual tone.") && !p.includes("A page") && !p.includes("{{"), p);
+  const p = systemPrompt(s, { ...job(["x"]), expert: "Use a casual tone in {{to}}." });
+  ok(p.endsWith("Use a casual tone in Chinese (Simplified).") && !p.includes("A page") && !p.includes("{{"), p);
 }
 {
-  const d = fake(() => ({ json: { sentences: [{ trans: "跑步", orig: "run" }, { src_translit: "rən" }], dict: [{ pos: "verb", terms: ["运行", "跑", "经营"] }], definitions: [{ pos: "verb", entry: [{ couplet: "move at a speed faster than a walk", example: "the dog <b>ran</b> across the road" }] }] } }));
+  // Before 1.1: one OpenAI-compatible service as an object, engines named it "openai", one "extra" box.
+  const old = normalise({ engines: { page: "openai", images: "openai" }, config: { openai: { preset: "deepseek", baseUrl: "https://api.deepseek.com/v1", key: "sk", model: "deepseek-chat" } }, ai: { extra: "Be brief." } }, ["zh-CN"]);
+  eq(old.config.openai, [{ id: "deepseek", name: "DeepSeek", preset: "deepseek", baseUrl: "https://api.deepseek.com/v1", key: "sk", model: "deepseek-chat" }]);
+  eq(old.engines.page, "openai:deepseek");
+  eq(old.engines.images, "openai:deepseek");
+  eq(old.experts, [{ id: "extra", name: "我的附加说明", prompt: "Be brief." }], "the extra box becomes a custom expert");
+  eq(old.ai.expert, "extra", "and stays in use");
+  eq(normalise(JSON.parse(JSON.stringify(old)), ["zh-CN"]), old, "round trip");
+  const untouched = normalise({ engines: { page: "google" }, config: { openai: { preset: "openai", baseUrl: "https://api.openai.com/v1", key: "", model: "gpt-5-mini" } } });
+  eq(untouched.config.openai, [], "an untouched default service isn't kept");
+  const odd = normalise({ engines: { page: "openai:gone", selection: "openai:a" }, config: { openai: [{ id: "a", name: "A", baseUrl: "http://localhost:1234/v1" }, { id: "a" }] }, ai: { expert: "nope" }, serviceSites: { "x.com": "openai:a", "y.com": "babel" }, expertSites: { "x.com": "tech", "y.com": "nope" } });
+  eq(odd.engines.page, "google", "a removed service falls back");
+  eq(odd.engines.selection, "openai:a");
+  eq(odd.config.openai.length, 1, "ids are unique");
+  eq(odd.ai.expert, "auto");
+  eq(odd.serviceSites, { "x.com": "openai:a" });
+  eq(odd.expertSites, { "x.com": "tech" });
+  eq(featureEngine(odd, "page", "https://www.x.com/a"), "openai:a", "a site's own service");
+  eq(featureEngine(odd, "selection", "https://x.com/a"), "openai:a", "only page translation follows the site");
+  eq(featureEngine(odd, "page", "https://z.com/"), "google");
+
+  eq(autoExpert("https://github.com/a/b"), "tech");
+  eq(autoExpert("https://arxiv.org/abs/1"), "academic");
+  eq(autoExpert("https://www.cs.stanford.edu/x"), "academic");
+  eq(autoExpert("https://www.nytimes.com/2026/x.html"), "news");
+  eq(autoExpert("https://old.reddit.com/r/x"), "social");
+  eq(autoExpert("https://docs.example.com/"), "tech");
+  eq(autoExpert("https://example.com/"), "general");
+  eq(expertFor(odd, "https://x.com/").id, "tech", "a site's own expert");
+  eq(expertFor(odd, "https://arxiv.org/").id, "academic", "auto by address");
+  const k = (e: string) => settingsKey(odd, "openai:a", e);
+  ok(k("a") !== k("b"), "the expert is part of the cache key");
+  eq(settingsKey(odd, "google", "a"), settingsKey(odd, "google", "b"), "machine services ignore it");
+  n++;
+}
+{
+  const d = fake(() => ({ json: { sentences: [{ trans: "跑步", orig: "run" }, { src_translit: "rən" }], dict: [{ pos: "verb", terms: ["运行", "跑", "经营"] }], definitions: [{ pos: "verb", entry: [{ gloss: "move at a speed faster than a walk", example: "the dog <b>ran</b> across the road" }] }] } }));
   eq(await dictionary("run", "zh-CN", d.fetch), {
     word: "run",
     translation: "跑步",

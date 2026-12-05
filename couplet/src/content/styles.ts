@@ -36,7 +36,9 @@ couplet-t.couplet-wait > .couplet-body{display:inline-flex;gap:3px;vertical-alig
 couplet-t.couplet-wait i{width:4px;height:4px;border-radius:50%;background:currentColor;opacity:.35;animation:couplet-dot 1s infinite ease-in-out}
 couplet-t.couplet-wait i:nth-child(2){animation-delay:.15s}couplet-t.couplet-wait i:nth-child(3){animation-delay:.3s}
 @keyframes couplet-dot{0%,80%,100%{opacity:.2;transform:none}40%{opacity:.7;transform:translateY(-2px)}}
-couplet-t.couplet-error > .couplet-body{color:#d24b3e;font-size:.85em;cursor:pointer;filter:none;background:none;text-decoration:underline dotted}
+couplet-t.couplet-error > .couplet-body{display:inline-flex!important;flex-wrap:wrap;gap:0 .8em;align-items:baseline;color:#d6463a;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:.82em;font-style:normal;font-weight:400;filter:none;background:none;border:0;padding:0;box-shadow:none;text-decoration:none;opacity:1}
+couplet-t.couplet-error u{color:inherit;opacity:.75;cursor:pointer;text-decoration:underline;text-decoration-color:currentColor;text-decoration-thickness:1px;text-underline-offset:3px}
+couplet-t.couplet-error u:hover{opacity:1}
 .couplet-hide{font-size:0!important;line-height:0!important}
 .couplet-hide > :not(couplet-t){display:none!important}
 .couplet-hide > couplet-t{font-size:var(--couplet-fs);line-height:var(--couplet-lh);margin:0}

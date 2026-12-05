@@ -1,6 +1,6 @@
-import { StrictMode, useEffect, useState } from "react";
+import { StrictMode, useEffect, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { card } from "../../../shared/tools/ui";
+import { Icon, type IconName } from "../icons";
 import "../style.css";
 import { LanguageSelect, Logo, useSettings } from "../ui";
 import { Ai } from "./Ai";
@@ -8,7 +8,7 @@ import { Backup } from "./Backup";
 import { General } from "./General";
 import { Interaction } from "./Interaction";
 import { Media } from "./Media";
-import { smallBtn, type PageProps } from "./parts";
+import { PageHead, Section, smallBtn, type PageProps } from "./parts";
 import { Services } from "./Services";
 import { Sites } from "./Sites";
 
@@ -34,14 +34,14 @@ function useView(): PageId {
 
 function Welcome({ s, save, t }: PageProps) {
   return (
-    <div className="flex flex-col gap-5">
-      <h1 className="text-[22px] font-semibold">{t.welcomeTitle}</h1>
-      <section className={`${card} flex flex-col gap-4 p-5`}>
-        <label className="flex flex-wrap items-center gap-3 text-[14px]">
+    <>
+      <PageHead title={t.welcomeTitle} />
+      <Section>
+        <label className="flex flex-wrap items-center gap-3">
           {t.pickLanguage}
           <LanguageSelect t={t} label={t.pickLanguage} value={s.target} onChange={(target) => save({ ...s, target })} />
         </label>
-        <ol className="flex list-decimal flex-col gap-2.5 pl-5 text-[13.5px] leading-relaxed">
+        <ol className="flex list-decimal flex-col gap-2 pl-5 leading-relaxed">
           {t.welcomeSteps.map((x) => (
             <li key={x}>{x}</li>
           ))}
@@ -54,8 +54,27 @@ function Welcome({ s, save, t }: PageProps) {
             {t.openDocs}
           </button>
         </div>
-      </section>
-    </div>
+      </Section>
+    </>
+  );
+}
+
+const NAV: { group?: "onPage"; items: [PageId, IconName][] }[] = [
+  { items: [["general", "general"], ["services", "services"], ["ai", "ai"], ["sites", "sites"]] },
+  { group: "onPage", items: [["interaction", "selection"], ["media", "media"]] },
+];
+
+function NavLink({ id, icon, on, children }: { id: string; icon: IconName; on: boolean; children: ReactNode }) {
+  return (
+    <a
+      href={`#${id}`}
+      data-on={on}
+      style={{ "--c": "var(--accent)" } as React.CSSProperties}
+      className="pick-row flex h-7 items-center gap-2 rounded-[7px] px-[9px] text-[12.5px] whitespace-nowrap hover:bg-[var(--hover)]"
+    >
+      <Icon name={icon} className={on ? "text-[var(--accent)]" : "text-[var(--muted)]"} />
+      {children}
+    </a>
   );
 }
 
@@ -65,29 +84,37 @@ function Options() {
   useEffect(() => {
     document.title = `${t.options} · ${t.brand}`;
   }, [t]);
-  if (!s) return <p className="p-6 text-[14px] text-[var(--muted)]">{t.loading}</p>;
+  if (!s) return <p className="p-6 text-[12.5px] text-[var(--muted)]">{t.loading}</p>;
   const props = { s, save, t };
-  const nav = (active: boolean) =>
-    `flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13.5px] ${active ? "bg-[var(--card)] font-medium shadow-[0_0_0_1px_var(--line)]" : "hover:bg-[var(--card)]"}`;
   return (
-    <div className="mx-auto flex min-h-screen max-w-[1100px] flex-col gap-6 p-4 md:flex-row md:p-8">
-      <aside className="flex shrink-0 flex-col gap-5 md:sticky md:top-8 md:h-fit md:w-[230px]">
-        <div className="flex items-center gap-2.5 px-2">
-          <Logo size={30} />
-          <span className="text-[16px] font-semibold">{t.brand}</span>
+    <div className="mx-auto flex min-h-screen max-w-[1100px] flex-col gap-[26px] px-[26px] py-6 text-[12.5px] md:flex-row">
+      <aside className="flex shrink-0 flex-col gap-4 md:sticky md:top-6 md:h-fit md:w-[184px]">
+        <div className="flex items-center gap-[7px] px-2 py-1 text-[14px] font-semibold">
+          <Logo size={22} />
+          {t.brand}
         </div>
-        <nav className="flex flex-col gap-0.5">
-          {PAGES.map((p) => (
-            <a key={p} href={`#${p}`} className={nav(view === p)}>
-              {t.nav[p]}
-            </a>
-          ))}
+        {NAV.map((g, i) => (
+          <nav key={i} className="flex flex-col gap-px">
+            {g.group && <p className="mb-[3px] px-[9px] text-[11px] text-[var(--faint)]">{t.o.onPage}</p>}
+            {g.items.map(([id, icon]) => (
+              <NavLink key={id} id={id} icon={icon} on={view === id}>
+                {t.nav[id]}
+              </NavLink>
+            ))}
+          </nav>
+        ))}
+        <nav className="flex flex-col gap-px border-t border-[var(--line)] pt-3">
+          <NavLink id="backup" icon="backup" on={view === "backup"}>
+            {t.nav.backup}
+          </NavLink>
+          <button type="button" onClick={() => chrome.runtime.sendMessage({ type: "openDocs" })} className="flex h-7 items-center gap-2 rounded-[7px] px-[9px] text-left text-[var(--muted)] hover:bg-[var(--hover)]">
+            <Icon name="docs" />
+            {t.o.docsNav}
+            <span className="ml-auto text-[10.5px] text-[var(--faint)]">↗</span>
+          </button>
         </nav>
-        <button type="button" onClick={() => chrome.runtime.sendMessage({ type: "openDocs" })} className={`${nav(false)} text-[var(--muted)]`}>
-          {t.documents} ↗
-        </button>
       </aside>
-      <main className="min-w-0 flex-1">
+      <main className="flex min-w-0 flex-1 flex-col gap-3">
         {view === "welcome" && <Welcome {...props} />}
         {view === "general" && <General {...props} />}
         {view === "services" && <Services {...props} />}

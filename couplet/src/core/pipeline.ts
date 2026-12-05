@@ -3,7 +3,7 @@
  * (for machine translation) glossary terms become placeholders, and come back as the original details and
  * the wanted wording. Also the cache key, which changes whenever anything that affects the result does.
  */
-import { isAi, type EngineId, type Settings } from "./settings";
+import { isAi, openAiService, type EngineId, type Settings } from "./settings";
 import { hash, maskPrivate, maskTerms, termsIn, unmask, type Term } from "./text";
 
 export interface Prepared {
@@ -41,12 +41,12 @@ export function prepare(s: Settings, engine: EngineId, texts: string[]): Prepare
   };
 }
 
-/** Everything about the settings that changes a translation, as a short string. */
-export function settingsKey(s: Settings, engine: EngineId): string {
+/** Everything about the settings that changes a translation, as a short string. `expert` is the expert's prompt. */
+export function settingsKey(s: Settings, engine: EngineId, expert = ""): string {
   const c = s.config;
-  const model =
-    engine === "openai" ? `${c.openai.baseUrl}|${c.openai.model}` : engine === "claude" ? c.claude.model : engine === "gemini" ? c.gemini.model : engine === "deepl" ? c.deepl.formality : "";
-  const ai = isAi(engine) ? `${s.ai.systemPrompt}|${s.ai.extra}|${s.ai.pageContext}` : "";
+  const oa = openAiService(c, engine);
+  const model = oa ? `${oa.baseUrl}|${oa.model}` : engine === "claude" ? c.claude.model : engine === "gemini" ? c.gemini.model : engine === "deepl" ? c.deepl.formality : "";
+  const ai = isAi(engine) ? `${s.ai.systemPrompt}|${expert}|${s.ai.pageContext}` : "";
   const gl = isAi(engine) || s.glossaryForMachine ? JSON.stringify(s.glossary) : "";
   return hash(`${engine}|${model}|${ai}|${gl}|${s.privacy}`);
 }

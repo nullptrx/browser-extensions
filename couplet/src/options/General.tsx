@@ -1,52 +1,37 @@
-import { Segmented } from "../../../shared/tools/controls";
-import { Check } from "../../../shared/tools/ui";
-import { ENGINES, AI_ENGINES, FEATURES, STYLES, type EngineId, type Mode, type Settings, type Style } from "../core/settings";
+import { useRef } from "react";
+import { STYLES, type Mode, type Settings, type Style } from "../core/settings";
 import { STYLE_CSS } from "../content/styles";
-import { LanguageSelect, select } from "../ui";
-import { Row, Section, type PageProps } from "./parts";
+import { languageOptions, Seg, Tick } from "../ui";
+import { listRow, PageHead, panel, PanelTitle, type PageProps } from "./parts";
+
+/** The accent colours offered as swatches; "Custom" opens the colour picker. */
+const SWATCHES = ["#2f7cf6", "#0e9f8c", "#e0763a", "#d6457a", "#6a5be0", "#8a8f98"];
 
 export function General({ s, save, t }: PageProps) {
   const set = (patch: Partial<Settings>) => save({ ...s, ...patch });
+  const picker = useRef<HTMLInputElement>(null);
+  const custom = !SWATCHES.includes(s.color.toLowerCase());
   return (
-    <div className="flex flex-col gap-5">
-      <h1 className="text-[22px] font-semibold">{t.nav.general}</h1>
-      <Section>
-        <Row label={t.targetLanguage}>
-          <LanguageSelect t={t} label={t.targetLanguage} value={s.target} onChange={(target) => set({ target })} />
-        </Row>
-        <Row label={t.sourceLanguage}>
-          <LanguageSelect t={t} label={t.sourceLanguage} auto value={s.source} onChange={(source) => set({ source })} />
-        </Row>
-        <Row label={t.uiLanguage}>
-          <select className={select} value={s.ui} onChange={(e) => set({ ui: e.target.value as Settings["ui"] })}>
-            {(["auto", "en", "zh"] as const).map((v) => (
-              <option key={v} value={v}>
-                {t.uiLanguages[v]}
-              </option>
-            ))}
+    <>
+      <PageHead title={t.nav.general} />
+      <section className={panel}>
+        <div className={listRow}>
+          {t.targetLanguage}
+          <select aria-label={t.targetLanguage} className="ghost-select ml-auto" value={s.target} onChange={(e) => set({ target: e.target.value })}>
+            {languageOptions(t)}
           </select>
-        </Row>
-      </Section>
-
-      <Section title={t.servicesFor} note={t.servicesForNote}>
-        {FEATURES.map((f) => (
-          <Row key={f} label={t.features[f]}>
-            <select className={select} value={s.engines[f]} onChange={(e) => set({ engines: { ...s.engines, [f]: e.target.value as EngineId } })}>
-              {(f === "images" ? AI_ENGINES : ENGINES).map((e) => (
-                <option key={e} value={e}>
-                  {t.engines[e]}
-                </option>
-              ))}
-            </select>
-          </Row>
-        ))}
-      </Section>
-
-      <Section title={t.style}>
-        <Row label={t.displayMode} note={t.modeNote}>
-          <div className="w-[260px]">
-            <Segmented<Mode>
-              label={t.displayMode}
+        </div>
+        <div className={listRow}>
+          {t.sourceLanguage}
+          <select aria-label={t.sourceLanguage} className="ghost-select ml-auto" value={s.source} onChange={(e) => set({ source: e.target.value })}>
+            {languageOptions(t, t.lang === "zh" ? "自动检测" : "Detect")}
+          </select>
+        </div>
+        <div className={listRow}>
+          {t.pop.show}
+          <span className="ml-auto">
+            <Seg<Mode>
+              label={t.pop.show}
               value={s.mode}
               options={[
                 ["bilingual", t.modes.bilingual],
@@ -54,22 +39,57 @@ export function General({ s, save, t }: PageProps) {
               ]}
               onChange={(mode) => set({ mode })}
             />
-          </div>
-        </Row>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label={t.style}>
+          </span>
+        </div>
+        <button type="button" role="checkbox" aria-checked={s.mainOnly} onClick={() => set({ mainOnly: !s.mainOnly })} className={`${listRow} w-full text-left hover:bg-[var(--hover)]`}>
+          <span>
+            {t.mainOnly} <span className="text-[11px] text-[var(--faint)]">{t.mainOnlyNote}</span>
+          </span>
+          <span className="ml-auto">
+            <Tick on={s.mainOnly} />
+          </span>
+        </button>
+        <div className={listRow}>
+          {t.uiLanguage}
+          <select aria-label={t.uiLanguage} className="ghost-select ml-auto" value={s.ui} onChange={(e) => set({ ui: e.target.value as Settings["ui"] })}>
+            <option value="auto">{t.o.followBrowser}</option>
+            <option value="en">English</option>
+            <option value="zh">简体中文</option>
+          </select>
+        </div>
+      </section>
+
+      <section className={panel}>
+        <PanelTitle>
+          {t.o.styleHead}
+          <span className="flex-1" />
+          <span className="inline-flex items-center gap-2" role="radiogroup" aria-label={t.color}>
+            {SWATCHES.map((c) => (
+              <button
+                key={c}
+                type="button"
+                role="radio"
+                aria-checked={s.color.toLowerCase() === c}
+                aria-label={c}
+                onClick={() => set({ color: c })}
+                className="h-4 w-4 rounded-full"
+                style={{ background: c, boxShadow: s.color.toLowerCase() === c ? `0 0 0 2px var(--card), 0 0 0 3.5px ${c}` : undefined }}
+              />
+            ))}
+            <button type="button" onClick={() => picker.current?.click()} className={`inline-flex items-center gap-1.5 text-[11.5px] ${custom ? "text-[var(--foreground)]" : "text-[var(--muted)]"} hover:text-[var(--foreground)]`}>
+              {custom && <span className="h-3 w-3 rounded-full" style={{ background: s.color }} />}
+              {t.o.custom}
+            </button>
+            <input ref={picker} type="color" value={s.color} onChange={(e) => set({ color: e.target.value })} className="sr-only" tabIndex={-1} aria-label={t.color} />
+          </span>
+        </PanelTitle>
+        <div className="grid grid-cols-4 gap-1.5 px-3 pt-1 pb-3 md:grid-cols-8" role="radiogroup" aria-label={t.style}>
           {STYLES.map((st) => (
             <StyleTile key={st} style={st} on={s.style === st} color={s.color} label={t.styles[st]} onPick={() => set({ style: st })} />
           ))}
         </div>
-        <Row label={t.color}>
-          <input type="color" value={s.color} onChange={(e) => set({ color: e.target.value })} className="h-8 w-14 cursor-pointer rounded-lg border border-[var(--line)] bg-transparent" aria-label={t.color} />
-        </Row>
-        <div className="flex flex-col gap-1">
-          <Check checked={s.mainOnly} onChange={(mainOnly) => set({ mainOnly })} label={t.mainOnly} />
-          <p className="pl-6 text-[12px] text-[var(--muted)]">{t.mainOnlyNote}</p>
-        </div>
-      </Section>
-    </div>
+      </section>
+    </>
   );
 }
 
@@ -90,16 +110,16 @@ function StyleTile({ style, on, color, label, onPick }: { style: Style; on: bool
       role="radio"
       aria-checked={on}
       onClick={onPick}
-      className={`flex flex-col gap-1.5 rounded-xl border p-2.5 text-left text-[12px] ${on ? "border-[var(--foreground)]" : "border-[var(--line)] hover:border-[var(--muted)]"}`}
+      className={`flex min-w-0 flex-col gap-0.5 rounded-lg px-2 pt-[7px] pb-1.5 text-left font-serif ${on ? "bg-[color-mix(in_srgb,var(--accent)_6%,transparent)] shadow-[inset_0_0_0_1.5px_var(--accent)]" : "shadow-[inset_0_0_0_1px_var(--line)] hover:shadow-[inset_0_0_0_1px_var(--muted)]"}`}
       style={{ ["--couplet-c" as string]: color }}
     >
-      <span className="text-[var(--muted)]">Hello, world.</span>
-      <span>
+      <span className="truncate text-[10.5px] text-[var(--faint)]">Hello, world.</span>
+      <span className="text-[11.5px] whitespace-nowrap">
         <span className={style === "blur" ? "hover:!blur-none" : ""} style={css}>
           你好，世界。
         </span>
       </span>
-      <span className="mt-auto text-[11.5px] font-medium">{label}</span>
+      <span className={`mt-[3px] font-sans text-[10.5px] ${on ? "font-medium text-[var(--foreground)]" : "text-[var(--muted)]"}`}>{label}</span>
     </button>
   );
 }

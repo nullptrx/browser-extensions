@@ -6,7 +6,7 @@
  * service worker, so `translator.ts` calls it directly.
  */
 import { findLanguage, promptName, AUTO } from "./languages";
-import { DEFAULT_SYSTEM_PROMPT, OPENAI_PRESETS, type EngineConfig, type EngineId, type Settings } from "./settings";
+import { DEFAULT_SYSTEM_PROMPT, isAi, openAiService, type EngineConfig, type EngineId, type Settings } from "./settings";
 import { batches, fill, splitLong, type Term } from "./text";
 
 export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
@@ -23,6 +23,8 @@ export interface Job {
   kind: Kind;
   title?: string;
   terms?: Term[];
+  /** The expert's lines for the prompt (AI services only), before {{to}} and {{from}} are filled in. */
+  expert?: string;
 }
 
 export type ErrorCode = "key" | "quota" | "network" | "server" | "language" | "format" | "setup";
@@ -35,16 +37,15 @@ export class EngineError extends Error {
   }
 }
 
-/** Which services can keep inline tags, and how much one request can carry. */
-export const limits: Record<EngineId, { html: boolean; chars: number; items: number }> = {
+/** Which services can keep inline tags, and how much one request can carry (AI services: see the AI settings). */
+const LIMITS = {
   google: { html: true, chars: 4500, items: 100 },
   browser: { html: false, chars: 100000, items: 1 },
   microsoft: { html: true, chars: 40000, items: 500 },
   deepl: { html: true, chars: 60000, items: 50 },
-  openai: { html: true, chars: 2400, items: 20 },
-  claude: { html: true, chars: 2400, items: 20 },
-  gemini: { html: true, chars: 2400, items: 20 },
+  ai: { html: true, chars: 2400, items: 20 },
 };
+export const limits = (engine: EngineId) => (isAi(engine) ? LIMITS.ai : LIMITS[engine as keyof typeof LIMITS]);
 
 /** Whether the service has what it needs (a key, a model) before Couplet tries it. */
 export function ready(engine: EngineId, c: EngineConfig): EngineError | null {
@@ -54,17 +55,19 @@ export function ready(engine: EngineId, c: EngineConfig): EngineError | null {
       return need(!!c.microsoft.key, "microsoft.key");
     case "deepl":
       return need(!!c.deepl.key, "deepl.key");
-    case "openai":
-      if (!c.openai.baseUrl) return new EngineError("setup", "openai.baseUrl");
-      if (!c.openai.model) return new EngineError("setup", "openai.model");
-      // Local servers (Ollama, LM Studio) need no key.
-      return need(!!c.openai.key || /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(c.openai.baseUrl), "openai.key");
     case "claude":
       return need(!!c.claude.key, "claude.key");
     case "gemini":
       return need(!!c.gemini.key, "gemini.key");
-    default:
-      return null;
+    default: {
+      if (!engine.startsWith("openai:")) return null;
+      const o = openAiService(c, engine);
+      if (!o) return new EngineError("setup", "openai.missing");
+      if (!o.baseUrl) return new EngineError("setup", "openai.baseUrl");
+      if (!o.model) return new EngineError("setup", "openai.model");
+      // Local servers (Ollama, LM Studio) need no key.
+      return need(!!o.key || /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(o.baseUrl), "openai.key");
+    }
   }
 }
 
@@ -165,8 +168,9 @@ export interface Chat {
 
 /** Sends one chat turn to the chosen AI service and returns its text reply. */
 export async function chat(engine: EngineId, c: EngineConfig, m: Chat, fetcher: Fetch): Promise<string> {
-  if (engine === "openai") {
-    const base = c.openai.baseUrl.replace(/\/+$/, "");
+  const oa = openAiService(c, engine);
+  if (oa) {
+    const base = oa.baseUrl.replace(/\/+$/, "");
     const content = m.image
       ? [
           { type: "text", text: m.user },
@@ -174,16 +178,16 @@ export async function chat(engine: EngineId, c: EngineConfig, m: Chat, fetcher: 
         ]
       : m.user;
     const body: Record<string, unknown> = {
-      model: c.openai.model,
+      model: oa.model,
       messages: [
         { role: "system", content: m.system },
         { role: "user", content },
       ],
     };
     // Reasoning models (gpt-5, o-series) refuse a temperature; others take it.
-    if (!/^(gpt-5|o\d)/.test(c.openai.model.replace(/^openai\//, ""))) body.temperature = m.temperature;
+    if (!/^(gpt-5|o\d)/.test(oa.model.replace(/^openai\//, ""))) body.temperature = m.temperature;
     const headers: Record<string, string> = { "Content-Type": "application/json" };
-    if (c.openai.key) headers.Authorization = `Bearer ${c.openai.key}`;
+    if (oa.key) headers.Authorization = `Bearer ${oa.key}`;
     if (base.includes("openrouter.ai")) {
       headers["HTTP-Referer"] = "https://github.com/";
       headers["X-Title"] = "Couplet";
@@ -250,7 +254,8 @@ export function systemPrompt(s: Settings, job: Job): string {
     ? `\nUse these translations for these terms:\n${job.terms.map((t) => `- ${t.source} → ${t.target}${t.note ? ` (${t.note})` : ""}`).join("\n")}`
     : "";
   const title = job.title && s.ai.pageContext ? `\nContext: ${KIND_NOTE[job.kind]} Title: “${job.title}”.` : `\nContext: ${KIND_NOTE[job.kind]}`;
-  const extra = s.ai.extra.trim() ? `\n${s.ai.extra.trim()}` : "";
+  const expert = job.expert?.trim() ? fill(job.expert.trim(), { from: promptName(job.from), to: promptName(job.to) }) : "";
+  const extra = expert ? `\n${expert}` : "";
   return fill(s.ai.systemPrompt.trim() || DEFAULT_SYSTEM_PROMPT, {
     from: promptName(job.from),
     to: promptName(job.to),
@@ -307,8 +312,8 @@ export async function translate(engine: EngineId, s: Settings, job: Job, fetcher
   const problem = ready(engine, s.config);
   if (problem) throw problem;
   if (engine === "browser") throw new EngineError("setup", "browser");
-  const lim = limits[engine];
-  const aiLike = engine === "openai" || engine === "claude" || engine === "gemini";
+  const lim = limits(engine);
+  const aiLike = isAi(engine);
   const maxChars = aiLike ? s.ai.batchChars : lim.chars;
   const maxItems = aiLike ? s.ai.batchItems : lim.items;
 
@@ -366,7 +371,7 @@ export async function dictionary(word: string, to: string, fetcher: Fetch): Prom
   const d = (await call(fetcher, `https://translate.googleapis.com/translate_a/single?${params}`, {})) as {
     sentences?: { trans?: string; src_translit?: string }[];
     dict?: { pos: string; terms: string[] }[];
-    definitions?: { pos: string; entry: { couplet: string; example?: string }[] }[];
+    definitions?: { pos: string; entry: { gloss: string; example?: string }[] }[];
   };
   const translation = (d.sentences ?? []).map((s) => s.trans ?? "").join("");
   const phonetic = (d.sentences ?? []).map((s) => s.src_translit).find(Boolean);
@@ -375,7 +380,7 @@ export async function dictionary(word: string, to: string, fetcher: Fetch): Prom
     translation,
     phonetic,
     entries: (d.dict ?? []).map((e) => ({ pos: e.pos, terms: e.terms.slice(0, 8) })),
-    definitions: (d.definitions ?? []).flatMap((def) => def.entry.slice(0, 2).map((e) => ({ pos: def.pos, text: e.couplet, example: e.example?.replace(/<\/?b>/g, "") }))).slice(0, 5),
+    definitions: (d.definitions ?? []).flatMap((def) => def.entry.slice(0, 2).map((e) => ({ pos: def.pos, text: e.gloss, example: e.example?.replace(/<\/?b>/g, "") }))).slice(0, 5),
   };
 }
 
@@ -434,5 +439,3 @@ export async function translateImage(engine: EngineId, s: Settings, image: { dat
   return parseImageBlocks(reply);
 }
 
-/** The display name of the OpenAI-compatible provider in use. */
-export const openAiName = (c: EngineConfig) => OPENAI_PRESETS.find((p) => p.id === c.openai.preset)?.name ?? "OpenAI";

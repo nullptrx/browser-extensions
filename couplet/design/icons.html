@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>Couplet 图标方案</title>
+<style>
+  :root {
+    --background: #f7f7f5; --foreground: #171717; --muted: #62666b; --faint: #9a9ea3; --line: #e4e4e0; --card: #ffffff;
+    --well: color-mix(in srgb, var(--foreground) 4%, transparent);
+    --blue: #2b7de9;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: color-mix(in srgb, var(--background) 93%, var(--foreground)); color: var(--foreground); font: 12.5px/1.45 var(--sans); -webkit-font-smoothing: antialiased; }
+  .page { max-width: 1180px; margin: 0 auto; padding: 40px 32px 80px; display: flex; flex-direction: column; gap: 48px; }
+  h1 { font-size: 22px; margin: 0 0 6px; letter-spacing: -.01em; }
+  h2 { font-size: 14px; margin: 0 0 14px; font-weight: 600; color: var(--muted); }
+  .lead { color: var(--muted); margin: 0; font-size: 13.5px; max-width: 760px; }
+  .muted { color: var(--muted); } .faint { color: var(--faint); }
+  .seg { display: inline-flex; gap: 1px; background: var(--well); border-radius: 7px; padding: 2px; }
+  .seg span { border-radius: 5px; padding: 2px 11px; font-size: 12px; color: var(--muted); white-space: nowrap; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+  .seg span.on { background: var(--card); color: var(--foreground); box-shadow: 0 0 0 .5px var(--line), 0 1px 2px rgb(0 0 0 / .06); }
+  .seg i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .pickers { position: sticky; top: 12px; z-index: 5; display: flex; gap: 8px; flex-wrap: wrap; align-self: flex-start; padding: 6px; border-radius: 10px; background: color-mix(in srgb, var(--background) 85%, transparent); backdrop-filter: blur(8px); box-shadow: 0 0 0 1px var(--line); }
+  .panel { background: var(--card); border-radius: 14px; box-shadow: 0 0 0 1px var(--line); }
+
+  /* candidates */
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .cand { padding: 16px 16px 14px; display: flex; flex-direction: column; gap: 12px; cursor: pointer; position: relative; }
+  .cand.now { cursor: default; }
+  .cand.on { box-shadow: 0 0 0 1.5px var(--foreground); }
+  .cand .sizes { display: flex; align-items: flex-end; gap: 14px; }
+  .cand .nm { font-weight: 600; font-size: 13px; }
+  .cand .nm small { font-weight: 400; color: var(--faint); margin-left: 6px; font-size: 11px; }
+  .cand p { margin: 0; color: var(--muted); font-size: 11.5px; line-height: 1.5; }
+  .rec { position: absolute; top: 12px; right: 12px; font-size: 10.5px; color: var(--blue); }
+  .px { image-rendering: pixelated; }
+  .lbl { font-size: 10px; color: var(--faint); text-align: center; margin-top: 3px; font-family: var(--mono); }
+
+  /* toolbar */
+  .bars { display: flex; flex-direction: column; gap: 10px; }
+  .bar { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; border-radius: 10px; }
+  .bar.light { background: #f1f3f4; color: #3c4043; }
+  .bar.dark { background: #35363a; color: #e8eaed; }
+  .bar .url { flex: 1; height: 28px; border-radius: 14px; display: flex; align-items: center; padding: 0 14px; font-size: 12.5px; }
+  .bar.light .url { background: #fff; }
+  .bar.dark .url { background: #202124; }
+  .bar .slot { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+  .bar .slot.hl { background: color-mix(in srgb, currentColor 12%, transparent); }
+  .bar .tag { font-size: 10.5px; opacity: .55; width: 64px; }
+
+  /* states */
+  .states { display: grid; grid-template-columns: repeat(5, 1fr); }
+  .st { padding: 16px; display: flex; flex-direction: column; gap: 10px; border-left: 1px solid var(--line); }
+  .st:first-child { border-left: none; }
+  .st .row { display: flex; gap: 10px; align-items: center; }
+  .st .chip { padding: 6px; border-radius: 7px; display: inline-flex; }
+  .st .nm { font-weight: 600; font-size: 12.5px; }
+  .st p { margin: 0; color: var(--muted); font-size: 11.5px; line-height: 1.5; }
+
+  .notes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 34px; }
+  .note { display: flex; gap: 9px; }
+  .note b { display: inline-flex; width: 16px; height: 16px; border-radius: 50%; background: var(--blue); color: #fff; font-size: 10px; font-weight: 600; align-items: center; justify-content: center; flex-shrink: 0; }
+  .note p { margin: 0; font-size: 12.5px; font-weight: 500; }
+  .note p span { display: block; color: var(--muted); font-weight: 400; margin-top: 2px; line-height: 1.5; }
+
+  .big { display: flex; gap: 28px; align-items: center; padding: 22px 26px; flex-wrap: wrap; }
+  .big .tile { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .store { width: 128px; height: 128px; border-radius: 18px; background: repeating-conic-gradient(#eee 0 25%, #fff 0 50%) 0 0 / 16px 16px; display: flex; align-items: center; justify-content: center; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>Couplet 图标方案</h1>
+    <p class="lead">照 Veer 的硬币做法：16 格网格画，平面色块、左上浅右下深的渐变、字形镂空，工具栏上按本页状态变色。上面三个开关可以换形状、字形和颜色，下面所有图都跟着变。</p>
+  </header>
+
+  <div class="pickers">
+    <div class="seg" id="shape"><span data-v="tile" class="on">圆角方块</span><span data-v="coin">硬币</span></div>
+    <div class="seg" id="glyph"><span data-v="lines" class="on">两行</span><span data-v="duo">深浅两行</span></div>
+    <div class="seg" id="color"></div>
+  </div>
+
+  <section>
+    <h2>字形候选（点一个选中）</h2>
+    <div class="grid" id="cands"></div>
+  </section>
+
+  <section>
+    <h2>和 Veer 并排在工具栏上</h2>
+    <div class="bars" id="bars"></div>
+  </section>
+
+  <section>
+    <h2>工具栏状态（icon.ts 实时画，像 Veer 那样）</h2>
+    <div class="panel states" id="states"></div>
+  </section>
+
+  <section>
+    <h2>静态图标</h2>
+    <div class="panel big" id="big"></div>
+  </section>
+
+  <section>
+    <h2>说明</h2>
+    <div class="notes">
+      <div class="note"><b>1</b><p>定了：硬币 · 深浅两行 · 现在的蓝<span>和 Veer 同一个外形、同一套画法，一看就是一家的。两个靠镂空的字形分开：Veer 是 V，Couplet 是一深一浅两行。</span></p></div>
+      <div class="note"><b>2</b><p>深浅两行<span>上面一行长、镂空，是原文；下面一行短、半透明，是紧跟着的译文，就是双语对照的样子。16 像素时浅的那行比较淡，工具栏上主要靠上面那行认出来。</span></p></div>
+      <div class="note"><b>3</b><p>现在的蓝 #2f7cf6<span>沿用 Couplet 现在的蓝色，网页里译文的默认强调色不用改。它和 Veer 默认情景模式的蓝（#2b7de9）几乎一样，两个硬币都是蓝色时只能靠 V 和两行分；好在 Couplet 没翻译的页面上是灰的，只有翻译了才会两个都蓝。</span></p></div>
+      <div class="note"><b>4</b><p>平时是灰的<span>和 Veer 的“直连”一样，没翻译的网页上是灰色，翻译了才上色。看工具栏就知道这一页翻没翻、是不是自动翻的。</span></p></div>
+      <div class="note"><b>5</b><p>网页里的按钮也换<span>悬浮按钮、划词按钮现在用的是三根横线的线条图标，换成同一个图标的单色版，和工具栏对得上。</span></p></div>
+      <div class="note"><b>6</b><p>实现<span>照 Veer：couplet/src/icon.ts 在工具栏上实时画，couplet/scripts/icons.py（Pillow）画 16 / 32 / 48 / 128 和页面上用的 icon.webp，两边几何一致。</span></p></div>
+    </div>
+  </section>
+</div>
+
+<script>
+const COLORS = { teal: ["#0e9f8c", "青绿"], coral: ["#e5603e", "珊瑚橙"], indigo: ["#5b5fd6", "靛蓝"], blue: ["#2f7cf6", "现在的蓝"] };
+const GREY = "#9097a1", RED = "#e5484d", VEER = "#2b7de9";
+const GLYPHS = {
+  lines: ["两行", "原文一行、译文一行，下面短一点", false],
+  duo: ["深浅两行", "原文镂空，译文半透明", true],
+};
+let st = { shape: "coin", glyph: "duo", color: "blue" };
+let uid = 0;
+
+function lighten(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  const m = (c) => Math.round(c + (255 - c) * a);
+  return "#" + ((m(n >> 16) << 16) | (m((n >> 8) & 255) << 8) | m(n & 255)).toString(16).padStart(6, "0");
+}
+
+/** The glyph, as strokes in a mask: black cuts, grey half-cuts. */
+function glyph(g, small) {
+  const w = small ? 1.75 : 1.9;
+  const s = `stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" fill="none"`;
+  const y1 = small ? 6.4 : 6.1, y2 = small ? 9.6 : 9.9, x0 = small ? 5.4 : 4.7;
+  return `<path d="M${x0} ${y1}H${16 - x0}" stroke="#000" ${s}/><path d="M${x0} ${y2}H9.1" stroke="${g === "duo" ? "#7a7a7a" : "#000"}" ${s}/>`;
+}
+
+/**
+ * One icon. state: idle (grey), busy (pale), done (colour), error (colour + red dot), blocked (grey outline),
+ * mono (one colour, for page controls).
+ */
+function icon({ shape = st.shape, g = st.glyph, color = COLORS[st.color][0], state = "done", size = 16, px = false, mono } = {}) {
+  const id = "i" + uid++;
+  const c = state === "idle" || state === "blocked" ? GREY : state === "busy" ? lighten(color, 0.5) : color;
+  const small = false;
+  const body = shape === "coin" ? `<circle cx="8" cy="8" r="7"/>` : `<rect x="1.4" y="1.4" width="13.2" height="13.2" rx="4"/>`;
+  const err = state === "error";
+  let out = `<svg class="${px ? "px" : ""}" width="${size}" height="${size}" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">`;
+  if (state === "blocked") {
+    const o = shape === "coin" ? `<circle cx="8" cy="8" r="6.3" fill="none" stroke="${GREY}" stroke-width="1.4"/>` : `<rect x="2.1" y="2.1" width="11.8" height="11.8" rx="3.4" fill="none" stroke="${GREY}" stroke-width="1.4"/>`;
+    return out + o + glyph(g, small).replace(/#000|#7a7a7a/g, GREY) + "</svg>";
+  }
+  out += `<defs><linearGradient id="${id}g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${mono ? mono : lighten(c, 0.28)}"/><stop offset="1" stop-color="${mono ? mono : c}"/></linearGradient>`;
+  out += `<mask id="${id}m" maskUnits="userSpaceOnUse" x="0" y="0" width="16" height="16"><rect width="16" height="16" fill="#fff"/>${glyph(g, small)}${err ? `<circle cx="12.9" cy="12.9" r="3.3" fill="#000"/>` : ""}</mask></defs>`;
+  out += `<g fill="url(#${id}g)" mask="url(#${id}m)">${body}</g>`;
+  if (err) out += `<circle cx="12.9" cy="12.9" r="2.3" fill="${RED}"/>`;
+  return out + "</svg>";
+}
+
+/** Veer's coin, for comparison. */
+function veer(color = VEER, size = 16) {
+  const id = "v" + uid++;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 16 16"><defs><linearGradient id="${id}g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${lighten(color, 0.28)}"/><stop offset="1" stop-color="${color}"/></linearGradient><mask id="${id}m" maskUnits="userSpaceOnUse" x="0" y="0" width="16" height="16"><rect width="16" height="16" fill="#fff"/><path d="M4.95 5.7 8 11.05 11.05 5.7" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></mask></defs><circle cx="8" cy="8" r="7" fill="url(#${id}g)" mask="url(#${id}m)"/></svg>`;
+}
+
+/** Draws an SVG into a canvas at its real pixel size and returns it scaled up, so 16 px shows its true pixels. */
+function pixels(svgText, size, scale) {
+  const c = document.createElement("canvas");
+  c.width = size; c.height = size;
+  c.style.width = c.style.height = size * scale + "px";
+  c.className = "px";
+  const img = new Image();
+  const fallback = () => {
+    const box = document.createElement("span");
+    box.innerHTML = svgText.replace(/width="\d+" height="\d+"/, `width="${size * scale}" height="${size * scale}"`);
+    c.replaceWith(box.firstElementChild);
+  };
+  img.onload = () => {
+    try {
+      const g = c.getContext("2d");
+      g.drawImage(img, 0, 0, size, size);
+      if (!g.getImageData(0, 0, size, size).data.some((v, i) => i % 4 === 3 && v)) fallback();
+    } catch { fallback(); }
+  };
+  img.onerror = fallback;
+  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgText.includes("xmlns=") ? svgText : svgText.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" '));
+  return c;
+}
+
+const sized = (svg, label) => `<div><div class="slot-wrap">${svg}</div><div class="lbl">${label}</div></div>`;
+
+function render() {
+  const col = COLORS[st.color][0];
+  document.getElementById("color").innerHTML = Object.entries(COLORS).map(([k, [hex, nm]]) => `<span data-v="${k}" class="${k === st.color ? "on" : ""}"><i style="background:${hex}"></i>${nm}</span>`).join("");
+  for (const k of ["shape", "glyph"]) document.querySelectorAll(`#${k} span`).forEach((s) => s.classList.toggle("on", s.dataset.v === st[k]));
+
+  // candidates
+  const cands = document.getElementById("cands");
+  cands.innerHTML = Object.entries(GLYPHS).map(([g, [nm, note, rec]]) => `
+    <div class="panel cand ${g === st.glyph ? "on" : ""}" data-g="${g}">
+      ${rec ? `<span class="rec">推荐</span>` : ""}
+      <div class="sizes">
+        <div data-px="${g}|16"></div>
+        <div data-px="${g}|32"></div>
+        ${sized(icon({ g, size: 48 }), "48")}
+        ${sized(icon({ g, size: 64 }), "64")}
+      </div>
+      <div class="nm">${nm}</div>
+      <p>${note}</p>
+    </div>`).join("") + `
+    <div class="panel cand now">
+      <div class="sizes">
+        ${[16, 32, 48, 64].map((n) => sized(`<img src="../public/icons/icon-${n === 64 ? 128 : n}.png" width="${n === 16 ? 32 : n}" height="${n === 16 ? 32 : n}" style="${n === 16 ? "image-rendering:pixelated" : ""}" alt="">`, n === 16 ? "16 ×2" : String(n))).join("")}
+      </div>
+      <div class="nm">现在的图标</div>
+      <p>立体的两个对话框，蓝色。和 Toolbelt 的位图风格一致，但工具栏上没法按状态变色</p>
+    </div>`;
+  cands.querySelectorAll("[data-px]").forEach((el) => {
+    const [g, s] = el.dataset.px.split("|");
+    const wrap = document.createElement("div");
+    wrap.append(pixels(icon({ g, size: +s }), +s, s === "16" ? 2 : 1));
+    el.append(wrap);
+    el.insertAdjacentHTML("beforeend", `<div class="lbl">${s}${s === "16" ? " ×2" : ""}</div>`);
+  });
+  cands.querySelectorAll(".cand").forEach((el) => el.addEventListener("click", () => { st.glyph = el.dataset.g; render(); }));
+
+  // toolbars: real 16 px icons (×2 for retina look) next to Veer's coin in several profile colours
+  const bars = document.getElementById("bars");
+  bars.innerHTML = "";
+  for (const theme of ["light", "dark"]) {
+    for (const [tag, state, vcol] of [["未翻译", "idle", VEER], ["已翻译", "done", "#e0763a"], ["出错", "error", "#2f9c5c"]]) {
+      const b = document.createElement("div");
+      b.className = `bar ${theme}`;
+      b.innerHTML = `<span class="tag">${tag}</span><div class="url">nytimes.com/2026/12/05/science/bread.html</div>`;
+      for (const s of [veer(vcol, 16), icon({ state, size: 16 })]) {
+        const slot = document.createElement("div");
+        slot.className = "slot";
+        slot.append(pixels(s, 32, 0.5));
+        b.append(slot);
+      }
+      const dots = document.createElement("div");
+      dots.className = "slot";
+      dots.innerHTML = `<span style="font-size:16px;line-height:1;opacity:.7">⋮</span>`;
+      b.append(dots);
+      bars.append(b);
+    }
+  }
+
+  // states
+  const S = [
+    ["idle", "没翻译", "灰色。网页没翻译，或者这个网站设了不翻。"],
+    ["busy", "正在翻译", "浅色。正在翻；翻完变成实色。"],
+    ["done", "已翻译", "实色。这一页显示着译文（双语或只看译文）。"],
+    ["error", "出错", "右下角红点。有段落没翻成，打开弹出窗口看原因（比如密钥不对、超时）。"],
+    ["blocked", "用不了", "灰色描边。浏览器自己的页面和扩展商店，Couplet 不能运行。"],
+  ];
+  document.getElementById("states").innerHTML = S.map(([state, nm, note]) => `
+    <div class="st"><div class="row">
+      <span class="chip" style="background:#f1f3f4"><span data-st="${state}|l"></span></span>
+      <span class="chip" style="background:#35363a"><span data-st="${state}|d"></span></span>
+      ${icon({ state, size: 40 })}
+    </div><div class="nm">${nm}</div><p>${note}</p></div>`).join("");
+  document.querySelectorAll("[data-st]").forEach((el) => el.append(pixels(icon({ state: el.dataset.st.split("|")[0], size: 32 }), 32, 0.5)));
+
+  // big
+  const storeSvg = icon({ size: 96 }).replace("<svg ", `<svg style="filter:drop-shadow(0 3px 4px rgb(20 40 60 / .22))" `);
+  document.getElementById("big").innerHTML = `
+    <div class="tile"><div class="store">${storeSvg}</div><div class="lbl">128 · 商店（96 + 16 边距）</div></div>
+    <div class="tile">${icon({ size: 48 })}<div class="lbl">48 · 扩展页</div></div>
+    <div class="tile">${icon({ size: 32 })}<div class="lbl">32</div></div>
+    <div class="tile">${icon({ size: 16 })}<div class="lbl">16</div></div>
+    <div class="tile" style="margin-left:24px">
+      <div style="display:flex;gap:8px;align-items:center;font-weight:600;font-size:13px">${icon({ size: 18 })}Couplet</div>
+      <div class="lbl">弹出窗口页头 18</div>
+    </div>
+    <div class="tile">
+      <div style="display:flex;gap:8px;align-items:center;font-weight:600;font-size:14px">${icon({ size: 22 })}Couplet</div>
+      <div class="lbl">设置页 22</div>
+    </div>
+    <div class="tile">
+      <div style="display:flex;gap:10px">
+        <div style="width:34px;height:34px;border-radius:17px 0 0 17px;background:#fff;box-shadow:0 6px 20px rgb(0 0 0 / .14),0 0 0 1px rgb(0 0 0 / .06);display:flex;align-items:center;justify-content:center">${icon({ size: 18, mono: "#1f2328" })}</div>
+        <div style="width:34px;height:34px;border-radius:17px 0 0 17px;background:#fff;box-shadow:0 6px 20px rgb(0 0 0 / .14),0 0 0 1px rgb(0 0 0 / .06);display:flex;align-items:center;justify-content:center">${icon({ size: 18 })}</div>
+      </div>
+      <div class="lbl">网页里的悬浮按钮（单色 / 已翻译）</div>
+    </div>
+    <div class="tile" style="margin-left:24px">
+      <div style="display:flex;gap:6px;align-items:center">${[["#0e9f8c"], ["#e5603e"], ["#5b5fd6"]].map(([c]) => icon({ size: 28, color: c })).join("")}${veer(VEER, 28)}<span class="faint" style="font-size:11px;margin-left:4px">← Veer</span></div>
+      <div class="lbl">三个颜色和 Veer</div>
+    </div>`;
+}
+
+for (const k of ["shape", "glyph", "color"]) {
+  document.getElementById(k).addEventListener("click", (e) => {
+    const v = e.target.closest("span")?.dataset.v;
+    if (v) { st[k] = v; render(); }
+  });
+}
+render();
+</script>
+</body>
+</html>

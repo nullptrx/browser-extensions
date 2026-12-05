@@ -5,18 +5,22 @@
 import { EngineError, limits } from "./core/engines";
 import { AUTO, findLanguage, sameLanguage } from "./core/languages";
 import { prepare } from "./core/pipeline";
-import type { EngineId, Settings } from "./core/settings";
+import { featureEngine, type EngineId, type Settings } from "./core/settings";
 import { isFailure, type TranslateReply, type TranslateRequest } from "./messages";
 
 export type Request = Omit<TranslateRequest, "type">;
 
-export const engineFor = (s: Settings, r: Pick<Request, "feature" | "engine">): EngineId => r.engine ?? s.engines[r.feature];
+/** The page translating: its address picks the site's own service and expert. */
+const here = () => (typeof location !== "undefined" && /^(https?|file):/.test(location.href) ? location.href : undefined);
+
+export const engineFor = (s: Settings, r: Pick<Request, "feature" | "engine" | "url">): EngineId => r.engine ?? featureEngine(s, r.feature, r.url ?? here());
 
 /** Whether the service keeps inline tags, so the caller knows whether to send rich text or plain text. */
-export const keepsTags = (s: Settings, r: Pick<Request, "feature" | "engine">) => limits[engineFor(s, r)].html;
+export const keepsTags = (s: Settings, r: Pick<Request, "feature" | "engine" | "url">) => limits(engineFor(s, r)).html;
 
 export async function translateTexts(s: Settings, r: Request): Promise<string[]> {
   if (!r.texts.length) return [];
+  r = { ...r, url: r.url ?? here() };
   const engine = engineFor(s, r);
   if (engine === "browser") {
     const p = prepare(s, engine, r.texts);
