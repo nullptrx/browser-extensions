@@ -1,0 +1,9 @@
+{
+  "name": { "message": "Couplet: bilingual web page translation" },
+  "shortName": { "message": "Couplet" },
+  "description": { "message": "Read any page in two languages: translations under each paragraph, hover and selection, typing, YouTube subtitles, PDFs." },
+  "cmdToggle": { "message": "Translate the page or show the original" },
+  "cmdWhole": { "message": "Translate the whole page, menus included" },
+  "cmdMode": { "message": "Switch between bilingual and translation only" },
+  "cmdImages": { "message": "Translate the pictures on the page" }
+}

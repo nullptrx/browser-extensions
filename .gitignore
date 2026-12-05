@@ -3,4 +3,4 @@ node_modules/
 */release/
 .DS_Store
 *.tsbuildinfo
-gloss/public/pdfjs/
+couplet/public/pdfjs/

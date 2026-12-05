@@ -19,7 +19,7 @@ node --import ./scripts/checks/hooks.mjs scripts/checks/proxy-engine.test.mts
 | `totp` | RFC 4648 / 4226 / 6238 test vectors, and random secrets checked against Python's `hmac` |
 | `proxy-engine` | Veer's rule engine: first-match order, nested profiles, bypass lists, IP ranges, and `route()` against the generated PAC script on thousands of random addresses |
 | `proxy-traffic` | Veer's grouping of hosts by site, a tab's requested hosts and their failures, rule hit counts, and temporary rules (ahead of the profile's own, in `route()` and the PAC script) |
-| `gloss-core` | Gloss's core: languages, settings and old data, splitting and batching, privacy placeholders and glossary, every engine against a fake `fetch` (requests and replies), subtitle formats and YouTube captions. `LIVE=1` also calls Google's free endpoint. |
+| `couplet-core` | Couplet's core: languages, settings and old data, splitting and batching, privacy placeholders and glossary, every engine against a fake `fetch` (requests and replies), subtitle formats and YouTube captions. `LIVE=1` also calls Google's free endpoint. |
 | `proxy-lists` | Veer's list formats (Clash, AutoProxy/GFWList, SwitchyOmega, domain lists), a 100,000-line list's speed, SwitchyOmega backup import, own backups and merging |
 
 ## In a browser
@@ -33,10 +33,10 @@ node scripts/checks/browser/proxy.mjs  [browser] [screenshot folder]   # Veer: a
 node scripts/checks/browser/pages.mjs  [browser] [screenshot folder]   # Toolbelt: JSON pages (CSP, sandbox, JSONP, broken JSON), code tool, popup
 node scripts/checks/browser/tools.mjs  [browser] [screenshot folder]   # Toolbelt: hand-off to the app, node editing, bases, images, narrow Chinese layout
 node scripts/checks/browser/window.mjs [browser]                       # Toolbelt: opening in a tab or a window of its own
-node scripts/checks/browser/gloss.mjs  [browser] [screenshot folder]   # Gloss: assertions, ends with "all passed"
+node scripts/checks/browser/couplet.mjs  [browser] [screenshot folder]   # Couplet: assertions, ends with "all passed"
 node scripts/checks/browser/totp.mjs   [browser] [screenshot folder]   # Toolbelt: folding sidebar, TOTP codes against Python, QR read-back
 ```
 
-`proxy.mjs` runs two local HTTP proxies (9431, and 9432 which wants a login) and a third whose password never matches (9433). The test host names end in `.test` and don't exist, so a request that went direct fails to load; the page text says which proxy carried the others. `gloss.mjs` serves test pages and a fake OpenAI-compatible service on port 9450 whose "translation" is 【译】 plus the text, and maps `www.youtube.com` to a local HTTPS copy of it (youtube.com is on the browser's HTTPS-only list; the script makes a throwaway certificate with `openssl`). It covers page translation (tags kept, skipping, lazy and changing content, translation-only mode, restoring the page exactly, cache, privacy mode, glossary), hover, selection, typing, pictures, video and YouTube subtitles, the documents page with a PDF, an EPUB, SRT, Markdown and HTML, the options pages and the popup. The Toolbelt scripts print what they saw for a person to read; they aren't assertions.
+`proxy.mjs` runs two local HTTP proxies (9431, and 9432 which wants a login) and a third whose password never matches (9433). The test host names end in `.test` and don't exist, so a request that went direct fails to load; the page text says which proxy carried the others. `couplet.mjs` serves test pages and a fake OpenAI-compatible service on port 9450 whose "translation" is 【译】 plus the text, and maps `www.youtube.com` to a local HTTPS copy of it (youtube.com is on the browser's HTTPS-only list; the script makes a throwaway certificate with `openssl`). It covers page translation (tags kept, skipping, lazy and changing content, translation-only mode, restoring the page exactly, cache, privacy mode, glossary), hover, selection, typing, pictures, video and YouTube subtitles, the documents page with a PDF, an EPUB, SRT, Markdown and HTML, the options pages and the popup. The Toolbelt scripts print what they saw for a person to read; they aren't assertions.
 
 A script that stops halfway leaves its browser running and holding its port: `pkill -f browser-ext-`.

@@ -1,9 +1,0 @@
-{
-  "name": { "message": "Gloss：双语对照网页翻译" },
-  "shortName": { "message": "Gloss" },
-  "description": { "message": "每段原文下面显示译文，双语对照阅读网页。支持悬停和划词翻译、输入框翻译、YouTube 双语字幕、PDF 和电子书翻译。" },
-  "cmdToggle": { "message": "翻译网页 / 显示原文" },
-  "cmdWhole": { "message": "翻译整个网页（包括导航和菜单）" },
-  "cmdMode": { "message": "切换双语对照 / 只看译文" },
-  "cmdImages": { "message": "翻译网页上的图片" }
-}

@@ -1,0 +1,61 @@
+/** The CSS Couplet adds to a page: the translation element and its styles. */
+import type { Style } from "../core/settings";
+
+export const STYLE_CSS: Record<Style, string> = {
+  plain: "",
+  faded: "opacity:.72;",
+  underline: "text-decoration:underline;text-decoration-color:var(--couplet-c);text-decoration-thickness:1.5px;text-underline-offset:.22em;",
+  dashed: "text-decoration:underline dashed;text-decoration-color:var(--couplet-c);text-underline-offset:.22em;",
+  dotted: "text-decoration:underline dotted;text-decoration-color:var(--couplet-c);text-decoration-thickness:2px;text-underline-offset:.22em;",
+  wavy: "text-decoration:underline wavy;text-decoration-color:var(--couplet-c);text-underline-offset:.22em;",
+  highlight: "background:color-mix(in srgb,var(--couplet-c) 16%,transparent);border-radius:3px;-webkit-box-decoration-break:clone;box-decoration-break:clone;",
+  marker: "background:linear-gradient(transparent 58%,color-mix(in srgb,var(--couplet-c) 32%,transparent) 58%);-webkit-box-decoration-break:clone;box-decoration-break:clone;",
+  background: "background:color-mix(in srgb,currentColor 7%,transparent);padding:.15em .4em;border-radius:6px;-webkit-box-decoration-break:clone;box-decoration-break:clone;",
+  divider: "border-top:1px dashed color-mix(in srgb,currentColor 30%,transparent);padding-top:.3em;",
+  quote: "border-left:3px solid var(--couplet-c);padding-left:.6em;",
+  card: "background:color-mix(in srgb,currentColor 5%,transparent);padding:.45em .7em;border-radius:10px;box-shadow:0 0 0 1px color-mix(in srgb,currentColor 10%,transparent);",
+  border: "border:1px dashed var(--couplet-c);padding:.3em .5em;border-radius:6px;",
+  italic: "font-style:italic;",
+  bold: "font-weight:600;",
+  blur: "filter:blur(4px);transition:filter .2s;cursor:pointer;",
+};
+
+/** Styles that only make sense on a block (a border or a rule above). */
+const BLOCK_ONLY = new Set<Style>(["divider", "quote", "card", "border"]);
+
+export function pageCss(style: Style, color: string, extra: string): string {
+  const s = STYLE_CSS[style];
+  return `
+couplet-t{display:block;margin:.3em 0 0;font:inherit;color:inherit;line-height:inherit;letter-spacing:normal;word-break:normal;overflow-wrap:break-word;--couplet-c:${color};}
+couplet-t.couplet-inline{display:inline;margin:0 0 0 .45em;}
+couplet-t.couplet-inline::before{content:none}
+couplet-t > .couplet-body{${s}}
+couplet-t:not(.couplet-inline) > .couplet-body{display:${BLOCK_ONLY.has(style) ? "block" : "inline"};}
+${style === "blur" ? "couplet-t > .couplet-body:hover,couplet-t.couplet-shown > .couplet-body{filter:none}" : ""}
+couplet-t.couplet-wait > .couplet-body{display:inline-flex;gap:3px;vertical-align:middle;filter:none;background:none;border:0;padding:0;box-shadow:none;text-decoration:none}
+couplet-t.couplet-wait i{width:4px;height:4px;border-radius:50%;background:currentColor;opacity:.35;animation:couplet-dot 1s infinite ease-in-out}
+couplet-t.couplet-wait i:nth-child(2){animation-delay:.15s}couplet-t.couplet-wait i:nth-child(3){animation-delay:.3s}
+@keyframes couplet-dot{0%,80%,100%{opacity:.2;transform:none}40%{opacity:.7;transform:translateY(-2px)}}
+couplet-t.couplet-error > .couplet-body{color:#d24b3e;font-size:.85em;cursor:pointer;filter:none;background:none;text-decoration:underline dotted}
+.couplet-hide{font-size:0!important;line-height:0!important}
+.couplet-hide > :not(couplet-t){display:none!important}
+.couplet-hide > couplet-t{font-size:var(--couplet-fs);line-height:var(--couplet-lh);margin:0}
+couplet-o.couplet-off{display:none!important}
+couplet-o{display:contents}
+${extra}`;
+}
+
+export function ensureStyle(id: string, css: string, root: Document | ShadowRoot = document) {
+  const host = root instanceof Document ? root.head ?? root.documentElement : root;
+  let el = (root instanceof Document ? root.getElementById(id) : root.querySelector(`#${id}`)) as HTMLStyleElement | null;
+  if (!el) {
+    el = document.createElement("style");
+    el.id = id;
+    host.appendChild(el);
+  }
+  if (el.textContent !== css) el.textContent = css;
+}
+
+export function removeStyle(id: string) {
+  document.getElementById(id)?.remove();
+}

@@ -1,0 +1,403 @@
+/**
+ * Translating a page: find the paragraphs, translate the ones near the screen as they come into view, put
+ * each translation after its paragraph, and keep up with paragraphs the page adds or changes later.
+ */
+import { EngineError } from "../core/engines";
+import { rulesFor, type Mode, type Settings } from "../core/settings";
+import { detectedIsTarget, inTarget, worthTranslating } from "../core/text";
+import type { Strings } from "../strings";
+import { detectLanguage, keepsTags, translateTexts } from "../translator";
+import { collect, isOurs, isShort, rebuild, serialise, textOf, type Scan, type Unit } from "./dom";
+import { ensureStyle, pageCss, removeStyle } from "./styles";
+
+interface Item {
+  unit: Unit;
+  /** The text when it was translated, to notice later edits. */
+  text: string;
+  el: HTMLElement;
+  state: "waiting" | "queued" | "busy" | "done" | "error" | "skip";
+  wrapper?: HTMLElement;
+  /** A short label, shown on the same line as its translation. */
+  short?: boolean;
+}
+
+export interface Progress {
+  done: number;
+  pending: number;
+  error?: string;
+}
+
+export class PageTranslator {
+  active = false;
+  mode: Mode = "bilingual";
+  private items = new Map<Node, Item>();
+  /** Every unit's first node → its item; hosts → their items. */
+  private byHost = new WeakMap<Element, Item[]>();
+  private queue: Item[] = [];
+  private timer = 0;
+  private io: IntersectionObserver | null = null;
+  private mo: MutationObserver | null = null;
+  private rescan = new Set<Element>();
+  private rescanTimer = 0;
+  private whole = false;
+  private running = 0;
+  private lastError = "";
+  pageLanguage: string | undefined;
+
+  constructor(
+    private settings: () => Settings,
+    private onProgress: (p: Progress) => void,
+    private t: () => Strings,
+  ) {}
+
+  private scan(): Scan {
+    const s = this.settings();
+    const rules = rulesFor(s, location.href);
+    const exclude = rules
+      .flatMap((r) => r.exclude.split("\n"))
+      .map((x) => x.trim())
+      .filter(Boolean)
+      .join(",");
+    return { mainOnly: s.mainOnly && !this.whole, exclude };
+  }
+
+  private roots(): Element[] {
+    const s = this.settings();
+    const include = rulesFor(s, location.href)
+      .flatMap((r) => r.include.split("\n"))
+      .map((x) => x.trim())
+      .filter(Boolean);
+    if (include.length && !this.whole) {
+      try {
+        const found = Array.from(document.querySelectorAll(include.join(",")));
+        if (found.length) return found;
+      } catch {
+        /* bad selector: fall back to the body */
+      }
+    }
+    return [document.body];
+  }
+
+  private css() {
+    const s = this.settings();
+    const extra = [s.css, ...rulesFor(s, location.href).map((r) => r.css)].filter(Boolean).join("\n");
+    ensureStyle("couplet-page", pageCss(s.style, s.color, extra));
+  }
+
+  start(mode: Mode, whole = false) {
+    this.mode = mode;
+    if (this.active && whole === this.whole) return this.applyMode();
+    if (this.active) this.stop();
+    this.active = true;
+    this.whole = whole;
+    this.lastError = "";
+    this.css();
+    this.io = new IntersectionObserver((entries) => this.onVisible(entries), { rootMargin: "120% 0px 120% 0px" });
+    this.mo = new MutationObserver((records) => this.onMutations(records));
+    this.mo.observe(document.body, { childList: true, subtree: true, characterData: true });
+    for (const root of this.roots()) this.add(collect(root, this.scan()));
+    // The page title (shown in the tab) is translated too, after the page itself.
+    this.report();
+  }
+
+  /** Puts the page back as it was. */
+  stop() {
+    this.active = false;
+    this.io?.disconnect();
+    this.mo?.disconnect();
+    this.io = this.mo = null;
+    clearTimeout(this.timer);
+    clearTimeout(this.rescanTimer);
+    for (const it of this.items.values()) this.remove(it);
+    this.items.clear();
+    this.byHost = new WeakMap();
+    this.queue = [];
+    removeStyle("couplet-page");
+    this.report();
+  }
+
+  restyle() {
+    if (this.active) this.css();
+  }
+
+  setMode(mode: Mode) {
+    this.mode = mode;
+    this.applyMode();
+  }
+
+  private applyMode() {
+    for (const it of this.items.values()) if (it.state === "done") this.show(it);
+    this.report();
+  }
+
+  private add(units: Unit[]) {
+    for (const u of units) {
+      const key = u.nodes[0];
+      if (this.items.has(key)) continue;
+      const text = textOf(u);
+      if (!worthTranslating(text)) continue;
+      const el = document.createElement("couplet-t");
+      el.setAttribute("translate", "no");
+      const it: Item = { unit: u, text, el, state: "waiting" };
+      this.items.set(key, it);
+      const list = this.byHost.get(u.host) ?? [];
+      list.push(it);
+      this.byHost.set(u.host, list);
+      this.io?.observe(u.host);
+    }
+  }
+
+  private onVisible(entries: IntersectionObserverEntry[]) {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      this.io?.unobserve(e.target);
+      for (const it of this.byHost.get(e.target) ?? []) if (it.state === "waiting") this.enqueue(it);
+    }
+  }
+
+  /** Translates one unit now (hover translation), whether or not the page is being translated. */
+  translateOne(u: Unit): boolean {
+    const key = u.nodes[0];
+    const existing = this.items.get(key);
+    if (existing) {
+      // Hovering again over a hover translation hides it.
+      if (!this.active && existing.state === "done") {
+        this.remove(existing);
+        this.items.delete(key);
+        return false;
+      }
+      return true;
+    }
+    this.css();
+    this.add([u]);
+    const it = this.items.get(key);
+    if (it) this.enqueue(it, true);
+    return true;
+  }
+
+  private enqueue(it: Item, now = false) {
+    it.state = "queued";
+    this.placeholder(it);
+    this.queue.push(it);
+    clearTimeout(this.timer);
+    this.timer = window.setTimeout(() => this.flush(), now ? 0 : 60);
+    this.report();
+  }
+
+  private placeholder(it: Item) {
+    it.el.className = "couplet-wait";
+    it.el.replaceChildren(Object.assign(document.createElement("span"), { className: "couplet-body" }));
+    it.el.firstElementChild!.append(document.createElement("i"), document.createElement("i"), document.createElement("i"));
+    this.place(it);
+  }
+
+  /** Puts the translation element after the unit's last node (inside the host). */
+  private place(it: Item) {
+    const last = it.unit.nodes[it.unit.nodes.length - 1];
+    if (!last.parentNode) return;
+    if (it.el.previousSibling !== last && it.el.parentNode !== it.wrapper) last.parentNode.insertBefore(it.el, last.nextSibling);
+  }
+
+  private async flush() {
+    const s = this.settings();
+    const batch = this.queue.splice(0, 60);
+    if (!batch.length) return;
+    if (this.queue.length) this.timer = window.setTimeout(() => this.flush(), 0);
+
+    // Leave out paragraphs already in the target language.
+    const keep: Item[] = [];
+    for (const it of batch) {
+      if (!it.el.isConnected && !it.unit.nodes[0].isConnected) continue;
+      let already = inTarget(it.text, s.target);
+      if (already === undefined) {
+        if (this.pageLanguage && it.text.length < 60) already = detectedIsTarget(this.pageLanguage, s.target);
+        else already = detectedIsTarget(await detectLanguage(it.text), s.target);
+      }
+      if (already) {
+        it.state = "skip";
+        it.el.remove();
+      } else keep.push(it);
+    }
+    if (!keep.length) return this.report();
+
+    const rich = keepsTags(s, { feature: "page" });
+    const parts = keep.map((it) => serialise(it.unit.nodes));
+    keep.forEach((it) => (it.state = "busy"));
+    this.running++;
+    this.report();
+    try {
+      const out = await translateTexts(s, {
+        feature: "page",
+        texts: parts.map((p) => (rich ? p.html : p.text)),
+        from: s.source,
+        to: s.target,
+        html: rich,
+        kind: "page",
+        title: document.title,
+      });
+      keep.forEach((it, i) => {
+        const t = out[i] ?? "";
+        it.el.className = "";
+        const body = document.createElement("span");
+        body.className = "couplet-body";
+        if (rich) body.append(rebuild(t, parts[i].refs));
+        else body.textContent = t;
+        it.el.replaceChildren(body);
+        if (!t.trim() || t.trim() === parts[i].text) {
+          it.state = "skip";
+          it.el.remove();
+          return;
+        }
+        it.short = isShort(it.unit, parts[i].text);
+        it.el.lang = s.target;
+        it.state = "done";
+        this.show(it);
+      });
+      this.lastError = "";
+    } catch (e) {
+      const msg = e instanceof EngineError ? `${e.code}: ${e.message}` : String(e);
+      this.lastError = msg;
+      for (const it of keep) {
+        it.state = "error";
+        it.el.className = "couplet-error";
+        const body = document.createElement("span");
+        body.className = "couplet-body";
+        body.textContent = "⚠ " + (e instanceof EngineError && e.code === "setup" ? this.t().pageSetup : this.t().pageRetry);
+        body.title = msg;
+        body.onclick = (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          if (e instanceof EngineError && e.code === "setup") chrome.runtime.sendMessage({ type: "openOptions", hash: "services" });
+          else for (const x of keep) if (x.state === "error") this.enqueue(x, true);
+        };
+        it.el.replaceChildren(body);
+      }
+    } finally {
+      this.running--;
+      this.report();
+    }
+  }
+
+  /** Shows a translated unit in the current mode. */
+  private show(it: Item) {
+    this.place(it);
+    const only = this.mode === "translation" && this.active;
+    const u = it.unit;
+    const host = u.host as HTMLElement;
+    if (u.whole) {
+      if (only && !host.classList.contains("couplet-hide")) {
+        const cs = getComputedStyle(host);
+        hadAttrs.set(host, [host.getAttribute("class"), host.getAttribute("style")]);
+        host.style.setProperty("--couplet-fs", cs.fontSize);
+        host.style.setProperty("--couplet-lh", cs.lineHeight);
+        host.classList.add("couplet-hide");
+      } else if (!only) unhide(host);
+      it.el.classList.toggle("couplet-inline", !!it.short && !only);
+      return;
+    }
+    it.el.classList.toggle("couplet-inline", !!it.short && !only);
+    // A run inside a larger block: hide its nodes by wrapping them.
+    if (only && !it.wrapper) {
+      const w = document.createElement("couplet-o");
+      w.className = "couplet-off";
+      u.nodes[0].parentNode?.insertBefore(w, u.nodes[0]);
+      for (const n of u.nodes) w.appendChild(n);
+      it.wrapper = w;
+      w.after(it.el);
+    } else if (!only && it.wrapper) this.unwrap(it);
+  }
+
+  private unwrap(it: Item) {
+    const w = it.wrapper;
+    if (!w) return;
+    w.replaceWith(...Array.from(w.childNodes));
+    it.wrapper = undefined;
+  }
+
+  private remove(it: Item) {
+    this.unwrap(it);
+    it.el.remove();
+    unhide(it.unit.host as HTMLElement);
+  }
+
+  // -------------------------------------------------------------------------------------------------------
+  // Pages that change
+
+  private onMutations(records: MutationRecord[]) {
+    for (const r of records) {
+      const target = r.target.nodeType === 1 ? (r.target as Element) : r.target.parentElement;
+      if (!target || isOurs(target) || target.closest("couplet-t, couplet-ui, [data-couplet-ui]")) continue;
+      if (r.type === "childList") {
+        // Our own insertions and removals.
+        if ([...Array.from(r.addedNodes), ...Array.from(r.removedNodes)].every((n) => n.nodeType === 1 && isOurs(n as Element))) continue;
+        if ([...Array.from(r.addedNodes)].every((n) => n.nodeType === 1 && (n as Element).tagName === "COUPLET-O")) continue;
+      }
+      this.rescan.add(target);
+    }
+    if (this.rescan.size) {
+      clearTimeout(this.rescanTimer);
+      this.rescanTimer = window.setTimeout(() => this.doRescan(), 250);
+    }
+  }
+
+  private doRescan() {
+    if (!this.active) return;
+    const roots = Array.from(this.rescan).filter((el) => el.isConnected);
+    this.rescan.clear();
+    // Drop translations whose paragraph changed or went away; the scan below translates them again.
+    for (const [key, it] of this.items) {
+      if (!key.isConnected) {
+        it.el.remove();
+        this.items.delete(key);
+        continue;
+      }
+      if ((it.state === "done" || it.state === "skip") && roots.some((r) => r.contains(key)) && textOf(it.unit) !== it.text) {
+        this.remove(it);
+        this.items.delete(key);
+      }
+    }
+    // Scan the outermost changed elements, inside the parts of the page that are being translated.
+    const top = roots.filter((r) => !roots.some((o) => o !== r && o.contains(r)));
+    const inside = this.roots();
+    const scan = this.scan();
+    for (const r of top) {
+      const root = inside.some((i) => i.contains(r)) ? r : inside.find((i) => r.contains(i));
+      if (!root) continue;
+      // Re-scan from the nearest block so a changed run is found again.
+      this.add(collect(root === r ? r.closest("p, li, div, td, section, article, main, body, h1, h2, h3, h4, h5, h6, dd, dt, blockquote") ?? r : root, scan));
+    }
+    // Items added inside elements already on screen won't get an intersection event of their own.
+    for (const it of this.items.values()) if (it.state === "waiting") this.io?.observe(it.unit.host);
+    this.report();
+  }
+
+  private report() {
+    let done = 0;
+    let pending = 0;
+    for (const it of this.items.values()) {
+      if (it.state === "done") done++;
+      else if (it.state === "queued" || it.state === "busy") pending++;
+    }
+    this.onProgress({ done, pending, error: this.lastError || undefined });
+  }
+
+  get busy() {
+    return this.running > 0 || this.queue.length > 0;
+  }
+}
+
+/** The class and style attributes a block had before translation-only mode hid it. */
+const hadAttrs = new WeakMap<HTMLElement, [string | null, string | null]>();
+
+/** Undoes translation-only hiding, leaving the attributes exactly as they were. */
+function unhide(host: HTMLElement) {
+  const was = hadAttrs.get(host);
+  if (!was || !host.classList?.contains("couplet-hide")) return;
+  host.classList.remove("couplet-hide");
+  host.style.removeProperty("--couplet-fs");
+  host.style.removeProperty("--couplet-lh");
+  // Drop attributes that only exist because we added to them.
+  if (was[0] === null && !host.getAttribute("class")) host.removeAttribute("class");
+  if (was[1] === null && !host.getAttribute("style")) host.removeAttribute("style");
+  hadAttrs.delete(host);
+}

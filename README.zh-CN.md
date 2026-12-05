@@ -1,6 +1,6 @@
-# Toolbelt、Veer 和 Gloss
+# Toolbelt、Veer 和 Couplet
 
-三个 Chrome / Edge 浏览器扩展（Manifest V3）。不用注册，没有统计，不会把任何东西发给我们。Gloss 要翻译的文字只发给你选的翻译服务。
+三个 Chrome / Edge 浏览器扩展（Manifest V3）。不用注册，没有统计，不会把任何东西发给我们。Couplet 要翻译的文字只发给你选的翻译服务。
 
 [English](README.md)
 
@@ -32,9 +32,9 @@
 
 权限：`proxy`、`storage`、`unlimitedStorage`、`alarms`、`webRequest` 和 `webRequestAuthProvider`（代理登录），以及所有网站的访问权限（下载你添加的列表、代理登录、显示当前标签页走哪个代理）。Veer 自己只访问你添加的列表和 PAC 地址。
 
-## Gloss
+## Couplet
 
-双语读网页：每段原文下面跟着译文，也可以只看译文。
+双语读网页：每段原文下面跟着译文，也可以只看译文。名字取自 couplet（对联、成对的两行诗）：原文一行，译文一行。
 
 - **网页**：滚到哪翻到哪，链接、加粗、行内代码都保留；已经是你母语的段落、代码块、导航和页脚默认跳过（用“翻译整个网页”就连这些一起翻）。网页后来加载的内容也会翻。译文有 16 种样式，可以写自己的 CSS，也可以按网站设置：总是翻、从不翻、翻哪部分、用哪种显示方式。
 - **悬停**在段落上按一下键（默认 Shift），只翻这一段。**划词**弹出译文，单个词还有词典释义，可以朗读、复制。
@@ -61,7 +61,7 @@ npm install
 npm run build
 ```
 
-然后打开 `chrome://extensions`（或 `edge://extensions`），打开“开发者模式”，点“加载已解压的扩展程序”，选择 `toolbelt/dist`、`veer/dist` 或 `gloss/dist`。
+然后打开 `chrome://extensions`（或 `edge://extensions`），打开“开发者模式”，点“加载已解压的扩展程序”，选择 `toolbelt/dist`、`veer/dist` 或 `couplet/dist`。
 
 ## 开发
 
@@ -69,26 +69,26 @@ npm run build
 shared/     JSON、编解码、时间戳、二维码工具，通用控件和共用样式
 toolbelt/   Toolbelt：弹窗、工具页、JSON 页面查看器、内容脚本、service worker
 veer/       Veer：弹窗、设置页、service worker；core/ 是规则引擎和列表解析
-gloss/      Gloss：弹窗、设置页、文档页、内容脚本、service worker；core/ 是翻译引擎和各种解析
+couplet/      Couplet：弹窗、设置页、文档页、内容脚本、service worker；core/ 是翻译引擎和各种解析
 scripts/    打包 zip 和各项检查
 ```
 
 ```bash
 npm run toolbelt:dev   # 在 http://localhost:5180 调试 Toolbelt 的页面（没有 chrome.* 接口，设置存在 localStorage）
 npm run veer:dev       # 在 http://localhost:5181 调试 Veer 的弹窗和设置页（不会真的改代理）
-npm run gloss:dev      # 在 http://localhost:5182 调试 Gloss 的弹窗、设置页和文档页
+npm run couplet:dev      # 在 http://localhost:5182 调试 Couplet 的弹窗、设置页和文档页
 npm run typecheck
 npm test               # 用 Node 跑逻辑检查
 npm run veer:zip       # 打包上架用的 zip 到 veer/release/（toolbelt:zip 同理）
 ```
 
-`npm test` 一共约 3.3 万项检查：规则引擎和它生成的 PAC 脚本在随机地址上逐个对照、每种列表格式、RFC 里的 TOTP 测试向量、各种编解码等。`scripts/checks/browser/` 里的检查会把构建好的扩展装进无界面的 Chrome for Testing 实际操作；Veer 的检查会启动两个本地代理，核对每个请求真正走了哪里；Gloss 的检查用一个假的 AI 服务，核对发出去的内容和每段译文放的位置。详见 [scripts/checks/README.md](scripts/checks/README.md)。
+`npm test` 一共约 3.3 万项检查：规则引擎和它生成的 PAC 脚本在随机地址上逐个对照、每种列表格式、RFC 里的 TOTP 测试向量、各种编解码等。`scripts/checks/browser/` 里的检查会把构建好的扩展装进无界面的 Chrome for Testing 实际操作；Veer 的检查会启动两个本地代理，核对每个请求真正走了哪里；Couplet 的检查用一个假的 AI 服务，核对发出去的内容和每段译文放的位置。详见 [scripts/checks/README.md](scripts/checks/README.md)。
 
 三个扩展都有中英文界面。新增文案要同时写进中英文两份 `strings.ts`，中文按中文读者的习惯单独写，不逐句翻译。
 
 ## 致谢
 
-Veer 的规则语义（主机通配符、AutoProxy、SwitchyOmega 备份格式）参照 [SwitchyOmega](https://github.com/FelisCatus/SwitchyOmega) 的文档和源码实现，没有复制它的代码。Clash 规则的处理参照 [mihomo](https://wiki.metacubex.one/) 的文档。Gloss 用 [pdf.js](https://github.com/mozilla/pdf.js) 读 PDF，用 [JSZip](https://github.com/Stuk/jszip) 读写 EPUB。Toolbelt 用到了 [javascript-obfuscator](https://github.com/javascript-obfuscator/javascript-obfuscator)、[terser](https://github.com/terser/terser)、[csso](https://github.com/css/csso)、[html-minifier-terser](https://github.com/terser/html-minifier-terser)、[js-beautify](https://github.com/beautifier/js-beautify)、[qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 和 [jsQR](https://github.com/cozmo/jsQR)。
+Veer 的规则语义（主机通配符、AutoProxy、SwitchyOmega 备份格式）参照 [SwitchyOmega](https://github.com/FelisCatus/SwitchyOmega) 的文档和源码实现，没有复制它的代码。Clash 规则的处理参照 [mihomo](https://wiki.metacubex.one/) 的文档。Couplet 用 [pdf.js](https://github.com/mozilla/pdf.js) 读 PDF，用 [JSZip](https://github.com/Stuk/jszip) 读写 EPUB。Toolbelt 用到了 [javascript-obfuscator](https://github.com/javascript-obfuscator/javascript-obfuscator)、[terser](https://github.com/terser/terser)、[csso](https://github.com/css/csso)、[html-minifier-terser](https://github.com/terser/html-minifier-terser)、[js-beautify](https://github.com/beautifier/js-beautify)、[qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 和 [jsQR](https://github.com/cozmo/jsQR)。
 
 ## 许可证
 

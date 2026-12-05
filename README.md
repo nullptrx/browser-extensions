@@ -1,6 +1,6 @@
-# Toolbelt, Veer and Gloss
+# Toolbelt, Veer and Couplet
 
-Three browser extensions for Chrome and Edge (Manifest V3). No accounts, no analytics, nothing sent to us. Gloss sends the text it translates to the translation service you pick, and nowhere else.
+Three browser extensions for Chrome and Edge (Manifest V3). No accounts, no analytics, nothing sent to us. Couplet sends the text it translates to the translation service you pick, and nowhere else.
 
 [中文说明](README.zh-CN.md)
 
@@ -32,9 +32,9 @@ What a browser can't do, and Veer therefore doesn't: Clash's GEOIP, GEOSITE, PRO
 
 Permissions: `proxy`, `storage`, `unlimitedStorage`, `alarms`, `webRequest` and `webRequestAuthProvider` (proxy logins), and access to all sites (downloading the lists you add, proxy logins, and showing the current tab's route). Veer only connects to the list and PAC addresses you add.
 
-## Gloss
+## Couplet
 
-Reads any page in two languages: the original with its translation under each paragraph, or the translation alone.
+Reads any page in two languages: the original with its translation under each paragraph, or the translation alone. (A couplet is two lines that belong together: here, a paragraph and its translation.)
 
 - **Web pages**: paragraphs are translated as they scroll into view, keeping links, bold and inline code; text already in your language, code blocks, navigation and footers are skipped (or not, with **translate the whole page**). Content the page adds later is translated too. Sixteen styles for the translation, your own CSS, and per-site rules (always, never, which parts, which mode).
 - **Hover** over a paragraph and press a key (Shift by default) to translate just that one. **Select text** for a bubble with the translation, a dictionary entry for single words, read-aloud and copy.
@@ -61,7 +61,7 @@ npm install
 npm run build
 ```
 
-Then open `chrome://extensions` (or `edge://extensions`), turn on developer mode, choose **Load unpacked** and pick `toolbelt/dist`, `veer/dist` or `gloss/dist`.
+Then open `chrome://extensions` (or `edge://extensions`), turn on developer mode, choose **Load unpacked** and pick `toolbelt/dist`, `veer/dist` or `couplet/dist`.
 
 ## Development
 
@@ -69,26 +69,26 @@ Then open `chrome://extensions` (or `edge://extensions`), turn on developer mode
 shared/     the JSON, encode, timestamp and QR tools, common controls and the shared stylesheet
 toolbelt/   Toolbelt: popup, tool app, JSON page viewer, content script, service worker
 veer/       Veer: popup, options page, service worker; core/ holds the rule engine and list parsers
-gloss/      Gloss: popup, options, documents page, content script, service worker; core/ holds the engines and parsers
+couplet/      Couplet: popup, options, documents page, content script, service worker; core/ holds the engines and parsers
 scripts/    zip packaging and the checks
 ```
 
 ```bash
 npm run toolbelt:dev   # Toolbelt's pages on http://localhost:5180 (no chrome.* APIs; settings in localStorage)
 npm run veer:dev       # Veer's popup and options page on http://localhost:5181 (doesn't change any proxy)
-npm run gloss:dev      # Gloss's popup, options and documents pages on http://localhost:5182
+npm run couplet:dev      # Couplet's popup, options and documents pages on http://localhost:5182
 npm run typecheck
 npm test               # the logic checks, in Node
 npm run veer:zip       # a zip for the stores in veer/release/ (toolbelt:zip likewise)
 ```
 
-`npm test` runs about 33,000 checks: the rule engine against its generated PAC script on random addresses, every list format, the TOTP test vectors from the RFCs, the codecs and more. The checks in `scripts/checks/browser/` load the built extensions into a headless Chrome for Testing and drive them; Veer's starts two local proxies and confirms where each request actually went; Gloss's runs a fake AI service and checks what was sent and where each translation landed. See [scripts/checks/README.md](scripts/checks/README.md).
+`npm test` runs about 33,000 checks: the rule engine against its generated PAC script on random addresses, every list format, the TOTP test vectors from the RFCs, the codecs and more. The checks in `scripts/checks/browser/` load the built extensions into a headless Chrome for Testing and drive them; Veer's starts two local proxies and confirms where each request actually went; Couplet's runs a fake AI service and checks what was sent and where each translation landed. See [scripts/checks/README.md](scripts/checks/README.md).
 
 All three are in English and Chinese. New text goes into both `strings.ts` files, with the Chinese written for Chinese readers rather than translated line by line.
 
 ## Acknowledgements
 
-Veer's rule semantics (host wildcards, AutoProxy, SwitchyOmega's backup format) follow [SwitchyOmega](https://github.com/FelisCatus/SwitchyOmega)'s documented behaviour and source; no code is copied from it. Clash rule handling follows the [mihomo](https://wiki.metacubex.one/) documentation. Gloss reads PDFs with [pdf.js](https://github.com/mozilla/pdf.js) and EPUBs with [JSZip](https://github.com/Stuk/jszip). Toolbelt uses [javascript-obfuscator](https://github.com/javascript-obfuscator/javascript-obfuscator), [terser](https://github.com/terser/terser), [csso](https://github.com/css/csso), [html-minifier-terser](https://github.com/terser/html-minifier-terser), [js-beautify](https://github.com/beautifier/js-beautify), [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) and [jsQR](https://github.com/cozmo/jsQR).
+Veer's rule semantics (host wildcards, AutoProxy, SwitchyOmega's backup format) follow [SwitchyOmega](https://github.com/FelisCatus/SwitchyOmega)'s documented behaviour and source; no code is copied from it. Clash rule handling follows the [mihomo](https://wiki.metacubex.one/) documentation. Couplet reads PDFs with [pdf.js](https://github.com/mozilla/pdf.js) and EPUBs with [JSZip](https://github.com/Stuk/jszip). Toolbelt uses [javascript-obfuscator](https://github.com/javascript-obfuscator/javascript-obfuscator), [terser](https://github.com/terser/terser), [csso](https://github.com/css/csso), [html-minifier-terser](https://github.com/terser/html-minifier-terser), [js-beautify](https://github.com/beautifier/js-beautify), [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) and [jsQR](https://github.com/cozmo/jsQR).
 
 ## License
 
