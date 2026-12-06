@@ -8,8 +8,8 @@ Chrome 应用商店和 Edge 加载项要填的内容都在这里，照着复制�
 - 类别：Chrome 选“工具”（Tools）；Edge 选“开发人员工具”或“生产力”（Productivity）。
 - 语言：英语为默认，另加简体中文（扩展里已有 `_locales/zh_CN`）。
 - 名称和一句话简介来自扩展本身（`veer/public/_locales`），商店里不用另填：
-  - en：Veer: switch proxies by site — Switch proxies in one click, or route each site by your own rules, Clash or GFWList rule lists, or a PAC script.
-  - zh：Veer：按网站自动切换代理 — 一键切换代理服务器，或者按自己写的规则、订阅的规则列表（支持 Clash 和 GFWList）、PAC 脚本让每个网站自动走对应的代理。
+  - en：Veer — Switch proxies in one click, or route each site by your own rules, Clash or GFWList rule lists, or a PAC script.
+  - zh：Veer — 一键切换代理服务器，或者按自己写的规则、订阅的规则列表（支持 Clash 和 GFWList）、PAC 脚本让每个网站自动走对应的代理。
 
 ## 详细说明（English）
 

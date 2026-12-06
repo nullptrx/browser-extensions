@@ -1,5 +1,5 @@
 {
-  "name": { "message": "Veer：按网站自动切换代理" },
+  "name": { "message": "Veer" },
   "shortName": { "message": "Veer" },
   "description": { "message": "一键切换代理服务器，或者按自己写的规则、订阅的规则列表（支持 Clash 和 GFWList）、PAC 脚本让每个网站自动走对应的代理。" }
 }

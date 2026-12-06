@@ -1,5 +1,5 @@
 {
-  "name": { "message": "Veer: switch proxies by site" },
+  "name": { "message": "Veer" },
   "shortName": { "message": "Veer" },
   "description": { "message": "Switch proxies in one click, or route each site by your own rules, Clash or GFWList rule lists, or a PAC script." }
 }

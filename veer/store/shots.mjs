@@ -19,7 +19,7 @@ const OUT = resolve(HERE, "images");
 fs.mkdirSync(OUT, { recursive: true });
 // The coin, drawn as in src/icon.ts (a 16-unit grid), as SVG so it stays sharp at promo sizes.
 const ICON = `data:image/svg+xml;base64,${Buffer.from(
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#66a1ef"/><stop offset="1" stop-color="#2b7de9"/></linearGradient><mask id="m"><rect width="16" height="16" fill="#fff"/><path d="M4.95 5.7 L8 11.05 L11.05 5.7" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></mask></defs><circle cx="8" cy="8" r="7" fill="url(#g)" mask="url(#m)"/></svg>`,
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#66a1ef"/><stop offset="1" stop-color="#2b7de9"/></linearGradient><mask id="m"><rect width="16" height="16" fill="#fff"/><path d="M4.5 5.35 L8 11.5 L11.5 5.35" stroke="#000" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/></mask></defs><circle cx="8" cy="8" r="8" fill="url(#g)" mask="url(#m)"/></svg>`,
 ).toString("base64")}`;
 
 /* ---------- Demo data ---------- */
@@ -158,19 +158,19 @@ const words = {
 
 const FONT = `-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif`;
 const frame = (title, note, img, kind) => `<!doctype html><meta charset=utf-8><style>
-  *{box-sizing:border-box;margin:0} body{width:1280px;height:800px;overflow:hidden;background:#f3f3ef;font-family:${FONT};color:#171717;-webkit-font-smoothing:antialiased}
-  h1{font-size:44px;font-weight:700;letter-spacing:-.01em} p{font-size:20px;line-height:1.5;color:#62666b;margin-top:14px}
-  .wide{padding:56px 80px 0} .wide img{display:block;margin-top:40px;width:1120px;border-radius:18px 18px 0 0;box-shadow:0 0 0 1px #e4e4e0,0 18px 50px rgba(0,0,0,.10)}
-  .side{display:flex;align-items:center;gap:80px;height:800px;padding:0 110px} .side div{flex:1} .side img{width:340px;border-radius:18px;box-shadow:0 0 0 1px #e4e4e0,0 24px 60px rgba(0,0,0,.14)}
+  *{box-sizing:border-box;margin:0} body{width:1280px;height:800px;overflow:hidden;background:#f1f3f5;font-family:${FONT};color:#1f2023;-webkit-font-smoothing:antialiased}
+  h1{font-size:44px;font-weight:700;letter-spacing:-.01em} p{font-size:20px;line-height:1.5;color:#5f6368;margin-top:14px}
+  .wide{padding:56px 80px 0} .wide img{display:block;margin-top:40px;width:1120px;border-radius:18px 18px 0 0;box-shadow:0 0 0 1px #e3e5e8,0 18px 50px rgba(0,0,0,.10)}
+  .side{display:flex;align-items:center;gap:80px;height:800px;padding:0 110px} .side div{flex:1} .side img{width:340px;border-radius:18px;box-shadow:0 0 0 1px #e3e5e8,0 24px 60px rgba(0,0,0,.14)}
   .brand{display:flex;align-items:center;gap:12px;font-size:20px;font-weight:600;margin-bottom:36px} .brand img{width:44px;box-shadow:none;border-radius:0}
 </style>${kind === "side" ? `<div class=side><div><div class=brand><img src="${ICON}">${note[1]}</div><h1>${title}</h1><p>${note[0]}</p></div><img src="data:image/png;base64,${img}"></div>` : `<div class=wide><h1>${title}</h1><p>${note[0]}</p><img src="data:image/png;base64,${img}"></div>`}`;
 
 const promo = (w, h, t) => `<!doctype html><meta charset=utf-8><style>
   *{margin:0;box-sizing:border-box} body{width:${w}px;height:${h}px;overflow:hidden;font-family:${FONT};-webkit-font-smoothing:antialiased;
-  background:radial-gradient(circle at 80% 20%,#dbe9ff 0,transparent 55%),linear-gradient(135deg,#f7f7f5,#e9efe8);color:#171717;display:flex;align-items:center;gap:${h * (w < 600 ? 0.09 : 0.12)}px;padding:0 ${h * (w < 600 ? 0.13 : 0.2)}px}
+  background:radial-gradient(circle at 80% 20%,#dbe9ff 0,transparent 55%),linear-gradient(135deg,#f8f9fa,#e8edf6);color:#1f2023;display:flex;align-items:center;gap:${h * (w < 600 ? 0.09 : 0.12)}px;padding:0 ${h * (w < 600 ? 0.13 : 0.2)}px}
   img{width:${h * (w < 600 ? 0.4 : 0.5)}px} h1{font-size:${h * (w < 600 ? 0.13 : 0.15)}px;font-weight:700;letter-spacing:-.01em;white-space:nowrap}
   h2{font-size:${h * (w < 600 ? 0.07 : 0.085)}px;font-weight:600;margin-top:${h * 0.03}px;white-space:nowrap}
-  p{font-size:${h * 0.055}px;color:#62666b;margin-top:${h * 0.05}px;${w < 600 ? "display:none" : ""}}
+  p{font-size:${h * 0.055}px;color:#5f6368;margin-top:${h * 0.05}px;${w < 600 ? "display:none" : ""}}
 </style><img src="${ICON}"><div><h1>${t.name}</h1><h2>${t.tag}</h2><p>${t.sub}</p></div>`;
 
 async function render(html, name, w = 1280, h = 800) {
@@ -219,7 +219,7 @@ for (const lang of ["en", "zh"]) {
   await go(opt, `${ext}/options.html#backup`);
   await ev(c, opt, setValue("textarea", JSON.stringify(toBackup(state(lang), {}))));
   await sleep(600);
-  await ev(c, opt, "document.querySelectorAll('main section')[1].querySelector('p').style.display = 'none'");
+  await ev(c, opt, "[...document.querySelectorAll('main div')].find((d) => !d.children.length && /SwitchyOmega/.test(d.textContent)).style.display = 'none'");
   await sleep(300);
   await render(frame(t.backup[0], [t.backup[1]], await optShot()), `${lang}-5-backup.png`);
 
