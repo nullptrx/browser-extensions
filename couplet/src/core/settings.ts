@@ -17,8 +17,11 @@ export const aiEngines = (c: EngineConfig): EngineId[] => allEngines(c).filter(i
 /** The OpenAI-compatible service an engine id names, if it still exists. */
 export const openAiService = (c: EngineConfig, e: EngineId): OpenAiService | undefined => (isOpenAi(e) ? c.openai.find((o) => o.id === e.slice(7)) : undefined);
 
-/** Where a translation is used; each can have its own service. */
+/** Where a translation is used; each follows the default service or has its own. */
 export type Feature = "page" | "selection" | "input" | "subtitles" | "documents" | "images";
+/** A use's service: the default one, or its own. */
+export const FOLLOW = "default";
+export type EngineChoice = EngineId | typeof FOLLOW;
 export const FEATURES: Feature[] = ["page", "selection", "input", "subtitles", "documents", "images"];
 
 export type Style =
@@ -151,7 +154,9 @@ export interface Settings {
   ui: "auto" | "en" | "zh";
   target: string;
   source: string;
-  engines: Record<Feature, EngineId>;
+  /** The default service, for every use that doesn't have its own. */
+  engine: EngineId;
+  engines: Record<Feature, EngineChoice>;
   config: EngineConfig;
   ai: AiOptions;
   /** The user's own experts (built-in ones aren't stored). */
@@ -228,7 +233,8 @@ export function defaultSettings(browserLanguages: readonly string[] = ["en"]): S
     ui: "auto",
     target,
     source: AUTO,
-    engines: { page: "google", selection: "google", input: "google", subtitles: "google", documents: "google", images: "gemini" },
+    engine: "google",
+    engines: { page: FOLLOW, selection: FOLLOW, input: FOLLOW, subtitles: FOLLOW, documents: FOLLOW, images: FOLLOW },
     config: {
       microsoft: { key: "", region: "" },
       deepl: { key: "", formality: "default" },
@@ -302,6 +308,9 @@ export function normalise(raw: unknown, browserLanguages: readonly string[] = ["
     const e = v === "openai" ? legacyOpenAi : v;
     return list.includes(e as EngineId) ? (e as EngineId) : fallback;
   };
+  // The default service; older settings didn't have one, and the page service plays its part.
+  const hasDefault = typeof r.engine === "string";
+  const defaultEngine = engine(hasDefault ? r.engine : engines.page, "google");
 
   // Experts. Before 1.1 there was one "extra instructions" box; it becomes a custom expert, in use.
   const experts: Expert[] = [];
@@ -325,8 +334,17 @@ export function normalise(raw: unknown, browserLanguages: readonly string[] = ["
     ui: pick(r.ui, ["auto", "en", "zh"] as const, d.ui),
     target: target === AUTO ? d.target : target,
     source: lang(r.source, d.source),
+    engine: defaultEngine,
     engines: Object.fromEntries(
-      Object.entries(d.engines).map(([f, e]) => [f, f === "images" ? engine(engines[f], e, known.filter(isAi)) : engine(engines[f], e)]),
+      FEATURES.map((f) => {
+        const raw = engines[f];
+        if (raw === FOLLOW || raw === undefined) return [f, FOLLOW];
+        const e = f === "images" ? engine(raw, "gemini", known.filter(isAi)) : engine(raw, defaultEngine);
+        // Before the default service, every use named its own: the ones on the page service now follow the
+        // default, and so does the old images default (Gemini) when it never got a key.
+        if (!hasDefault && (e === defaultEngine || (f === "images" && e === "gemini" && !str(ge.key)))) return [f, FOLLOW];
+        return [f, e];
+      }),
     ) as Settings["engines"],
     config: {
       microsoft: { key: str(ms.key), region: str(ms.region) },
@@ -429,8 +447,34 @@ function openAiServices(raw: unknown, engines: Record<string, unknown>): OpenAiS
 }
 
 /** The service a feature uses on a page: the site's own for page translation, else the feature's. */
-export const featureEngine = (s: Settings, feature: Feature, url?: string): EngineId =>
-  (feature === "page" && url && s.serviceSites[siteKey(url)]) || s.engines[feature];
+export function featureEngine(s: Settings, feature: Feature, url?: string): EngineId {
+  const site = feature === "page" && url ? s.serviceSites[siteKey(url)] : undefined;
+  if (site) return site;
+  const own = s.engines[feature];
+  if (own !== FOLLOW) return own;
+  // Pictures need an AI that reads images: the default if it is one, else the first AI that is set up.
+  if (feature === "images" && !isAi(s.engine)) return aiEngines(s.config).find((e) => configured(s.config, e)) ?? "gemini";
+  return s.engine;
+}
+
+/** Whether a service has what it needs to run: a key, or (for an OpenAI-compatible one) an address and model, and a key unless it is local. */
+export function configured(c: EngineConfig, e: EngineId): boolean {
+  if (e === "google" || e === "browser") return true;
+  if (e === "microsoft" || e === "deepl" || e === "claude" || e === "gemini") return !!c[e].key;
+  const o = openAiService(c, e);
+  return !!o && !!o.baseUrl && !!o.model && (!!o.key || /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(o.baseUrl));
+}
+
+/** A service is gone (an OpenAI-compatible one removed): whatever used it goes back to the default, or Google. */
+export function withoutEngine(s: Settings, gone: EngineId): Settings {
+  const engine = s.engine === gone ? "google" : s.engine;
+  return {
+    ...s,
+    engine,
+    engines: Object.fromEntries(FEATURES.map((f) => [f, s.engines[f] === gone ? FOLLOW : s.engines[f]])) as Settings["engines"],
+    serviceSites: Object.fromEntries(Object.entries(s.serviceSites).filter(([, e]) => e !== gone)),
+  };
+}
 
 // ---------------------------------------------------------------------------------------------------------
 // Sites

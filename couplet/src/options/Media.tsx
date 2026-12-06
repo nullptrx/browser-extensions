@@ -1,6 +1,6 @@
-import { aiEngines, type Mode, type Settings } from "../core/settings";
+import { type Mode, type Settings } from "../core/settings";
 import { Seg } from "../ui";
-import { EnginePicker } from "./Services";
+import { UsePicker } from "./Services";
 import {
   ListPanel,
   ListRow,
@@ -75,15 +75,7 @@ export function Media({ s, save, t }: PageProps) {
       </ListPanel>
       <ListPanel title={t.pictures} note={t.picturesNote}>
         <ListRow label={t.o.f.images} note={t.o.needsVision}>
-          <EnginePicker
-            s={s}
-            t={t}
-            value={s.engines.images}
-            list={aiEngines(s.config)}
-            onPick={(e) =>
-              e && save({ ...s, engines: { ...s.engines, images: e } })
-            }
-          />
+          <UsePicker s={s} t={t} save={save} f="images" />
         </ListRow>
         <TickRow
           label={t.imageButton}

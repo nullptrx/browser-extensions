@@ -2,7 +2,7 @@ import { StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Segmented } from "../../../shared/tools/controls";
 import { card, Check, download } from "../../../shared/tools/ui";
-import { allEngines, type EngineId, type Mode, type Settings } from "../core/settings";
+import { allEngines, featureEngine, type EngineId, type Mode, type Settings } from "../core/settings";
 import { detectFormat, parseAss, parseSrtVtt, writeAss, writeSrt, writeVtt, type AssFile, type Cue, type SubtitleFormat } from "../core/subtitles";
 import "../style.css";
 import { engineName, type Strings } from "../strings";
@@ -291,7 +291,7 @@ function Job({ file, s, save, t }: { file: Loaded; s: Settings; save: (s: Settin
           <label className="flex items-center gap-2">
             {t.useService}
             <select className={select} value={engine} onChange={(e) => setEngine(e.target.value as EngineId | "")}>
-              <option value="">{t.defaultService(engineName(s, t, s.engines.documents))}</option>
+              <option value="">{t.defaultService(engineName(s, t, featureEngine(s, "documents")))}</option>
               {allEngines(s.config).map((e) => (
                 <option key={e} value={e}>
                   {engineName(s, t, e)}

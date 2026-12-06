@@ -5,6 +5,7 @@ import {
   AUTO_EXPERT,
   allEngines,
   isAi,
+  featureEngine,
   matchesAny,
   rulesJson,
   siteKey,
@@ -212,7 +213,7 @@ export function Sites({ s, save, t }: PageProps) {
                 const off = rule === "never";
                 const plain = !isPattern(site);
                 const service = s.serviceSites[site] ?? "";
-                const engine = service || s.engines.page;
+                const engine = service || featureEngine(s, "page");
                 const expert = s.expertSites[site] ?? "";
                 return (
                   <tr
@@ -304,7 +305,7 @@ export function Sites({ s, save, t }: PageProps) {
                             items={[
                               {
                                 id: "",
-                                label: `${t.o.dflt} · ${engineName(s, t, s.engines.page)}`,
+                                label: `${t.o.dflt} · ${engineName(s, t, featureEngine(s, "page"))}`,
                                 checked: !service,
                               },
                               { sep: true },

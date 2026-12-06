@@ -4,7 +4,7 @@
  */
 import type { Dict } from "../core/engines";
 import { AUTO, languageName } from "../core/languages";
-import { allEngines, type EngineId, type Settings } from "../core/settings";
+import { allEngines, featureEngine, type EngineId, type Settings } from "../core/settings";
 import { isFailure, type DictReply } from "../messages";
 import { engineName, type Strings } from "../strings";
 import { translateTexts } from "../translator";
@@ -107,7 +107,7 @@ export class Selection {
     const s = this.settings();
     const t = this.t();
     this.ui = mount(CSS);
-    const engine = this.engine ?? s.engines.selection;
+    const engine = this.engine ?? featureEngine(s, "selection");
     const out = h("div", { class: "out" });
     out.append(h("span", { class: "spin" }));
     const dict = h("div", { class: "dict" });

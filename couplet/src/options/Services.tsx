@@ -2,7 +2,10 @@ import { Fragment, useState, type ReactNode } from "react";
 import {
   aiEngines,
   allEngines,
+  featureEngine,
   FEATURES,
+  FOLLOW,
+  withoutEngine,
   isOpenAi,
   OPENAI_PRESETS,
   openAiService,
@@ -51,18 +54,12 @@ export function Services({ s, save, t }: PageProps) {
   }
 
   function removeOpenAi(id: string) {
-    const gone = `openai:${id}`;
-    const fallback = (f: Feature): EngineId => (f === "images" ? (aiEngines(s.config).find((e) => e !== gone) ?? "gemini") : "google");
-    save({
-      ...s,
-      config: { ...s.config, openai: s.config.openai.filter((x) => x.id !== id) },
-      engines: Object.fromEntries(FEATURES.map((f) => [f, s.engines[f] === gone ? fallback(f) : s.engines[f]])) as Settings["engines"],
-      serviceSites: Object.fromEntries(Object.entries(s.serviceSites).filter(([, e]) => e !== gone)),
-    });
+    const next = withoutEngine(s, `openai:${id}`);
+    save({ ...next, config: { ...next.config, openai: s.config.openai.filter((x) => x.id !== id) } });
     setOpen(null);
   }
 
-  const used = (id: EngineId) => FEATURES.filter((f) => s.engines[f] === id).map((f) => o.f[f]);
+  const used = (id: EngineId) => [...(s.engine === id ? [o.dflt] : []), ...FEATURES.filter((f) => featureEngine(s, f) === id).map((f) => o.f[f])];
 
   const row = (id: EngineId, sub: ReactNode, form: ReactNode, tag?: boolean) => {
     const ok = serviceReady(s, id);
@@ -169,6 +166,16 @@ export function Services({ s, save, t }: PageProps) {
 
       <section className={panel}>
         <PanelTitle>{o.usedWhere}</PanelTitle>
+        <div className="flex min-h-[40px] items-center gap-3 border-b border-[var(--line)] px-3.5">
+          <span className="inline-flex items-center gap-2 font-medium">
+            <Icon name="services" className="text-[var(--muted)]" />
+            {o.defaultService}
+          </span>
+          <span className="hidden truncate text-[12px] text-[var(--faint)] sm:inline">{o.defaultServiceNote}</span>
+          <span className="ml-auto">
+            <EnginePicker s={s} t={t} value={s.engine} list={allEngines(s.config)} onPick={(e) => e && save({ ...s, engine: e })} />
+          </span>
+        </div>
         <div className="grid sm:grid-cols-2">
           {FEATURES.map((f, i) => (
             <div key={f} className={`flex min-h-[34px] items-center gap-3 border-[var(--line)] px-3.5 ${i > 1 ? "border-t" : i === 1 ? "border-t sm:border-t-0" : ""} ${i % 2 === 0 ? "sm:border-r" : ""}`}>
@@ -178,7 +185,7 @@ export function Services({ s, save, t }: PageProps) {
                 {f === "images" && <span className="text-[12px] text-[var(--faint)]">{o.needsVision}</span>}
               </span>
               <span className="ml-auto">
-                <EnginePicker s={s} t={t} value={s.engines[f]} list={f === "images" ? aiEngines(s.config) : allEngines(s.config)} onPick={(e) => save({ ...s, engines: { ...s.engines, [f]: e } })} />
+                <UsePicker s={s} t={t} save={save} f={f} />
               </span>
             </div>
           ))}
@@ -190,6 +197,47 @@ export function Services({ s, save, t }: PageProps) {
         {row("browser", o.about.browser, <span className="col-span-2 py-1.5">
           <Note>{hasOnDevice() ? t.browserAvailable : t.browserMissing}</Note>
         </span>)}
+        {row(
+          "claude",
+          o.about.claude,
+          <>
+            {text(t.apiKey, s.config.claude.key, (key) => setC("claude", { key: key.trim() }), { secret: true })}
+            {text(t.model, s.config.claude.model, (model) => setC("claude", { model: model.trim() }), { placeholder: "claude-haiku-5-5" })}
+          </>,
+        )}
+        {row(
+          "gemini",
+          o.about.gemini,
+          <>
+            {text(t.apiKey, s.config.gemini.key, (key) => setC("gemini", { key: key.trim() }), { secret: true })}
+            {text(t.model, s.config.gemini.model, (model) => setC("gemini", { model: model.trim() }), { placeholder: "gemini-2.5-flash" })}
+          </>,
+        )}
+        {row(
+          "deepl",
+          o.about.deepl,
+          <>
+            {text(t.apiKey, s.config.deepl.key, (key) => setC("deepl", { key: key.trim() }), { secret: true })}
+            {k(
+              t.formality,
+              <select className="ghost-select text-[13px]" value={s.config.deepl.formality} onChange={(e) => setC("deepl", { formality: e.target.value as EngineConfig["deepl"]["formality"] })}>
+                {(["default", "more", "less"] as const).map((f) => (
+                  <option key={f} value={f}>
+                    {t.formalities[f]}
+                  </option>
+                ))}
+              </select>,
+            )}
+          </>,
+        )}
+        {row(
+          "microsoft",
+          o.about.microsoft,
+          <>
+            {text(t.apiKey, s.config.microsoft.key, (key) => setC("microsoft", { key: key.trim() }), { secret: true })}
+            {text(t.region, s.config.microsoft.region, (region) => setC("microsoft", { region: region.trim() }), { placeholder: "eastasia" })}
+          </>,
+        )}
         {s.config.openai.map((x) => {
           const id = `openai:${x.id}` as const;
           return row(
@@ -232,54 +280,13 @@ export function Services({ s, save, t }: PageProps) {
             true,
           );
         })}
-        <button type="button" onClick={addOpenAi} className="flex h-10 w-full items-center gap-3 border-t border-[var(--line)] bg-[var(--hover)] px-3.5 text-left first:border-t-0 hover:bg-[color-mix(in_srgb,var(--foreground)_6%,transparent)]">
+        <button type="button" onClick={addOpenAi} className="flex h-12 w-full items-center gap-3 border-t border-[var(--line)] px-3.5 text-left first:border-t-0 hover:bg-[var(--hover)]">
           <i aria-hidden className="svc lg text-[16px] font-normal text-[var(--faint)] not-italic" style={{ background: "none", boxShadow: "inset 0 0 0 1px var(--line)" }}>
             +
           </i>
-          <span className="text-[12.5px]">{o.addOpenai}</span>
+          <span className="text-[13.5px] font-medium">{o.addOpenai}</span>
           <span className="truncate text-[12px] text-[var(--faint)]">{o.addOpenaiNote}</span>
         </button>
-        {row(
-          "claude",
-          o.about.claude,
-          <>
-            {text(t.apiKey, s.config.claude.key, (key) => setC("claude", { key: key.trim() }), { secret: true })}
-            {text(t.model, s.config.claude.model, (model) => setC("claude", { model: model.trim() }), { placeholder: "claude-haiku-5-5" })}
-          </>,
-        )}
-        {row(
-          "gemini",
-          o.about.gemini,
-          <>
-            {text(t.apiKey, s.config.gemini.key, (key) => setC("gemini", { key: key.trim() }), { secret: true })}
-            {text(t.model, s.config.gemini.model, (model) => setC("gemini", { model: model.trim() }), { placeholder: "gemini-2.5-flash" })}
-          </>,
-        )}
-        {row(
-          "deepl",
-          o.about.deepl,
-          <>
-            {text(t.apiKey, s.config.deepl.key, (key) => setC("deepl", { key: key.trim() }), { secret: true })}
-            {k(
-              t.formality,
-              <select className="ghost-select text-[13px]" value={s.config.deepl.formality} onChange={(e) => setC("deepl", { formality: e.target.value as EngineConfig["deepl"]["formality"] })}>
-                {(["default", "more", "less"] as const).map((f) => (
-                  <option key={f} value={f}>
-                    {t.formalities[f]}
-                  </option>
-                ))}
-              </select>,
-            )}
-          </>,
-        )}
-        {row(
-          "microsoft",
-          o.about.microsoft,
-          <>
-            {text(t.apiKey, s.config.microsoft.key, (key) => setC("microsoft", { key: key.trim() }), { secret: true })}
-            {text(t.region, s.config.microsoft.region, (region) => setC("microsoft", { region: region.trim() }), { placeholder: "eastasia" })}
-          </>,
-        )}
       </section>
     </>
   );
@@ -293,10 +300,37 @@ const KEY_URLS: Partial<Record<EngineId, string>> = {
 };
 const keyUrl = (s: Settings, id: EngineId) => KEY_URLS[id] ?? OPENAI_PRESETS.find((p) => p.id === openAiService(s.config, id)?.preset)?.keyUrl;
 
-/** A service picker that reads as "[icon] Name ▾". */
-export function EnginePicker({ s, t, value, list, onPick, blank }: { s: Settings; t: PageProps["t"]; value: EngineId | ""; list: EngineId[]; onPick: (e: EngineId | "") => void; blank?: string }) {
+/** A use's service: "Default · Google" while it follows the default service, or its own. */
+export function UsePicker({ s, t, save, f }: { s: Settings; t: PageProps["t"]; save: (s: Settings) => void; f: Feature }) {
+  const own = s.engines[f];
+  const followed = featureEngine({ ...s, engines: { ...s.engines, [f]: FOLLOW } }, f);
+  return (
+    <EnginePicker
+      s={s}
+      t={t}
+      value={own === FOLLOW ? "" : own}
+      list={f === "images" ? aiEngines(s.config) : allEngines(s.config)}
+      blank={t.o.followDefault}
+      follows={followed}
+      onPick={(e) => save({ ...s, engines: { ...s.engines, [f]: e || FOLLOW } })}
+    />
+  );
+}
+
+/** A service picker that reads as "[icon] Name ▾". With `blank`, its first choice is none of them (the default); `follows` names the service that choice stands for. */
+export function EnginePicker({ s, t, value, list, onPick, blank, follows }: { s: Settings; t: PageProps["t"]; value: EngineId | ""; list: EngineId[]; onPick: (e: EngineId | "") => void; blank?: string; follows?: EngineId }) {
   const items: MenuItem[] = [
-    ...(blank ? [{ id: "", label: blank, checked: value === "" }, { sep: true } as const] : []),
+    ...(blank
+      ? [
+          {
+            id: "",
+            label: follows ? `${blank} · ${engineName(s, t, follows)}` : blank,
+            icon: follows ? <ServiceIcon s={s} engine={follows} off={!serviceReady(s, follows)} /> : undefined,
+            checked: value === "",
+          },
+          { sep: true } as const,
+        ]
+      : []),
     ...list.map((e) => ({
       id: e,
       label: engineName(s, t, e),
@@ -316,6 +350,13 @@ export function EnginePicker({ s, t, value, list, onPick, blank }: { s: Settings
           <>
             <ServiceIcon s={s} engine={value} off={!serviceReady(s, value)} />
             <span className="truncate">{engineName(s, t, value)}</span>
+            <Chevron />
+          </>
+        ) : follows ? (
+          <>
+            <ServiceIcon s={s} engine={follows} off={!serviceReady(s, follows)} />
+            <span className="truncate">{engineName(s, t, follows)}</span>
+            <span className="rounded border border-[var(--line)] px-1 text-[11px] leading-[15px] text-[var(--faint)]">{blank}</span>
             <Chevron />
           </>
         ) : (

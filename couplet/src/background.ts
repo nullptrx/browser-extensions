@@ -172,7 +172,7 @@ chrome.runtime.onMessage.addListener((msg: ToWorker, sender, reply) => {
           return fail(e);
         }
       case "image": {
-        const engine = s.engines.images;
+        const engine = featureEngine(s, "images");
         try {
           const img = msg.data && msg.mime ? { data: msg.data, mime: msg.mime } : await fetchImage(msg.src);
           return { blocks: await translateImage(engine, s, img, msg.to, fetcher) };

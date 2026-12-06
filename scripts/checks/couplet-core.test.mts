@@ -6,7 +6,7 @@ import {
   batches, detectedIsTarget, fill, hash, inTarget, maskPrivate, maskTerms, splitLong, termsIn, unmask, worthTranslating,
 } from "../../couplet/src/core/text.ts";
 import { defaultTarget, findLanguage, languages, sameLanguage } from "../../couplet/src/core/languages.ts";
-import { addExclusion, autoTranslate, defaultSettings, featureEngine, matchesSite, modeFor, normalise, removeExclusion, rulesFor, rulesJson, type Settings } from "../../couplet/src/core/settings.ts";
+import { addExclusion, autoTranslate, defaultSettings, featureEngine, matchesSite, modeFor, normalise, removeExclusion, rulesFor, rulesJson, withoutEngine, type Settings } from "../../couplet/src/core/settings.ts";
 import { autoExpert, BUILT_IN_EXPERTS, expertFor } from "../../couplet/src/core/experts.ts";
 import { BUILT_IN_EXPERT_IDS } from "../../couplet/src/core/settings.ts";
 import { strings } from "../../couplet/src/strings.ts";
@@ -122,8 +122,27 @@ eq(new Set(languages.map((l) => l.code)).size, languages.length, "codes are uniq
   eq(bad.target, "en");
   eq(bad.mode, "bilingual");
   eq(bad.style, "plain");
-  eq(bad.engines.page, "google");
-  eq(bad.engines.images, "gemini", "images need a vision model");
+  eq([bad.engine, bad.engines.page], ["google", "default"]);
+  eq(featureEngine(bad, "images"), "gemini", "images need a vision model");
+
+  // The default service: every use follows it unless it has its own.
+  const d0 = defaultSettings();
+  eq([d0.engine, Object.values(d0.engines).every((e) => e === "default")], ["google", true]);
+  eq(featureEngine(d0, "selection"), "google");
+  eq(featureEngine(d0, "images"), "gemini", "images, with no AI set up: Gemini, to be given a key");
+  eq(featureEngine({ ...d0, config: { ...d0.config, claude: { key: "c", model: "m" } } }, "images"), "claude", "images: the first AI that is set up");
+  eq(featureEngine({ ...d0, engine: "claude" }, "images"), "claude", "images follow a default that reads images");
+  eq(featureEngine({ ...d0, engine: "deepl", engines: { ...d0.engines, input: "google" } }, "input"), "google", "a use's own service");
+  eq(featureEngine({ ...d0, engine: "deepl", serviceSites: { "a.com": "claude" } }, "page", "https://a.com/x"), "claude", "a site's own service beats the default");
+  // Settings from before the default: the page service becomes it, and the uses on it follow it.
+  const mig = normalise({ engines: { page: "deepl", selection: "deepl", input: "google", images: "claude" }, config: { deepl: { key: "k" }, claude: { key: "c" } } });
+  eq([mig.engine, mig.engines.page, mig.engines.selection, mig.engines.input, mig.engines.subtitles, mig.engines.images], ["deepl", "default", "default", "google", "default", "claude"]);
+  eq(normalise({ engines: { images: "gemini" } }).engines.images, "default", "the old images default without a key follows the default");
+  eq(normalise({ engines: { images: "gemini" }, config: { gemini: { key: "g" } } }).engines.images, "gemini", "with a key it was a choice, and stays");
+  eq(normalise({ engine: "deepl", engines: { page: "deepl", input: "default" } }).engines.page, "deepl", "once there is a default, a use set to the same service keeps its own");
+  eq(normalise({ engine: "babel" }).engine, "google");
+  const gone = withoutEngine({ ...d0, engine: "openai:x", engines: { ...d0.engines, input: "openai:x", page: "deepl" }, serviceSites: { "a.com": "openai:x", "b.com": "deepl" } }, "openai:x");
+  eq([gone.engine, gone.engines.input, gone.engines.page, gone.serviceSites], ["google", "default", "deepl", { "b.com": "deepl" }], "a removed service: its uses follow the default again");
   eq(bad.ai.temperature, 2);
   eq(bad.ai.batchItems, 1);
   eq(bad.color, "#2f7cf6");
@@ -437,15 +456,15 @@ const job = (texts: string[], html = false) => ({ texts, from: "auto", to: "zh-C
   // Before 1.1: one OpenAI-compatible service as an object, engines named it "openai", one "extra" box.
   const old = normalise({ engines: { page: "openai", images: "openai" }, config: { openai: { preset: "deepseek", baseUrl: "https://api.deepseek.com/v1", key: "sk", model: "deepseek-chat" } }, ai: { extra: "Be brief." } }, ["zh-CN"]);
   eq(old.config.openai, [{ id: "deepseek", name: "DeepSeek", preset: "deepseek", baseUrl: "https://api.deepseek.com/v1", key: "sk", model: "deepseek-chat" }]);
-  eq(old.engines.page, "openai:deepseek");
-  eq(old.engines.images, "openai:deepseek");
+  eq([old.engine, old.engines.page, old.engines.images], ["openai:deepseek", "default", "default"]);
+  eq(featureEngine(old, "images"), "openai:deepseek");
   eq(old.experts, [{ id: "extra", name: "我的附加说明", prompt: "Be brief." }], "the extra box becomes a custom expert");
   eq(old.ai.expert, "extra", "and stays in use");
   eq(normalise(JSON.parse(JSON.stringify(old)), ["zh-CN"]), old, "round trip");
   const untouched = normalise({ engines: { page: "google" }, config: { openai: { preset: "openai", baseUrl: "https://api.openai.com/v1", key: "", model: "gpt-5-mini" } } });
   eq(untouched.config.openai, [], "an untouched default service isn't kept");
   const odd = normalise({ engines: { page: "openai:gone", selection: "openai:a" }, config: { openai: [{ id: "a", name: "A", baseUrl: "http://localhost:1234/v1" }, { id: "a" }] }, ai: { expert: "nope" }, serviceSites: { "x.com": "openai:a", "y.com": "babel" }, expertSites: { "x.com": "tech", "y.com": "nope" } });
-  eq(odd.engines.page, "google", "a removed service falls back");
+  eq([odd.engine, odd.engines.page], ["google", "default"], "a removed service falls back");
   eq(odd.engines.selection, "openai:a");
   eq(odd.config.openai.length, 1, "ids are unique");
   eq(odd.ai.expert, "auto");

@@ -96,7 +96,8 @@ export function diagnosticsText(
   out.push(
     "",
     `- Languages: ${s.source} → ${s.target}`,
-    `- Page service: ${service(s, engine)}${site && s.serviceSites[site] ? " (this site's own)" : ""}`,
+    `- Page service: ${service(s, engine)}${site && s.serviceSites[site] ? " (this site's own)" : s.engines.page === "default" ? " (the default service)" : " (pages' own)"}`,
+    `- Other uses: ${(["selection", "input", "subtitles", "documents", "images"] as const).map((f) => `${f} ${s.engines[f] === "default" ? "default" : "own"} → ${engineName(s, t, featureEngine(s, f))}`).join(", ")}`,
   );
   if (isAi(engine)) {
     const ex = chosenExpert(s, pageUrl);

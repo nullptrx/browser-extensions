@@ -2,7 +2,7 @@ import { StrictMode, useEffect, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { allExperts, autoExpert, chosenExpert } from "../core/experts";
 import { AUTO, languageName } from "../core/languages";
-import { allEngines, autoTranslate, featureEngine, isAi, matchesAny, siteKey, type EngineId, type Mode, type Settings } from "../core/settings";
+import { allEngines, autoTranslate, featureEngine, FOLLOW, isAi, matchesAny, siteKey, type EngineId, type Feature, type Mode, type Settings } from "../core/settings";
 import { Icon } from "../icons";
 import { diagnosticsText } from "../diagnostics";
 import type { Diagnosis, TabState, ToTab } from "../messages";
@@ -76,6 +76,8 @@ function Popup() {
   const isPdf = /\.pdf($|[?#])/i.test(url);
   const site = siteKey(url);
   const set = (patch: Partial<Settings>) => save({ ...s, ...patch });
+  // A use that follows the default service changes the default; one with its own changes its own.
+  const useService = (f: Feature, e: EngineId): Partial<Settings> => (s.engines[f] === FOLLOW ? { engine: e } : { engines: { ...s.engines, [f]: e } });
   const diagnose = async () => {
     const d = (await send(tab?.id, { type: "diagnose" })) as Diagnosis | undefined;
     const env = { version: hasChrome ? chrome.runtime.getManifest().version : "dev", userAgent: navigator.userAgent };
@@ -112,7 +114,7 @@ function Popup() {
           {p.pdfGo}
         </button>
         <div className="flex flex-col">
-          <ServiceRow s={s} t={t} engine={s.engines.documents} head={t.features.documents} onPick={(e) => set({ engines: { ...s.engines, documents: e } })} />
+          <ServiceRow s={s} t={t} engine={featureEngine(s, "documents")} head={s.engines.documents === FOLLOW ? t.o.defaultService : t.features.documents} onPick={(e) => set(useService("documents", e))} />
         </div>
       </Shell>
     );
@@ -155,7 +157,7 @@ function Popup() {
       neverSites: to === "never" ? [...s.neverSites.filter((x) => x !== site), site] : s.neverSites.filter((x) => x !== site),
     });
   const pickService = (e: EngineId) =>
-    s.serviceSites[site] ? set({ serviceSites: { ...s.serviceSites, [site]: e } }) : set({ engines: { ...s.engines, page: e } });
+    s.serviceSites[site] ? set({ serviceSites: { ...s.serviceSites, [site]: e } }) : set(useService("page", e));
 
   return (
     <Shell>
@@ -228,7 +230,7 @@ function Popup() {
             onChange={(mode) => send(tab?.id, { type: "setMode", mode })}
           />
         </Row>
-        <ServiceRow s={s} t={t} engine={engine} head={p.pageUses} onPick={pickService} />
+        <ServiceRow s={s} t={t} engine={engine} head={!s.serviceSites[site] && s.engines.page === FOLLOW ? t.o.defaultService : p.pageUses} onPick={pickService} />
         {isAi(engine) && <ExpertRow s={s} t={t} url={url} save={save} />}
       </div>
 
