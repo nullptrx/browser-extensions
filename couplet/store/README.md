@@ -1,11 +1,11 @@
 # Couplet：上架材料
 
-Chrome 应用商店和 Edge 加载项要填的内容都在这里，照着复制粘贴。图片在 `couplet/store/images/`，用 `node --import ./scripts/checks/hooks.mjs couplet/store/shots.mjs` 重新生成（要先 `npm run couplet:build`）。截图里的文章、视频和电子书是自己写的示例，译文是手写的，由脚本里一个本地的假 AI 服务返回，不联网。上传的 zip 用 `npm run couplet:zip` 打包，输出到 `couplet/release/`。
+Chrome 应用商店要填的内容都在这里（只上 Chrome，不上 Edge 加载项），照着复制粘贴。图片在 `couplet/store/images/`，用 `node --import ./scripts/checks/hooks.mjs couplet/store/shots.mjs` 重新生成（要先 `npm run couplet:build`）。截图里的文章、视频和电子书是自己写的示例，译文是手写的，由脚本里一个本地的假 AI 服务返回，不联网。上传的 zip 用 `npm run couplet:zip` 打包，输出到 `couplet/release/`。
 
-- 注册：Chrome https://chrome.google.com/webstore/devconsole （一次性 5 美元，要两步验证）；Edge https://partner.microsoft.com/dashboard/microsoftedge/overview （免费）。
+- 注册：https://chrome.google.com/webstore/devconsole （一次性 5 美元，要两步验证）。
 - 隐私政策地址：`https://www.2140s.com/extensions/privacy/`（中文 `https://www.2140s.com/zh/extensions/privacy/`），Couplet 那一节在这一页上。**网站发布后 Couplet 这一节才在线上，提交前要先发布网站。**
 - 支持/主页地址：`https://www.2140s.com/`，支持邮箱 `support@2140s.com`。
-- 类别：Chrome 选“工具”（Tools）；Edge 选“生产力”（Productivity）。
+- 类别：选“工具”（Tools）。
 - 语言：英语为默认，另加简体中文（扩展里已有 `_locales/zh_CN`）。
 - 名称和一句话简介来自扩展本身（`couplet/public/_locales`），商店里不用另填：
   - en：Couplet — Read any page in two languages: translations under each paragraph, hover and selection, typing, YouTube subtitles, PDFs.
@@ -124,11 +124,11 @@ Chrome 后台的勾选项：
 | 商店图标 | 128×128 | `couplet/public/icons/icon-128.png` |
 | 截图（至少 1 张，最多 5 张） | 1280×800 | `images/{en,zh}-1-page.png` … `{en,zh}-5-services.png` |
 | 小宣传图（Chrome 必填） | 440×280 | `images/{en,zh}-promo-small.png` |
-| 大宣传图（Edge 可选） | 1400×560 | `images/{en,zh}-promo-large.png` |
+| 顶部宣传图（Marquee，选填） | 1400×560 | `images/{en,zh}-promo-large.png` |
 
 中文商店页上传 `zh-*`，英文的上传 `en-*`。英文截图是法语网页译成英文，中文截图是英文网页译成中文。
 
-## 审核备注（Notes for reviewers / Edge 的“认证说明”）
+## 审核备注（Notes for reviewers）
 
 ```
 No account or API key is needed to test. After installing:

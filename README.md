@@ -1,6 +1,6 @@
 # Toolbelt, Veer and Couplet
 
-Three browser extensions for Chrome and Edge (Manifest V3). No accounts, no analytics, nothing sent to us. Couplet sends the text it translates to the translation service you pick, and nowhere else.
+Three browser extensions for Chrome (Manifest V3). No accounts, no analytics, nothing sent to us. Couplet sends the text it translates to the translation service you pick, and nowhere else.
 
 [中文说明](README.zh-CN.md)
 

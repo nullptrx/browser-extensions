@@ -2,7 +2,7 @@
   "name": "browser-extensions",
   "private": true,
   "license": "GPL-3.0-only",
-  "description": "Toolbelt, Veer and Couplet: three browser extensions for Chrome and Edge.",
+  "description": "Toolbelt, Veer and Couplet: three browser extensions for Chrome.",
   "type": "module",
   "scripts": {
     "build": "npm run toolbelt:build && npm run veer:build && npm run couplet:build",

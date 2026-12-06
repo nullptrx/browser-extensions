@@ -1,6 +1,6 @@
 # Toolbelt、Veer 和 Couplet
 
-三个 Chrome / Edge 浏览器扩展（Manifest V3）。不用注册，没有统计，不会把任何东西发给我们。Couplet 要翻译的文字只发给你选的翻译服务。
+三个 Chrome 浏览器扩展（Manifest V3）。不用注册，没有统计，不会把任何东西发给我们。Couplet 要翻译的文字只发给你选的翻译服务。
 
 [English](README.md)
 

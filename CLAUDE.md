@@ -1,10 +1,10 @@
 # browser-extensions
 
-三个开源浏览器扩展（Chrome / Edge，Manifest V3，GPL-3.0）：**Toolbelt**（开发小工具，FeHelper 类）、**Veer**（代理切换，SwitchyOmega 类）和 **Couplet**（双语网页翻译，沉浸式翻译类）。从 2140 Studio 的网站仓库（`../2140s`，私有）里独立出来；隐私政策页仍放在网站上：`https://www.2140s.com/extensions/privacy/`。
+三个开源 Chrome 浏览器扩展（Manifest V3，GPL-3.0）：**Toolbelt**（开发小工具，FeHelper 类）、**Veer**（代理切换，SwitchyOmega 类）和 **Couplet**（双语网页翻译，沉浸式翻译类）。从 2140 Studio 的网站仓库（`../2140s`，私有）里独立出来；隐私政策页仍放在网站上：`https://www.2140s.com/extensions/privacy/`。
 
 ## 规矩
 
-- **不要发布。** 不推送到 GitHub、不建远程仓库、不提交到 Chrome 应用商店或 Edge 加载项，除非用户当次明确允许。上一次的允许不延续。只在用户要求时提交（commit）。
+- **不要发布。** 不推送到 GitHub、不建远程仓库、不提交到 Chrome 应用商店，除非用户当次明确允许。上一次的允许不延续。只在用户要求时提交（commit）。
 - **不加权限、不加联网。** Toolbelt 只有 `storage` 权限，不发任何网络请求。Veer 只请求用户添加的规则列表和 PAC 地址。Couplet 只把要翻的文字（和要翻的图片）发给用户给该功能选的翻译服务，另外只取用户要翻译的图片和文档。加权限、加远程请求或统计之前先问用户。
 - **中英文都要写。** 新文案同时写进 `en` 和 `zh`，中文单独撰写，不直接机翻。
 - **沿用现有视觉。** 颜色和控件在 `shared/style.css`、`shared/tools/ui.tsx`、`shared/tools/controls.tsx`；图标是柔和 3D 风格的位图，不换成线条图标。例外：Veer 的图标是用户定的简约“硬币”（蓝色圆片镂空 V），工具栏上按当前标签页的去向变色（`veer/src/icon.ts` 实时画），静态图标由 `veer/scripts/icons.py` 画（要 Pillow），两边几何一致，改一边要改另一边。
