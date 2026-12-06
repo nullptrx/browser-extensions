@@ -65,6 +65,7 @@ ${para(1)}
 <section id="cont" style="display:contents"><div id="cont1">A block inside a contents section.</div><div id="cont2">Another block inside the same section.</div></section>
 <p id="btnp">Filter by <button id="author" type="button">Author name</button></p>
 <div id="btnrow"><a id="btn" href="#" style="display:inline-block;padding:.6em 1.2em;border-radius:.5em;background:#2a6;color:#fff">Ask a question now</a></div>
+<p id="formp"><label>Customer name for the order: <input id="custname" name="custname"></label></p>
 <div id="hdr" style="display:grid;grid-template-columns:auto 1fr;width:700px"><div style="display:flex"><h2 id="htitle" style="max-width:20em;margin:0">Report a problem here</h2></div><div>&nbsp;</div></div>
 <div class="breadcrumbs" id="crumbs"><a href="/acme">acme</a> / <a href="/acme/widgets">widgets</a> / <a id="crumbany" href="/acme/widgets/tree/main">widgets</a></div>
 <p id="byq">Changed by <a href="/commits?author=ann-lee">ann-lee</a> last week.</p>
@@ -381,6 +382,10 @@ const waitBox = await q("(() => { const t = document.createElement('couplet-t');
 check(waitBox === "inline", "the waiting dots sit after the text, not on a line below", waitBox);
 const hdrW = await q("Math.round(document.querySelector('#htitle').getBoundingClientRect().width)");
 check(hdrW > 60, "translation only: a title capped in em in an auto grid column keeps its width", hdrW);
+// A paragraph with a form field keeps its original (a copied field would do nothing); the translation sits beside it.
+await until(() => q("!!document.querySelector('#formp couplet-t:not(.couplet-wait)')"));
+const field = await q("(() => { const r = document.querySelector('#custname').getBoundingClientRect(); return [Math.round(r.width) > 50, document.querySelectorAll('couplet-t input').length, document.querySelector('#formp couplet-t').textContent]; })()");
+check(field[0] && field[1] === 0 && field[2].includes("【译】"), "translation only: a paragraph with a form field keeps the real field, translation beside it", field);
 check(btnOnly[0] === btnPad && btnOnly[1] !== "0px", "translation only: a button sized in em keeps its padding and corners", [btnPad, ...btnOnly]);
 await shot(page.s, "couplet-2-translation-only");
 // A row of tag links has nothing to translate: the page's own links stay, so its hover cards open where it expects.

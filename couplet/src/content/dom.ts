@@ -427,6 +427,13 @@ export function onlyKept(nodes: Node[]): boolean {
   return !words;
 }
 
+/** Form fields: a copy of one in a translation would look like it but do nothing, so they stay in the original. */
+const FIELD = new Set(["INPUT", "SELECT", "TEXTAREA"]);
+const FIELDS = 'input:not([type=hidden]), select, textarea, [contenteditable=""], [contenteditable=true], [contenteditable=plaintext-only]';
+
+/** Whether a unit holds a form field the reader may fill in: its original then stays on screen. */
+export const hasField = (nodes: Node[]) => nodes.some((n) => isEl(n) && (n.matches(FIELDS) || !!n.querySelector(FIELDS)));
+
 /** Builds the translation's nodes from a service's HTML reply, re-using the original inline elements. */
 export function rebuild(html: string, refs: Element[]): DocumentFragment {
   const frag = document.createDocumentFragment();
@@ -436,6 +443,7 @@ export function rebuild(html: string, refs: Element[]): DocumentFragment {
       if (isText(n)) into.appendChild(document.createTextNode(n.data));
       else if (isEl(n)) {
         const ref = n.hasAttribute("i") ? refs[Number(n.getAttribute("i"))] : undefined;
+        if (ref && FIELD.has(tagOf(ref))) continue;
         if (ref && (ATOM.has(tagOf(ref)) || SKIP.has(tagOf(ref)) || keptWhole(ref) || !ref.textContent?.trim())) {
           const c = ref.cloneNode(true) as Element;
           c.removeAttribute("id");

@@ -7,7 +7,7 @@ import { isAi, rulesFor, tuningOf, type EngineId, type Mode, type Settings } fro
 import { batches, detectedIsTarget, inTarget, worthTranslating } from "../core/text";
 import { engineName, type Strings } from "../strings";
 import { detectLanguage, engineFor, keepsTags, translateTexts } from "../translator";
-import { collect, isCodeToolbar, isOurs, isShort, isPlainName, laysOutAsBlocks, onlyKept, rebuild, serialise, textOf, type Scan, type Unit } from "./dom";
+import { collect, hasField, isCodeToolbar, isOurs, isShort, isPlainName, laysOutAsBlocks, onlyKept, rebuild, serialise, textOf, type Scan, type Unit } from "./dom";
 import { ensureStyle, pageCss, removeStyle } from "./styles";
 
 interface Item {
@@ -426,7 +426,9 @@ export class PageTranslator {
 
   /** Shows a translated unit in the current mode. */
   private show(it: Item) {
-    const only = this.mode === "translation" && this.active;
+    // A form field can't be moved into the translation (a copy would do nothing), so where there is one the
+    // original stays on screen, with its translation beside it as in bilingual mode.
+    const only = this.mode === "translation" && this.active && !hasField(it.unit.nodes);
     if (only) this.unstack(it);
     this.place(it);
     const u = it.unit;
@@ -603,8 +605,9 @@ export class PageTranslator {
     for (const it of this.items.values()) if (it.state === "error") this.enqueue(it, true);
   }
 
+  /** Translating the page: requests still out after it's put back don't count (their answers are dropped). */
   get busy() {
-    return this.running > 0 || this.queue.length > 0;
+    return this.active && (this.running > 0 || this.queue.length > 0);
   }
 }
 
