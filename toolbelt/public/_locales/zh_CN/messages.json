@@ -1,5 +1,5 @@
 {
-  "name": { "message": "Toolbelt：JSON、编解码、代码美化等开发工具" },
+  "name": { "message": "Toolbelt" },
   "shortName": { "message": "Toolbelt" },
   "description": { "message": "常用开发工具放在一起：JSON 查看和编辑、编码解码、时间戳、二维码、代码美化压缩混淆、进制转换、密码生成。全部在本地运行。" }
 }
