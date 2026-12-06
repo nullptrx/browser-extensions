@@ -90,13 +90,14 @@ function segments(path: string): string[] {
 const CRUMBS = '[aria-label*="breadcrumb" i], [class*="breadcrumb" i], [id*="breadcrumb" i], [data-testid*="breadcrumb" i], [itemtype*="BreadcrumbList"]';
 
 /** A link whose text is, letter for letter, part of its address, when that makes it a name rather than words
- *  to translate: a file or folder deep in a site (".../tree/main/packages"), an account in the query
- *  ("?author=dhruv-techdev"), or a repository in a breadcrumb or leading up to this page ("react / react" on
- *  GitHub). Left as it is. */
+ *  to translate: a file, folder or branch deep in a site (".../tree/main/packages", ".../tree/ann/fix-login"),
+ *  an account in the query ("?author=dhruv-techdev", or "Ann Lee (ann-lee)" with the account after the
+ *  person's name), or a repository in a breadcrumb or leading up to this page ("react / react" on GitHub).
+ *  Left as it is. */
 function isNameLink(el: Element): boolean {
   if (tagOf(el) !== "A") return false;
-  const text = el.textContent?.trim() ?? "";
-  if (!text || /\s/.test(text)) return false;
+  const text = el.textContent?.trim().replace(/\s+/g, " ") ?? "";
+  if (!text) return false;
   let url: URL;
   try {
     url = new URL((el as HTMLAnchorElement).href);
@@ -104,8 +105,13 @@ function isNameLink(el: Element): boolean {
     return false;
   }
   if (url.origin !== location.origin) return false;
+  // A person's name followed by their account: "Dmitriy Vasyura (dmitrivMS)" for "?author=dmitrivMS".
+  if ([...url.searchParams.values()].some((v) => v.length > 1 && !/\s/.test(v) && (text.endsWith(`(${v})`) || text.endsWith(`@${v}`))) && text.split(" ").length <= 5) return true;
+  if (/\s/.test(text)) return false;
   const segs = segments(url.pathname);
   if (segs.length >= 3 && segs[segs.length - 1] === text) return true;
+  // A name with slashes in it, the end of the address: a branch "ann/fix-login" at ".../tree/ann/fix-login".
+  if (text.includes("/") && segs.length >= 3 && segs.join("/").endsWith(`/${text}`)) return true;
   if ([...url.searchParams.values()].includes(text)) return true;
   if (!segs.includes(text)) return false;
   if (el.closest(CRUMBS)) return true;
@@ -263,9 +269,38 @@ export function isPlainName(u: Unit, text: string): boolean {
   const s = text.trim();
   if (/\s/.test(s) || /^\p{Lu}\p{Ll}+$/u.test(s)) return false;
   if (u.host.closest('[role="treeitem"]')) return true;
+  if (isRefName(u.host, s)) return true;
   // Part of this page's own path: the folder or branch a code browser shows (".../tree/main/compiler").
   const here = segments(location.pathname);
   return here.length >= 3 && here.includes(s);
+}
+
+/** Words that say what a list or a control holds is Git branches or tags: "main branch", "Select a branch", a
+ *  menu with the id "branches". */
+const REF_WORDS = /\b(branch|branches|tag|tags|ref|refs)\b/i;
+
+/**
+ * Whether one token names a branch or tag: the label of the control it is in says so (GitHub's branch button,
+ * labelled "main branch"), or it is the name at the start of an item in a branch or tag picker. The picker's own
+ * tabs ("Branches", "Tags"), a "default" badge and other words in it are still translated.
+ */
+function isRefName(host: Element, s: string): boolean {
+  const t = s.toLowerCase();
+  const label = host.closest("[aria-label]")?.getAttribute("aria-label")?.trim().toLowerCase() ?? "";
+  const words = label.split(/[\s:]+/).filter(Boolean);
+  if (words.length === 2 && words.includes(t) && /^(branch|tag|ref)$/.test(words[0] === t ? words[1] : words[0])) return true;
+  const item = host.closest('li, [role="option"], [role^="menuitem"]');
+  if (!item || host.closest('[role="tablist"]')) return false;
+  // The row's name comes first; a badge after it ("default") is a word like any other.
+  const first = document.createTreeWalker(item, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.textContent!.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP) }).nextNode();
+  if (!first || !host.contains(first)) return false;
+  let depth = 0;
+  for (let a: Element | null = host; a && depth < 14; a = a.parentElement, depth++) {
+    const role = a.getAttribute("role") ?? "";
+    if (!/^(menu|listbox|dialog|tabpanel|grid)$/.test(role)) continue;
+    if (REF_WORDS.test(`${a.id.replace(/[-_]/g, " ")} ${a.getAttribute("aria-label") ?? ""}`)) return true;
+  }
+  return false;
 }
 
 /** Every unit under `root`, in document order. */

@@ -70,6 +70,11 @@ ${para(1)}
 <p id="byq">Changed by <a href="/commits?author=ann-lee">ann-lee</a> last week.</p>
 <ul role="tree" id="tree"><li role="treeitem"><span id="tr1">packages</span></li><li role="treeitem"><span id="tr2">Overview</span></li></ul>
 <table><tr><td id="file"><a href="/acme/widgets/tree/main/fixtures">fixtures</a></td></tr></table>
+<div><button id="refbtn" aria-label="main branch"><span>main</span></button></div>
+<div role="dialog" aria-label="Select a branch"><ul role="tablist"><li role="tab" id="reftab">branches</li></ul><div role="tabpanel"><ul role="listbox" id="branches"><li role="option"><div style="display:flex;justify-content:space-between"><span id="ref1">develop</span><span id="refdef">default</span></div></li><li role="option"><span id="ref2">release</span></li></ul></div><p id="refall">View every branch</p></div>
+<ul role="listbox" aria-label="Sort by"><li role="option" id="sortnew">newest</li></ul>
+<p id="brlink"><a href="/acme/widgets/tree/ann/fix-login">ann/fix-login</a></p>
+<p id="who"><a href="/acme/widgets/commits?author=annlee">Ann Lee (annlee)</a> committed yesterday.</p>
 <p id="cvfar" style="margin:0 0 80px">Read the file below</p>
 <div id="cvbar" style="display:flex;gap:8px"><span>Blame</span><span id="cvinfo">14 lines (14 loc)</span></div>
 <div id="codeview"><div id="cl1" style="white-space:pre;font-family:ui-monospace,monospace">  "scripts": { "build": "yarn workspaces run build" }</div><div id="cl2" style="white-space:pre-wrap;font-family:Menlo,monospace">// Start the playground for local testing</div></div>
@@ -337,6 +342,10 @@ const byq = calls.map((cl) => cl.user).join("\n").split(/\n|","/).find((u) => u.
 check(/<code i=\d+ class=notranslate>ann-lee<\/code>/.test(byq), "a link named by a value in its address is sent as is", byq);
 check(/<code i=\d+ class=notranslate>article\.html<\/code>/.test(named) && /<a i=\d+>guide<\/a>/.test(named), "a link naming this page is sent as is, an ordinary link for translating", named);
 check(!(await q("!!document.querySelector('#tree li:first-child couplet-t, #file couplet-t')")) && await q("!!document.querySelector('#tree li:last-child couplet-t')"), "file and folder names in a tree or file list aren't translated, a word in a tree is", await q("document.querySelector('#tree').innerHTML + document.querySelector('#file').innerHTML"));
+const refs = await q("['#refbtn', '#ref1', '#ref2', '#brlink', '#reftab', '#refall', '#refdef', '#sortnew'].map(id => !!document.querySelector(id + ' couplet-t'))");
+check(refs.join() === "false,false,false,false,true,true,true,true", "branch names (labelled button, picker items, branch links) aren't translated; the picker's tab, a default badge, other words and other pickers' items are", refs);
+const whoSent = calls.map((cl) => cl.user).join("\n").split(/\n|","/).find((u) => u.includes("committed yesterday")) ?? "";
+check(/<code i=\d+ class=notranslate>Ann Lee \(annlee\)<\/code>/.test(whoSent), "a person's name with their account is sent as is", whoSent);
 check(!(await q("!!document.querySelector('#codeview couplet-t')")), "code drawn as divs in a monospace font with kept spacing isn't translated", await q("document.querySelector('#codeview').innerHTML"));
 check(!(await q("!!document.querySelector('#cvbar couplet-t')")) && await q("!!document.querySelector('#cvfar couplet-t')"), "a code view's toolbar isn't translated, text further above is", await q("document.querySelector('#cvbar').outerHTML"));
 const waitBox = await q("(() => { const t = document.createElement('couplet-t'); t.className = 'couplet-wait'; document.querySelector('#td').append(t); const d = getComputedStyle(t).display; t.remove(); return d; })()");
