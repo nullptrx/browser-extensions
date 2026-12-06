@@ -1,5 +1,5 @@
 {
-  "name": { "message": "Couplet：双语对照网页翻译" },
+  "name": { "message": "Couplet" },
   "shortName": { "message": "Couplet" },
   "description": { "message": "每段原文下面显示译文，双语对照阅读网页。支持悬停和划词翻译、输入框翻译、YouTube 双语字幕、PDF 和电子书翻译。" },
   "cmdToggle": { "message": "翻译网页 / 显示原文" },

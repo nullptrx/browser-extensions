@@ -8,8 +8,8 @@ Chrome 应用商店和 Edge 加载项要填的内容都在这里，照着复制�
 - 类别：Chrome 选“工具”（Tools）；Edge 选“生产力”（Productivity）。
 - 语言：英语为默认，另加简体中文（扩展里已有 `_locales/zh_CN`）。
 - 名称和一句话简介来自扩展本身（`couplet/public/_locales`），商店里不用另填：
-  - en：Couplet: bilingual web page translation — Read any page in two languages: translations under each paragraph, hover and selection, typing, YouTube subtitles, PDFs.
-  - zh：Couplet：双语对照网页翻译 — 每段原文下面显示译文，双语对照阅读网页。支持悬停和划词翻译、输入框翻译、YouTube 双语字幕、PDF 和电子书翻译。
+  - en：Couplet — Read any page in two languages: translations under each paragraph, hover and selection, typing, YouTube subtitles, PDFs.
+  - zh：Couplet — 每段原文下面显示译文，双语对照阅读网页。支持悬停和划词翻译、输入框翻译、YouTube 双语字幕、PDF 和电子书翻译。
 - 商店文案里不要提别的翻译扩展的名字。
 
 ## 详细说明（English）

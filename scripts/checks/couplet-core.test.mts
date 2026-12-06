@@ -380,6 +380,15 @@ const job = (texts: string[], html = false) => ({ texts, from: "auto", to: "zh-C
   });
   eq(await translate(OA, s, job(["a", "b"]), merged.fetch), ["T(a)", "T(b)"], "wrong count: one at a time");
   eq(merged.seen.length, 3);
+  // A model that only gets small batches right: halves, side by side, until they come back whole.
+  s.ai.batchItems = 20;
+  const small = fake((r) => {
+    const user: string = JSON.parse(r.body).messages[1].content;
+    const arr: string[] = JSON.parse(user.slice(user.indexOf("[")));
+    return { json: { choices: [{ message: { content: JSON.stringify(arr.length > 2 ? [arr.join(" ")] : arr.map((x) => `T(${x})`)) } }] } };
+  });
+  eq(await translate(OA, s, job(["1", "2", "3", "4", "5", "6", "7", "8"]), small.fetch), ["T(1)", "T(2)", "T(3)", "T(4)", "T(5)", "T(6)", "T(7)", "T(8)"], "halved until it fits");
+  eq(small.seen.length, 7, "8 → 4 + 4 → 2 + 2 + 2 + 2");
   s.ai.batchItems = 2;
   const counted = fake((r) => {
     const user: string = JSON.parse(r.body).messages[1].content;

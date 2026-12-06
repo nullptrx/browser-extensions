@@ -429,10 +429,11 @@ async function ai(engine: EngineId, s: Settings, job: Job, fetcher: Fetch): Prom
   const reply = await chat(engine, s.config, { system, user, temperature: s.ai.temperature, json: false }, fetcher);
   const arr = parseArray(reply, job.texts.length);
   if (arr) return arr;
-  // The model merged or split items: translate them one at a time instead.
-  const out: string[] = [];
-  for (const t of job.texts) out.push(await one(t));
-  return out;
+  // The model merged or split items: ask again in two halves, side by side (and halve again if need be), which
+  // takes a few rounds rather than one request per item in a row.
+  const half = Math.ceil(job.texts.length / 2);
+  const [a, b] = await Promise.all([ai(engine, s, { ...job, texts: job.texts.slice(0, half) }, fetcher), ai(engine, s, { ...job, texts: job.texts.slice(half) }, fetcher)]);
+  return [...a, ...b];
 }
 
 // ---------------------------------------------------------------------------------------------------------

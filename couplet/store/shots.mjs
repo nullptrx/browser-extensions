@@ -217,19 +217,19 @@ const words = {
 
 const FONT = `-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif`;
 const frame = (title, note, img, kind) => `<!doctype html><meta charset=utf-8><style>
-  *{box-sizing:border-box;margin:0} body{width:1280px;height:800px;overflow:hidden;background:#f3f3ef;font-family:${FONT};color:#171717;-webkit-font-smoothing:antialiased}
-  h1{font-size:44px;font-weight:700;letter-spacing:-.01em} p{font-size:20px;line-height:1.5;color:#62666b;margin-top:14px}
-  .wide{padding:56px 80px 0} .wide img{display:block;margin-top:40px;width:1120px;border-radius:18px 18px 0 0;box-shadow:0 0 0 1px #e4e4e0,0 18px 50px rgba(0,0,0,.10)}
-  .side{display:flex;align-items:center;gap:80px;height:800px;padding:0 110px} .side div{flex:1} .side img{width:380px;border-radius:18px;box-shadow:0 0 0 1px #e4e4e0,0 24px 60px rgba(0,0,0,.14)}
+  *{box-sizing:border-box;margin:0} body{width:1280px;height:800px;overflow:hidden;background:#f1f3f5;font-family:${FONT};color:#1f2023;-webkit-font-smoothing:antialiased}
+  h1{font-size:44px;font-weight:700;letter-spacing:-.01em} p{font-size:20px;line-height:1.5;color:#5f6368;margin-top:14px}
+  .wide{padding:56px 80px 0} .wide img{display:block;margin-top:40px;width:1120px;border-radius:18px 18px 0 0;box-shadow:0 0 0 1px #e3e5e8,0 18px 50px rgba(0,0,0,.10)}
+  .side{display:flex;align-items:center;gap:80px;height:800px;padding:0 110px} .side div{flex:1} .side img{width:380px;border-radius:18px;box-shadow:0 0 0 1px #e3e5e8,0 24px 60px rgba(0,0,0,.14)}
   .brand{display:flex;align-items:center;gap:12px;font-size:20px;font-weight:600;margin-bottom:36px} .brand img{width:44px;box-shadow:none;border-radius:0}
 </style>${kind === "side" ? `<div class=side><div><div class=brand><img src="data:image/webp;base64,${ICON}">${note[1]}</div><h1>${title}</h1><p>${note[0]}</p></div><img src="data:image/png;base64,${img}"></div>` : `<div class=wide><h1>${title}</h1><p>${note[0]}</p><img src="data:image/png;base64,${img}"></div>`}`;
 
 const promo = (w, h, t) => `<!doctype html><meta charset=utf-8><style>
   *{margin:0;box-sizing:border-box} body{width:${w}px;height:${h}px;overflow:hidden;font-family:${FONT};-webkit-font-smoothing:antialiased;
-  background:radial-gradient(circle at 80% 20%,#dbe9ff 0,transparent 55%),linear-gradient(135deg,#f7f7f5,#e8edf6);color:#171717;display:flex;align-items:center;gap:${h * (w < 600 ? 0.09 : 0.12)}px;padding:0 ${h * (w < 600 ? 0.13 : 0.2)}px}
+  background:radial-gradient(circle at 80% 20%,#dbe9ff 0,transparent 55%),linear-gradient(135deg,#f8f9fa,#e8edf6);color:#1f2023;display:flex;align-items:center;gap:${h * (w < 600 ? 0.09 : 0.12)}px;padding:0 ${h * (w < 600 ? 0.13 : 0.2)}px}
   img{width:${h * (w < 600 ? 0.4 : 0.5)}px;border-radius:22%} h1{font-size:${h * (w < 600 ? 0.13 : 0.15)}px;font-weight:700;letter-spacing:-.01em;white-space:nowrap}
   h2{font-size:${h * (w < 600 ? 0.07 : 0.085)}px;font-weight:600;margin-top:${h * 0.03}px;${w < 600 ? "line-height:1.25" : "white-space:nowrap"}}
-  p{font-size:${h * 0.055}px;color:#62666b;margin-top:${h * 0.05}px;${w < 600 ? "display:none" : ""}}
+  p{font-size:${h * 0.055}px;color:#5f6368;margin-top:${h * 0.05}px;${w < 600 ? "display:none" : ""}}
 </style><img src="data:image/webp;base64,${ICON}"><div><h1>${t.name}</h1><h2>${t.tag}</h2><p>${t.sub}</p></div>`;
 
 async function render(html, name, w = 1280, h = 800) {

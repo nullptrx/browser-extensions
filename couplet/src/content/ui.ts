@@ -5,10 +5,10 @@
 import { ensureStyle } from "./styles";
 
 export const UI_CSS = `
-:host{all:initial;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",Roboto,sans-serif;font-size:12.5px;line-height:1.5;color:#171717;
-  --bg:#ffffff;--fg:#171717;--muted:#62666b;--faint:#9a9ea3;--line:#e4e4e0;--soft:rgba(23,23,23,.045);--accent:#2f7cf6;--red:#c8382d;
+:host{all:initial;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",Roboto,sans-serif;font-size:12.5px;line-height:1.5;color:#1f2023;
+  --bg:#ffffff;--fg:#1f2023;--muted:#5f6368;--faint:#9aa0a6;--line:#e3e5e8;--soft:rgba(31,32,35,.045);--accent:#2f7cf6;--red:#d93025;
   --shadow:0 0 0 1px var(--line),0 10px 28px -8px rgba(0,0,0,.28);}
-@media (prefers-color-scheme: dark){:host{color:#e2e3e5;--bg:#25262a;--fg:#e2e3e5;--muted:#a4a8ae;--faint:#80858c;--line:#36383d;--soft:rgba(226,227,229,.07);--accent:#5b9ef2;--red:#f07a70;
+@media (prefers-color-scheme: dark){:host{color:#e3e4e6;--bg:#22252a;--fg:#e3e4e6;--muted:#a8acb3;--faint:#7c818a;--line:#30333a;--soft:rgba(227,228,230,.07);--accent:#5b9ef2;--red:#f28b82;
   --shadow:0 0 0 1px var(--line),0 12px 32px -8px rgba(0,0,0,.6);}}
 *{box-sizing:border-box}
 [hidden]{display:none!important}

@@ -1,5 +1,5 @@
 {
-  "name": { "message": "Couplet: bilingual web page translation" },
+  "name": { "message": "Couplet" },
   "shortName": { "message": "Couplet" },
   "description": { "message": "Read any page in two languages: translations under each paragraph, hover and selection, typing, YouTube subtitles, PDFs." },
   "cmdToggle": { "message": "Translate the page or show the original" },

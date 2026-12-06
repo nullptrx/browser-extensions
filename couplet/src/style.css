@@ -1,34 +1,47 @@
 @import "../../shared/style.css";
 @source "./";
 
-/* Couplet's own colours on top of the shared ones. */
+/*
+ * Couplet's colours, the same as Veer's: neutral, slightly cool greys in the tone of Chrome's own pages. Dark
+ * matches Chrome's dark menus (#191b1f) rather than near-black, with off-white text: bright text on near-black
+ * glows and smears, and secondary text stays well clear of the card.
+ */
 :root {
-  --faint: #868a90;
+  --background: #f8f9fa;
+  --foreground: #1f2023;
+  --muted: #5f6368;
+  --faint: #9aa0a6;
+  --line: #e3e5e8;
+  --card: #ffffff;
+  --button: #1f2023;
+  --button-fg: #ffffff;
   --hover: color-mix(in srgb, var(--foreground) 4%, transparent);
-  --well: color-mix(in srgb, var(--foreground) 4%, transparent);
-  --red: #c8382d;
-  --green: #2f9c5c;
+  --well: color-mix(in srgb, var(--foreground) 4.5%, transparent);
+  --red: #d93025;
+  --green: #188038;
   --accent: #2f7cf6;
 }
+/* The popup is white in light mode, like Chrome's own menus, with its cards a step darker. */
+:root[data-page="popup"] {
+  --background: #ffffff;
+  --card: #f6f7f9;
+}
 
-/*
- * Dark: a soft charcoal with off-white text, like Veer's. Bright text on near-black glows and smears (the first
- * dark pages were hard to read), but grey on grey looks hazy: secondary text stays well clear of the card.
- */
 @media (prefers-color-scheme: dark) {
-  :root {
-    --background: #1c1d20;
-    --foreground: #ececee;
-    --muted: #b9bdc3;
-    --line: #3c3f45;
-    --card: #25262a;
-    --button: #ececee;
-    --button-fg: #1c1d20;
-    --faint: #979ca3;
+  :root,
+  :root[data-page="popup"] {
+    --background: #191b1f;
+    --foreground: #e3e4e6;
+    --muted: #a8acb3;
+    --faint: #7c818a;
+    --line: #30333a;
+    --card: #22252a;
+    --button: #e3e4e6;
+    --button-fg: #191b1f;
     --hover: color-mix(in srgb, var(--foreground) 6%, transparent);
-    --well: color-mix(in srgb, var(--foreground) 5%, transparent);
-    --red: #f07a70;
-    --green: #4dbb7c;
+    --well: color-mix(in srgb, var(--foreground) 6%, transparent);
+    --red: #f28b82;
+    --green: #81c995;
     --accent: #5b9ef2;
   }
   /* Thin anti-aliased strokes look washed out in light-on-dark text; the system's own rendering is crisper. */
