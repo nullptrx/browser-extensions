@@ -70,6 +70,8 @@ ${para(1)}
 <p id="byq">Changed by <a href="/commits?author=ann-lee">ann-lee</a> last week.</p>
 <ul role="tree" id="tree"><li role="treeitem"><span id="tr1">packages</span></li><li role="treeitem"><span id="tr2">Overview</span></li></ul>
 <table><tr><td id="file"><a href="/acme/widgets/tree/main/fixtures">fixtures</a></td></tr></table>
+<p id="cvfar" style="margin:0 0 80px">Read the file below</p>
+<div id="cvbar" style="display:flex;gap:8px"><span>Blame</span><span id="cvinfo">14 lines (14 loc)</span></div>
 <div id="codeview"><div id="cl1" style="white-space:pre;font-family:ui-monospace,monospace">  "scripts": { "build": "yarn workspaces run build" }</div><div id="cl2" style="white-space:pre-wrap;font-family:Menlo,monospace">// Start the playground for local testing</div></div>
 <p id="named">Read the <a href="/article.html">article.html</a> notes and the <a href="/guide">guide</a> today.</p>
 <p id="rt">Updated <x-when>the full date text</x-when> by the whole team.</p>
@@ -319,6 +321,7 @@ check(/<code i=\d+ class=notranslate>ann-lee<\/code>/.test(byq), "a link named b
 check(/<code i=\d+ class=notranslate>article\.html<\/code>/.test(named) && /<a i=\d+>guide<\/a>/.test(named), "a link naming this page is sent as is, an ordinary link for translating", named);
 check(!(await q("!!document.querySelector('#tree li:first-child couplet-t, #file couplet-t')")) && await q("!!document.querySelector('#tree li:last-child couplet-t')"), "file and folder names in a tree or file list aren't translated, a word in a tree is", await q("document.querySelector('#tree').innerHTML + document.querySelector('#file').innerHTML"));
 check(!(await q("!!document.querySelector('#codeview couplet-t')")), "code drawn as divs in a monospace font with kept spacing isn't translated", await q("document.querySelector('#codeview').innerHTML"));
+check(!(await q("!!document.querySelector('#cvbar couplet-t')")) && await q("!!document.querySelector('#cvfar couplet-t')"), "a code view's toolbar isn't translated, text further above is", await q("document.querySelector('#cvbar').outerHTML"));
 const waitBox = await q("(() => { const t = document.createElement('couplet-t'); t.className = 'couplet-wait'; document.querySelector('#td').append(t); const d = getComputedStyle(t).display; t.remove(); return d; })()");
 check(waitBox === "inline", "the waiting dots sit after the text, not on a line below", waitBox);
 const hdrW = await q("Math.round(document.querySelector('#htitle').getBoundingClientRect().width)");

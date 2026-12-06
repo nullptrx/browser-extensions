@@ -121,6 +121,33 @@ function isCode(el: Element): boolean {
   return /^(pre|pre-wrap|break-spaces)$/.test(cs.whiteSpace) && /mono|courier|consolas|menlo|monaco/i.test(cs.fontFamily);
 }
 
+/** The first line of each code view seen, by the element holding its lines (a code view's lines share a
+ *  grandparent, whether each sits in its own wrapper or not). */
+const codeViews = new Map<Element, Element>();
+
+function noteCodeView(line: Element) {
+  if (tagOf(line) === "PRE") return;
+  const key = line.parentElement?.parentElement ?? line.parentElement;
+  if (key && !codeViews.has(key)) codeViews.set(key, line);
+}
+
+/** Whether a unit is a short label in a code view's toolbar (GitHub's "Code · Blame · 14 lines (14 loc) · Raw"):
+ *  Git terms a reader of code knows, which a translation only garbles. Found by place: just above the code,
+ *  over the same columns. */
+export function isCodeToolbar(u: Unit, text: string): boolean {
+  if (!codeViews.size || text.trim().length > 40) return false;
+  const r = u.host.getBoundingClientRect();
+  for (const [key, line] of codeViews) {
+    if (!line.isConnected) {
+      codeViews.delete(key);
+      continue;
+    }
+    const c = line.getBoundingClientRect();
+    if (r.bottom <= c.top + 1 && r.bottom >= c.top - 48 && r.right > c.left - 160 && r.left < c.right + 400) return true;
+  }
+  return false;
+}
+
 /** Inline elements copied whole into a translation, never translated themselves. */
 function keptWhole(el: Element): boolean {
   return drawsItself(el) || el.getAttribute("translate") === "no" || el.classList.contains("notranslate") || isNameLink(el);
@@ -153,7 +180,10 @@ function skipped(el: Element, scan: Scan): boolean {
   if (isOurs(el)) return true;
   if (el.getAttribute("translate") === "no" || el.classList.contains("notranslate") || el.classList.contains("couplet-skip")) return true;
   if (isNameLink(el)) return true;
-  if (isCode(el)) return true;
+  if (isCode(el)) {
+    noteCodeView(el);
+    return true;
+  }
   if ((el as HTMLElement).isContentEditable) return true;
   if (el.getAttribute("aria-hidden") === "true" && !el.closest("main, article")) return true;
   // Text drawn over an input (a search box that colours its query) belongs to the input: never translated.

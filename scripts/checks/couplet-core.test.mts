@@ -7,7 +7,9 @@ import {
 } from "../../couplet/src/core/text.ts";
 import { defaultTarget, findLanguage, languages, sameLanguage } from "../../couplet/src/core/languages.ts";
 import { autoTranslate, defaultSettings, featureEngine, matchesSite, modeFor, normalise, rulesFor, type Settings } from "../../couplet/src/core/settings.ts";
-import { autoExpert, expertFor } from "../../couplet/src/core/experts.ts";
+import { autoExpert, BUILT_IN_EXPERTS, expertFor } from "../../couplet/src/core/experts.ts";
+import { BUILT_IN_EXPERT_IDS } from "../../couplet/src/core/settings.ts";
+import { strings } from "../../couplet/src/strings.ts";
 import { settingsKey } from "../../couplet/src/core/pipeline.ts";
 import {
   cleanSingle, dictionary, EngineError, parseArray, parseImageBlocks, ready, systemPrompt, translate, translateImage, type Fetch,
@@ -446,6 +448,13 @@ const job = (texts: string[], html = false) => ({ texts, from: "auto", to: "zh-C
   eq(autoExpert("https://example.com/"), "general");
   eq(expertFor(odd, "https://x.com/").id, "tech", "a site's own expert");
   eq(expertFor(odd, "https://arxiv.org/").id, "academic", "auto by address");
+  eq(BUILT_IN_EXPERTS.map((e) => e.id), BUILT_IN_EXPERT_IDS, "every built-in expert has a prompt");
+  for (const lang of ["en", "zh"] as const) for (const id of BUILT_IN_EXPERT_IDS) ok((strings[lang].experts as Record<string, string>)[id] && (strings[lang].expertNotes as Record<string, string>)[id], `${lang} names ${id}`);
+  for (const id of ["idiomatic", "plain", "spoken"]) {
+    const picked = normalise({ ai: { expert: id } });
+    eq(picked.ai.expert, id, `${id} is kept as the chosen expert`);
+    ok(expertFor(picked, "https://github.com/a/b").prompt.length > 40, `${id} writes the prompt even on a site auto would give to tech`);
+  }
   const k = (e: string) => settingsKey(odd, "openai:a", e);
   ok(k("a") !== k("b"), "the expert is part of the cache key");
   eq(settingsKey(odd, "google", "a"), settingsKey(odd, "google", "b"), "machine services ignore it");

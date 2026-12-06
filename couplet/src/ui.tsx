@@ -122,6 +122,9 @@ export const onDevice = (s: Settings, engine: EngineId) =>
 const EXPERT_TILE: Record<string, [string, string]> = {
   auto: ["A", "#2f7cf6"],
   general: ["文", "#62666b"],
+  idiomatic: ["意", "#c2862a"],
+  plain: ["Aa", "#1e9e9a"],
+  spoken: ["Hi", "#7a63d4"],
   tech: ["</>", "#2b7de9"],
   academic: ["∑", "#6a5be0"],
   news: ["N", "#c4552b"],

@@ -96,7 +96,7 @@ export interface Expert {
 }
 export const AUTO_EXPERT = "auto";
 /** The built-in experts' ids, besides "auto"; their prompts are in experts.ts. */
-export const BUILT_IN_EXPERT_IDS = ["general", "tech", "academic", "news", "fiction", "social", "legal", "medical", "finance"];
+export const BUILT_IN_EXPERT_IDS = ["general", "idiomatic", "plain", "spoken", "tech", "academic", "news", "fiction", "social", "legal", "medical", "finance"];
 
 /** One of the user's OpenAI-compatible services. */
 export interface OpenAiService {

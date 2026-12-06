@@ -41,7 +41,7 @@ TRANSLATION SERVICES
 • No key needed: Google Translate, and the translator built into Chrome (on your device).
 • With your own key: OpenAI and any OpenAI-compatible service (DeepSeek, OpenRouter, Groq, Kimi, Qwen, Zhipu, SiliconFlow, xAI, or Ollama and LM Studio on your own computer), Claude, Gemini, DeepL and Microsoft Translator.
 • Pick a different service for pages, selection, typing, subtitles, documents and pictures, and give a site its own.
-• For AI: experts for tech docs, papers, news, fiction, law, medicine and more, picked by site or written by you; a glossary of terms; and a privacy mode that hides e-mail addresses, phone numbers and card numbers before sending.
+• For AI: experts for tech docs, papers, news, fiction, law, medicine and more, picked by site or written by you, and styles for idiomatic, plain or spoken translations; a glossary of terms; and a privacy mode that hides e-mail addresses, phone numbers and card numbers before sending.
 
 PRIVACY
 Text goes only to the translation service you choose, and only when you ask for a translation (or open a page set to translate automatically). Keys and settings stay in this browser. Translations are cached on your device. No accounts, analytics or ads.
@@ -78,7 +78,7 @@ Couplet 把网页每一段的译文放在原文正下方，一边读原文一边
 • 不用密钥：谷歌翻译，以及 Chrome 自带的本机翻译。
 • 填自己的密钥：OpenAI 及所有兼容 OpenAI 接口的服务（DeepSeek、OpenRouter、Groq、Kimi、通义千问、智谱、硅基流动、xAI，或者自己电脑上的 Ollama、LM Studio）、Claude、Gemini、DeepL、微软翻译。
 • 网页、划词、输入框、字幕、文档、图片可以各用各的服务，某个网站也可以单独指定。
-• 用 AI 时有技术文档、论文、新闻、小说、法律、医学等专家，按网站自动挑，也可以自己写；还能设术语表；隐私模式会在发送前隐去邮箱、电话、卡号。
+• 用 AI 时有技术文档、论文、新闻、小说、法律、医学等专家，按网站自动挑，也可以自己写；想要意译、通俗或口语的译文，也各有一位；还能设术语表；隐私模式会在发送前隐去邮箱、电话、卡号。
 
 隐私
 文字只发给你选的翻译服务，而且只在你要求翻译（或打开设成自动翻译的网页）时才发。密钥和设置只存在这个浏览器里，译文缓存在本机。不用注册，没有统计和广告。

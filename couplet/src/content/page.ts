@@ -7,7 +7,7 @@ import { rulesFor, type EngineId, type Mode, type Settings } from "../core/setti
 import { detectedIsTarget, inTarget, worthTranslating } from "../core/text";
 import { engineName, type Strings } from "../strings";
 import { detectLanguage, engineFor, keepsTags, translateTexts } from "../translator";
-import { collect, isOurs, isShort, isPlainName, laysOutAsBlocks, rebuild, serialise, textOf, type Scan, type Unit } from "./dom";
+import { collect, isCodeToolbar, isOurs, isShort, isPlainName, laysOutAsBlocks, rebuild, serialise, textOf, type Scan, type Unit } from "./dom";
 import { ensureStyle, pageCss, removeStyle } from "./styles";
 
 interface Item {
@@ -145,7 +145,7 @@ export class PageTranslator {
       const key = u.nodes[0];
       if (this.items.has(key)) continue;
       const text = textOf(u);
-      if (!worthTranslating(text) || isPlainName(u, text)) continue;
+      if (!worthTranslating(text) || isPlainName(u, text) || isCodeToolbar(u, text)) continue;
       const el = document.createElement("couplet-t");
       el.setAttribute("translate", "no");
       const it: Item = { unit: u, text, el, state: "waiting" };

@@ -74,6 +74,9 @@ const en = {
   experts: {
     auto: "Auto",
     general: "General",
+    idiomatic: "Idiomatic",
+    plain: "Plain language",
+    spoken: "Spoken",
     tech: "Tech docs",
     academic: "Academic",
     news: "News",
@@ -86,6 +89,9 @@ const en = {
   expertNotes: {
     auto: "Picks by site: GitHub, Stack Overflow → Tech docs; arXiv, .edu → Academic; news sites → News; Reddit, X → Forums; else General",
     general: "Natural and fluent; keeps the tone",
+    idiomatic: "Said the way a native writer would put it, not word by word; facts and tone kept",
+    plain: "Everyday words and short sentences; the meaning and every qualifier kept",
+    spoken: "For chat, dialogue and subtitles: sounds like people talking, in the speaker's tone",
     tech: "Standard industry terms; code, commands and API names untouched",
     academic: "Formal and precise; consistent terms; citations and formulas untouched",
     news: "Plain and neutral; usual spellings of names and places",
@@ -515,6 +521,9 @@ const zh: Strings = {
   experts: {
     auto: "智能选择",
     general: "通用",
+    idiomatic: "意译",
+    plain: "通俗易懂",
+    spoken: "口语自然",
     tech: "技术文档",
     academic: "学术论文",
     news: "新闻",
@@ -527,6 +536,9 @@ const zh: Strings = {
   expertNotes: {
     auto: "按网站挑：GitHub、Stack Overflow → 技术文档，arXiv、.edu → 学术论文，新闻网站 → 新闻，Reddit、X → 论坛，其余通用",
     general: "自然流畅，保留原文语气",
+    idiomatic: "不拘字面，照母语的说法重新组织句子，事实和语气不变",
+    plain: "换成常用词、短句子，意思和限定条件一样不少",
+    spoken: "适合聊天、对话和字幕：读起来像人在说话，保留说话人的语气",
     tech: "术语用业内通行译法，代码、命令、API 名不翻",
     academic: "严谨书面语，术语统一，引用和公式不动",
     news: "简洁客观，人名地名用通行译名",

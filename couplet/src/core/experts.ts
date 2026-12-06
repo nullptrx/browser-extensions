@@ -1,12 +1,27 @@
 /**
- * "Experts": a few lines added to the AI prompt for a kind of text (tech docs, papers, news…). Ten are built in
- * ("auto" and nine kinds); the user can add their own. "auto" picks one from the page's address, without asking
+ * "Experts": a few lines added to the AI prompt for a kind of text (tech docs, papers, news…). Thirteen are built in
+ * ("auto", three styles and nine kinds of text); the user can add their own. "auto" picks one from the page's address, without asking
  * the AI anything. Only AI services use them.
  */
 import { AUTO_EXPERT, siteKey, type Expert, type Settings } from "./settings";
 
 export const BUILT_IN_EXPERTS: Expert[] = [
   { id: "general", prompt: "" },
+  {
+    id: "idiomatic",
+    prompt:
+      "Translate for meaning, not word by word: understand what each sentence says, then write it as a native {{to}} writer would put it, with natural word order and idioms. Keep every fact, qualifier and the tone; add nothing.",
+  },
+  {
+    id: "plain",
+    prompt:
+      "Write plain {{to}} that anyone can follow: common words and short, clear sentences; where a technical word has an everyday one that means the same, use it. Keep the meaning, every qualifier and the paragraph structure; leave nothing out.",
+  },
+  {
+    id: "spoken",
+    prompt:
+      "The text is spoken: chat, dialogue or subtitles. Write {{to}} the way people actually talk, with everyday spoken expressions, and keep the speaker's tone (casual, polite, joking, angry). Keep lines about as short as the original.",
+  },
   {
     id: "tech",
     prompt:
