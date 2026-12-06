@@ -73,6 +73,9 @@ ${para(1)}
 <div><button id="refbtn" aria-label="main branch"><span>main</span></button></div>
 <div role="dialog" aria-label="Select a branch"><ul role="tablist"><li role="tab" id="reftab">branches</li></ul><div role="tabpanel"><ul role="listbox" id="branches"><li role="option"><div style="display:flex;justify-content:space-between"><span id="ref1">develop</span><span id="refdef">default</span></div></li><li role="option"><span id="ref2">release</span></li></ul></div><p id="refall">View every branch</p></div>
 <ul role="listbox" aria-label="Sort by"><li role="option" id="sortnew">newest</li></ul>
+<div id="tagrow" style="display:flex;flex-wrap:wrap"><ul style="display:inline;padding:0;margin:0"><li style="display:inline"><a href="/questions/tagged/java" style="display:inline-flex">java</a></li> <li style="display:inline"><a href="/questions/tagged/performance" style="display:inline-flex">performance</a></li> <li id="tagli" style="display:inline"><a href="/questions/tagged/branch-prediction" style="display:inline-flex">branch-prediction</a></li></ul></div>
+<div id="topics"><a id="topic1" href="/topics/editor">editor</a> <a href="/topics/visual-studio-code">visual-studio-code</a> <a href="/tags/Rust">rust</a></div>
+<p id="topicp">Browse more <a href="/topics">topics like these</a> today.</p>
 <p id="brlink"><a href="/acme/widgets/tree/ann/fix-login">ann/fix-login</a></p>
 <p id="who"><a href="/acme/widgets/commits?author=annlee">Ann Lee (annlee)</a> committed yesterday.</p>
 <p id="cvfar" style="margin:0 0 80px">Read the file below</p>
@@ -344,6 +347,12 @@ check(/<code i=\d+ class=notranslate>article\.html<\/code>/.test(named) && /<a i
 check(!(await q("!!document.querySelector('#tree li:first-child couplet-t, #file couplet-t')")) && await q("!!document.querySelector('#tree li:last-child couplet-t')"), "file and folder names in a tree or file list aren't translated, a word in a tree is", await q("document.querySelector('#tree').innerHTML + document.querySelector('#file').innerHTML"));
 const refs = await q("['#refbtn', '#ref1', '#ref2', '#brlink', '#reftab', '#refall', '#refdef', '#sortnew'].map(id => !!document.querySelector(id + ' couplet-t'))");
 check(refs.join() === "false,false,false,false,true,true,true,true", "branch names (labelled button, picker items, branch links) aren't translated; the picker's tab, a default badge, other words and other pickers' items are", refs);
+// A popover the page adds inside an inline list item after the page was translated (Stack Overflow's tag card).
+await q(`document.querySelector('#tagli').insertAdjacentHTML('beforeend', '<div class="pop" style="position:absolute;z-index:5;background:#fff;width:360px"><div><div id="popt">branch-prediction</div><div id="popn"><span>93 watchers</span> <span>384 questions</span></div><div id="popd">Why is it faster to process a sorted array than an unsorted one?</div><div style="display:flex"><button id="popw">Watch tag</button></div></div></div>')`);
+const popT = await until(() => q("document.querySelector('#popd couplet-t:not(.couplet-wait)')?.textContent ?? ''"));
+check(popT === "【译】Why is it faster to process a sorted array than an unsorted one?", "a popover added inside an inline list item is translated", await q("document.querySelector('#tagli').innerHTML"));
+await q("document.querySelector('#tagli .pop').remove()");
+check(await q("!document.querySelector('#topics couplet-t') && !!document.querySelector('#topicp couplet-t')"), "topic and tag links aren't translated; a sentence linking to topics is", await q("document.querySelector('#topics').innerHTML"));
 const whoSent = calls.map((cl) => cl.user).join("\n").split(/\n|","/).find((u) => u.includes("committed yesterday")) ?? "";
 check(/<code i=\d+ class=notranslate>Ann Lee \(annlee\)<\/code>/.test(whoSent), "a person's name with their account is sent as is", whoSent);
 check(!(await q("!!document.querySelector('#codeview couplet-t')")), "code drawn as divs in a monospace font with kept spacing isn't translated", await q("document.querySelector('#codeview').innerHTML"));
@@ -354,6 +363,13 @@ const hdrW = await q("Math.round(document.querySelector('#htitle').getBoundingCl
 check(hdrW > 60, "translation only: a title capped in em in an auto grid column keeps its width", hdrW);
 check(btnOnly[0] === btnPad && btnOnly[1] !== "0px", "translation only: a button sized in em keeps its padding and corners", [btnPad, ...btnOnly]);
 await shot(page.s, "couplet-2-translation-only");
+// A row of tag links has nothing to translate: the page's own links stay, so its hover cards open where it expects.
+const rowOnly = await q("[document.querySelectorAll('#tagrow couplet-t, #tagrow couplet-o').length, !!document.querySelector('#tagli a').offsetParent]");
+check(rowOnly.join() === "0,true", "translation only: a row of tag links stays the page's own, not a copy", await q("document.querySelector('#tagrow').innerHTML"));
+await q(`document.querySelector('#tagli').insertAdjacentHTML('beforeend', '<div class="pop" style="position:absolute;z-index:5;background:#fff;width:360px"><div><div id="popd2">Why is it faster to process a sorted array than an unsorted list?</div></div></div>')`);
+const popOnly = await until(() => q("(() => { const t = document.querySelector('#popd2 couplet-t:not(.couplet-wait)'); return t && getComputedStyle(t).fontSize !== '0px' && getComputedStyle(document.querySelector('#popd2')).fontSize === '0px' ? t.textContent : ''; })()"));
+check(popOnly === "【译】Why is it faster to process a sorted array than an unsorted list?", "translation only: a popover added later shows its translation in place of the original", await q("document.querySelector('#tagli').innerHTML"));
+await q("document.querySelector('#tagli .pop').remove()");
 await toTab("/article.html", { type: "setMode", mode: "bilingual" });
 await sleep(300);
 check(await q("getComputedStyle(document.querySelector('#p1')).fontSize === '16px' && !document.querySelector('couplet-o.couplet-off')"), "back to bilingual", null);

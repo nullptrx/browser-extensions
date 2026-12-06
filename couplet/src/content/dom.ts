@@ -87,10 +87,14 @@ function segments(path: string): string[] {
   });
 }
 
+/** The part of an address before a tag's name. */
+const TAG_PATH = /^(topics?|tags?|tagged|labels?|hashtags?|categor(y|ies))$/i;
+
 const CRUMBS = '[aria-label*="breadcrumb" i], [class*="breadcrumb" i], [id*="breadcrumb" i], [data-testid*="breadcrumb" i], [itemtype*="BreadcrumbList"]';
 
 /** A link whose text is, letter for letter, part of its address, when that makes it a name rather than words
  *  to translate: a file, folder or branch deep in a site (".../tree/main/packages", ".../tree/ann/fix-login"),
+ *  a tag or topic ("/topics/electron"),
  *  an account in the query ("?author=dhruv-techdev", or "Ann Lee (ann-lee)" with the account after the
  *  person's name), or a repository in a breadcrumb or leading up to this page ("react / react" on GitHub).
  *  Left as it is. */
@@ -110,6 +114,8 @@ function isNameLink(el: Element): boolean {
   if (/\s/.test(text)) return false;
   const segs = segments(url.pathname);
   if (segs.length >= 3 && segs[segs.length - 1] === text) return true;
+  // A tag or topic: GitHub's "/topics/electron", a forum's "/tags/rust", Stack Overflow's "/questions/tagged/c++".
+  if (segs.length >= 2 && TAG_PATH.test(segs[segs.length - 2]) && segs[segs.length - 1].toLowerCase() === text.toLowerCase()) return true;
   // A name with slashes in it, the end of the address: a branch "ann/fix-login" at ".../tree/ann/fix-login".
   if (text.includes("/") && segs.length >= 3 && segs.join("/").endsWith(`/${text}`)) return true;
   if ([...url.searchParams.values()].includes(text)) return true;
@@ -397,6 +403,28 @@ export function serialise(nodes: Node[]): Serialised {
   nodes.forEach(walk);
   const squash = (s: string) => s.replace(/\s+/g, " ").trim();
   return { text: squash(text), html: squash(html), refs };
+}
+
+/**
+ * Whether every word of a unit is inside something copied whole (names, code, atoms): a row of tag links has
+ * nothing to translate. Such a unit is left alone rather than replaced by a copy of itself, which would hide the
+ * page's own elements and the hover cards and menus the page hangs on them.
+ */
+export function onlyKept(nodes: Node[]): boolean {
+  let words = false;
+  const walk = (n: Node) => {
+    if (words) return;
+    if (isText(n)) {
+      if (/\p{L}/u.test(n.data)) words = true;
+      return;
+    }
+    if (!isEl(n) || isOurs(n)) return;
+    const tag = tagOf(n);
+    if (ATOM.has(tag) || SKIP.has(tag) || keptWhole(n)) return;
+    n.childNodes.forEach(walk);
+  };
+  nodes.forEach(walk);
+  return !words;
 }
 
 /** Builds the translation's nodes from a service's HTML reply, re-using the original inline elements. */

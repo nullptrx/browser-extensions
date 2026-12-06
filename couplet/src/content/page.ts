@@ -7,7 +7,7 @@ import { rulesFor, type EngineId, type Mode, type Settings } from "../core/setti
 import { detectedIsTarget, inTarget, worthTranslating } from "../core/text";
 import { engineName, type Strings } from "../strings";
 import { detectLanguage, engineFor, keepsTags, translateTexts } from "../translator";
-import { collect, isCodeToolbar, isOurs, isShort, isPlainName, laysOutAsBlocks, rebuild, serialise, textOf, type Scan, type Unit } from "./dom";
+import { collect, isCodeToolbar, isOurs, isShort, isPlainName, laysOutAsBlocks, onlyKept, rebuild, serialise, textOf, type Scan, type Unit } from "./dom";
 import { ensureStyle, pageCss, removeStyle } from "./styles";
 
 interface Item {
@@ -224,7 +224,7 @@ export class PageTranslator {
         this.left.short.add(key);
         continue;
       }
-      if (isPlainName(u, text)) {
+      if (isPlainName(u, text) || onlyKept(u.nodes)) {
         this.left.names.add(key);
         continue;
       }
