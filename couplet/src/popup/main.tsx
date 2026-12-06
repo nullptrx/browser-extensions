@@ -1,8 +1,8 @@
 import { StrictMode, useEffect, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { allExperts, autoExpert, chosenExpert } from "../core/experts";
-import { AUTO, languageName, sameLanguage } from "../core/languages";
-import { allEngines, featureEngine, isAi, matchesAny, siteKey, type EngineId, type Mode, type Settings } from "../core/settings";
+import { AUTO, languageName } from "../core/languages";
+import { allEngines, autoTranslate, featureEngine, isAi, matchesAny, siteKey, type EngineId, type Mode, type Settings } from "../core/settings";
 import { Icon } from "../icons";
 import type { TabState, ToTab } from "../messages";
 import { engineName, expertName, type Strings } from "../strings";
@@ -137,7 +137,7 @@ function Popup() {
   const pageLangName = pageLang ? languageName(pageLang, t.lang) : "";
   const always = matchesAny(url, s.alwaysSites);
   const never = matchesAny(url, s.neverSites);
-  const langAuto = !!pageLangCode && s.autoLanguages.some((l) => l.split("-")[0] === pageLangCode);
+  const langAuto = !!pageLangCode && autoTranslate({ ...s, alwaysSites: [], neverSites: [] }, url, pageLang);
   const why = state.translated ? (always ? p.whyAlways : langAuto ? p.whyLanguage(pageLangName) : "") : "";
   const total = state.done + state.pending;
   const toggleSite = (to: "default" | "always" | "never") =>
@@ -223,31 +223,31 @@ function Popup() {
       {site && (
         <div className="flex flex-col border-t border-[var(--line)] pt-2">
           <div className="px-1.5 pb-[3px] text-[11px] text-[var(--faint)]">{p.autoHead}</div>
+          {/* The general rule first: the site's own choice is an exception to it. */}
+          <Row label={<span className="text-[var(--foreground)]">{p.foreignPages(languageName(s.target, t.lang))}</span>}>
+            <Seg
+              label={p.foreignPages(languageName(s.target, t.lang))}
+              value={s.autoForeign ? "auto" : "manual"}
+              options={[
+                ["manual", p.manual],
+                ["auto", p.auto],
+              ]}
+              onChange={(v) => set({ autoForeign: v === "auto" })}
+            />
+          </Row>
           <Row label={<span className="font-mono text-[12px] text-[var(--foreground)]">{site}</span>}>
             <Seg
               label={p.autoHead}
               value={always ? "always" : never ? "never" : "default"}
               options={[
-                ["default", p.siteDefault],
+                ["default", p.siteAsAbove],
                 ["always", p.siteAlways],
                 ["never", p.siteNever],
               ]}
               onChange={toggleSite}
             />
           </Row>
-          {pageLangCode && !sameLanguage(pageLang!, s.target) && (
-            <Row label={<span className="text-[var(--foreground)]">{p.langPages(pageLangName)}</span>}>
-              <Seg
-                label={p.langPages(pageLangName)}
-                value={langAuto ? "auto" : "manual"}
-                options={[
-                  ["manual", p.manual],
-                  ["auto", p.auto],
-                ]}
-                onChange={(v) => set({ autoLanguages: v === "auto" ? [...s.autoLanguages, pageLangCode] : s.autoLanguages.filter((l) => l.split("-")[0] !== pageLangCode) })}
-              />
-            </Row>
-          )}
+          <div className="px-1.5 pt-1 text-[11px] text-[var(--faint)]">{autoTranslate(s, url, pageLang) ? p.thisPageAuto : p.thisPageManual}</div>
         </div>
       )}
 

@@ -61,6 +61,19 @@ ${para(1)}
 <table><tr><td id="td">A table cell with words</td></tr></table>
 <div id="flexrow" style="display:flex;align-items:center;gap:12px">Data center <svg width="14" height="14"><rect width="14" height="14"/></svg> <a href="/net">network</a><div id="badge" style="display:inline-flex;gap:8px"><i style="display:inline-block;width:7px;height:7px"></i>Likely a proxy</div></div>
 <div id="kv" style="display:flex;justify-content:space-between;align-items:center;width:600px"><span id="kvl" style="color:rgb(136, 136, 136)">Internet provider</span><span id="kvv" style="font-family:monospace"><span class="flag" style="display:inline-block;width:20px;height:14px;background:#ccc"></span> Example Networks Incorporated</span><button>Copy</button></div>
+<div id="narrow" style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;width:440px">Data center <svg width="14" height="14"><rect width="14" height="14"/></svg> <a href="/net">network</a><div style="display:inline-flex;gap:8px"><i style="display:inline-block;width:7px;height:7px"></i>Likely a proxy</div></div>
+<section id="cont" style="display:contents"><div id="cont1">A block inside a contents section.</div><div id="cont2">Another block inside the same section.</div></section>
+<p id="btnp">Filter by <button id="author" type="button">Author name</button></p>
+<div id="btnrow"><a id="btn" href="#" style="display:inline-block;padding:.6em 1.2em;border-radius:.5em;background:#2a6;color:#fff">Ask a question now</a></div>
+<div id="hdr" style="display:grid;grid-template-columns:auto 1fr;width:700px"><div style="display:flex"><h2 id="htitle" style="max-width:20em;margin:0">Report a problem here</h2></div><div>&nbsp;</div></div>
+<div class="breadcrumbs" id="crumbs"><a href="/acme">acme</a> / <a href="/acme/widgets">widgets</a> / <a id="crumbany" href="/acme/widgets/tree/main">widgets</a></div>
+<p id="byq">Changed by <a href="/commits?author=ann-lee">ann-lee</a> last week.</p>
+<ul role="tree" id="tree"><li role="treeitem"><span id="tr1">packages</span></li><li role="treeitem"><span id="tr2">Overview</span></li></ul>
+<table><tr><td id="file"><a href="/acme/widgets/tree/main/fixtures">fixtures</a></td></tr></table>
+<div id="codeview"><div id="cl1" style="white-space:pre;font-family:ui-monospace,monospace">  "scripts": { "build": "yarn workspaces run build" }</div><div id="cl2" style="white-space:pre-wrap;font-family:Menlo,monospace">// Start the playground for local testing</div></div>
+<p id="named">Read the <a href="/article.html">article.html</a> notes and the <a href="/guide">guide</a> today.</p>
+<p id="rt">Updated <x-when>the full date text</x-when> by the whole team.</p>
+<script>customElements.define("x-when", class extends HTMLElement { connectedCallback() { if (!this.shadowRoot) this.attachShadow({ mode: "open" }).textContent = "yesterday"; } });</script>
 <pre id="pre">const keep = "code blocks are never translated";</pre>
 ${Array.from({ length: 40 }, (_, i) => para(i + 2)).join("\n")}
 <p id="last">The very last paragraph of the article.</p>
@@ -69,6 +82,7 @@ ${Array.from({ length: 40 }, (_, i) => para(i + 2)).join("\n")}
 <script>setTimeout(() => { const p = document.createElement("p"); p.id = "late"; p.textContent = "A paragraph added later by the page."; document.querySelector("#h1").after(p); }, 1500);</script>
 </body></html>`;
 
+const autoPage = (lang, text) => `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"></head><body><p id="auto">${text}</p></body></html>`;
 const inputs = `<!doctype html><html lang="en"><body><textarea id="ta" style="width:400px;height:80px"></textarea><input id="in" style="width:400px"><div id="ce" contenteditable="true" style="width:400px;height:40px;border:1px solid #999"></div></body></html>`;
 
 const imagePage = `<!doctype html><html lang="en"><body><canvas id="c" width="600" height="400" style="display:none"></canvas><img id="local" width="600" height="400" alt=""><img id="remote" src="http://localhost:${PORT}/remote.png" width="300" height="200" alt="">
@@ -127,6 +141,7 @@ const files = { "/report.pdf": ["application/pdf", pdf()], "/book.epub": ["appli
 
 function handle(q, r) {
   const path = q.url.split("?")[0];
+  if (path === "/down/v1/chat/completions") return r.writeHead(503).end("{}");
   if (path === "/v1/chat/completions") {
     let body = "";
     q.on("data", (d) => (body += d));
@@ -140,7 +155,7 @@ function handle(q, r) {
     if (path === "/api/timedtext") return r.writeHead(200, { "Content-Type": "application/json" }).end(ytJson);
     return r.writeHead(200, { "Content-Type": "text/html" }).end(youtube);
   }
-  const pages = { "/article.html": article, "/inputs.html": inputs, "/image.html": imagePage, "/video.html": videoPage };
+  const pages = { "/fail.html": `<!doctype html><html lang="en"><body><nav id="fnav" style="display:flex;gap:16px"><a href="#">Products</a><a href="#">Pricing</a></nav><p id="flong">A long paragraph that the service fails to translate, so its message is written out in full underneath it for the reader.</p></body></html>`, "/auto-en.html": autoPage("en", "This page is written in English and should translate as soon as it opens, because it is not in the reader's language."), "/auto-zh.html": autoPage("zh-CN", "这个网页本来就是中文写的，所以打开的时候不应该自动翻译，读者直接就能看懂里面的内容。"), "/article.html": article, "/inputs.html": inputs, "/image.html": imagePage, "/video.html": videoPage };
   if (pages[path]) return r.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(pages[path]);
   if (path === "/remote.png") {
     // A cross-origin picture (localhost vs 127.0.0.1), so the canvas can't read it and the worker fetches it.
@@ -232,7 +247,8 @@ const settings = (patch) =>
   x(`chrome.storage.local.get("settings").then(({ settings: s }) => chrome.storage.local.set({ settings: Object.assign(s ?? {}, ${JSON.stringify(patch)}) }))`);
 await x(`chrome.storage.local.set({ settings: { target: "zh-CN", ui: "en" } })`);
 const mock = { openai: { preset: "custom", baseUrl: `${ORIGIN}/v1`, key: "test-key", model: "mock" } };
-await settings({ engines: { page: "openai", selection: "openai", input: "openai", subtitles: "openai", documents: "openai", images: "openai" }, config: mock });
+// The rest of this part checks the main-content-only option, so turn it on.
+await settings({ mainOnly: true, engines: { page: "openai", selection: "openai", input: "openai", subtitles: "openai", documents: "openai", images: "openai" }, config: mock });
 const toTab = (urlPart, msg) => x(`chrome.tabs.query({}).then(ts => chrome.tabs.sendMessage(ts.find(t => (t.url ?? t.pendingUrl ?? "").includes(${JSON.stringify(urlPart)})).id, ${JSON.stringify(msg)}))`);
 
 /* ---------- Page translation ---------- */
@@ -262,6 +278,15 @@ const flexT = await q("[...document.querySelectorAll('#flexrow > couplet-t')].ma
 check(flexT.length === 1 && flexT[0].includes("<svg") && flexT[0].includes('<a href="/net">network</a>') && !(await q("document.querySelector('#flexrow > a couplet-t')")), "a flex row's text, icon and link are translated together", flexT);
 const kv = await q("[document.querySelectorAll('#kv > couplet-t').length, document.querySelector('#kvl couplet-t')?.textContent, document.querySelector('#kvv couplet-t')?.textContent]");
 check(kv[0] === 0 && kv[1] === "【译】Internet provider" && /^【译】 ?Example Networks Incorporated$/.test(kv[2]), "a flex row's label and value are translated apart", kv);
+const oneLine = "(() => { const r = [...document.querySelector('#narrow').children].map(c => c.getBoundingClientRect()); return r.every(x => x.top < r[0].bottom - 1); })()";
+check(await q(oneLine) && !!(await q("document.querySelector('#narrow > couplet-o.couplet-stack > couplet-t')")), "bilingual in a narrow flex row: the translation goes under the original, the badge stays on the line", await q("document.querySelector('#narrow').innerHTML.slice(0, 600)"));
+const cont = await q("[document.querySelector('#cont1 couplet-t')?.textContent, document.querySelector('#cont2 couplet-t')?.textContent, document.querySelectorAll('#cont > couplet-t, #cont + couplet-t').length]");
+check(cont[0] === "【译】A block inside a contents section." && cont[1] === "【译】Another block inside the same section." && cont[2] === 0, "blocks inside a display:contents section are translated one by one", cont);
+const btn = await q("[!!document.querySelector('#btn > couplet-t'), document.querySelectorAll('#btnrow > couplet-t').length]");
+check(btn[0] && btn[1] === 0, "a button on its own is translated inside the button, not copied", btn);
+check(calls.some((cl) => cl.user.includes("notranslate>the full date text</code>")), "an element that draws its own shadow DOM is copied, not translated", null);
+check(await q("document.querySelector('#author couplet-t')?.textContent") === "【译】Author name", "a button's text is translated inside the button", await q("document.querySelector('#btnp').innerHTML"));
+const btnPad = await q("getComputedStyle(document.querySelector('#btn')).paddingLeft");
 const sentBatch = calls.find((cl) => cl.user.includes("JSON array"));
 check(!!sentBatch && sentBatch.sys.includes("Chinese (Simplified)") && sentBatch.sys.includes("A test article"), "AI gets a batch with target language and page title", sentBatch?.sys.slice(0, 300));
 check(await q("document.querySelector('#last couplet-t') === null"), "paragraphs far below aren't translated yet", null);
@@ -277,6 +302,8 @@ await shot(page.s, "couplet-1-bilingual");
 await toTab("/article.html", { type: "setMode", mode: "translation" });
 await sleep(400);
 const onlyState = await q("[getComputedStyle(document.querySelector('#p1')).fontSize, getComputedStyle(document.querySelector('#p1 couplet-t')).fontSize, document.querySelector('#p1 a:not(couplet-t a)').offsetParent === null, document.querySelector('#mixed couplet-o.couplet-off') !== null]");
+const savedOnly = await x(`chrome.storage.local.get("settings").then(r => [r.settings.mode, r.settings.modeSites])`);
+check(savedOnly[0] === "translation" && JSON.stringify(savedOnly[1]) === "{}", "choosing translation only in the popup becomes the default everywhere", savedOnly);
 check(onlyState[0] === "0px" && onlyState[1] === "16px" && onlyState[2] && onlyState[3], "translation only: originals hidden, translations at their size", onlyState);
 // In a flex row the translation's pieces take the original's places, gaps included, so nothing moves.
 const flexOnly = await q("(() => { const t = document.querySelector('#flexrow > couplet-t'); const b = document.querySelector('#badge'); return [getComputedStyle(t).display, getComputedStyle(document.querySelector('#flexrow > couplet-o')).display, getComputedStyle(b).display, getComputedStyle(b.querySelector('couplet-t')).display]; })()");
@@ -284,12 +311,26 @@ check(flexOnly.join() === "contents,none,flex,contents", "translation only in fl
 // A label/value row keeps each cell's look, and the cells stay where they were.
 const kvOnly = await q("(() => { const l = document.querySelector('#kvl couplet-t'), v = document.querySelector('#kvv couplet-t'); return [getComputedStyle(l).color, getComputedStyle(v).fontFamily, Math.round(document.querySelector('#kvv').getBoundingClientRect().x) > 200, !!document.querySelector('#kv > button').offsetWidth, v.querySelector('.flag')?.offsetWidth]; })()");
 check(kvOnly.join() === "rgb(136, 136, 136),monospace,true,true,20", "translation only in a label/value row: each cell keeps its style, place and empty flag", kvOnly);
+const btnOnly = await q("[getComputedStyle(document.querySelector('#btn')).paddingLeft, getComputedStyle(document.querySelector('#btn')).borderTopLeftRadius]");
+check(!(await q("!!document.querySelector('#crumbs couplet-t')")), "names in a breadcrumb aren't translated", await q("document.querySelector('#crumbs').innerHTML"));
+const named = calls.map((cl) => cl.user).join("\n").split(/\n|","/).find((u) => u.includes("notes and the")) ?? "";
+const byq = calls.map((cl) => cl.user).join("\n").split(/\n|","/).find((u) => u.includes("last week")) ?? "";
+check(/<code i=\d+ class=notranslate>ann-lee<\/code>/.test(byq), "a link named by a value in its address is sent as is", byq);
+check(/<code i=\d+ class=notranslate>article\.html<\/code>/.test(named) && /<a i=\d+>guide<\/a>/.test(named), "a link naming this page is sent as is, an ordinary link for translating", named);
+check(!(await q("!!document.querySelector('#tree li:first-child couplet-t, #file couplet-t')")) && await q("!!document.querySelector('#tree li:last-child couplet-t')"), "file and folder names in a tree or file list aren't translated, a word in a tree is", await q("document.querySelector('#tree').innerHTML + document.querySelector('#file').innerHTML"));
+check(!(await q("!!document.querySelector('#codeview couplet-t')")), "code drawn as divs in a monospace font with kept spacing isn't translated", await q("document.querySelector('#codeview').innerHTML"));
+const waitBox = await q("(() => { const t = document.createElement('couplet-t'); t.className = 'couplet-wait'; document.querySelector('#td').append(t); const d = getComputedStyle(t).display; t.remove(); return d; })()");
+check(waitBox === "inline", "the waiting dots sit after the text, not on a line below", waitBox);
+const hdrW = await q("Math.round(document.querySelector('#htitle').getBoundingClientRect().width)");
+check(hdrW > 60, "translation only: a title capped in em in an auto grid column keeps its width", hdrW);
+check(btnOnly[0] === btnPad && btnOnly[1] !== "0px", "translation only: a button sized in em keeps its padding and corners", [btnPad, ...btnOnly]);
 await shot(page.s, "couplet-2-translation-only");
 await toTab("/article.html", { type: "setMode", mode: "bilingual" });
 await sleep(300);
-check(await q("getComputedStyle(document.querySelector('#p1')).fontSize === '16px' && !document.querySelector('couplet-o')"), "back to bilingual", null);
-const site = await x(`chrome.storage.local.get("settings").then(r => r.settings.modeSites)`);
-check(JSON.stringify(site) === "{}", "choosing the default mode again forgets the site's choice", site);
+check(await q("getComputedStyle(document.querySelector('#p1')).fontSize === '16px' && !document.querySelector('couplet-o.couplet-off')"), "back to bilingual", null);
+check(await q(oneLine), "back to bilingual: the narrow flex row still on one line", await q("document.querySelector('#narrow').innerHTML.slice(0, 600)"));
+const savedBack = await x(`chrome.storage.local.get("settings").then(r => [r.settings.mode, r.settings.modeSites])`);
+check(savedBack[0] === "bilingual" && JSON.stringify(savedBack[1]) === "{}", "choosing bilingual again makes it the default again", savedBack);
 
 // Style change applies live.
 await settings({ style: "underline", color: "#e0763a" });
@@ -330,7 +371,7 @@ await toTab("/article.html", { type: "restore" });
 await settings({ privacy: false, glossary: [] });
 
 // Hover: hold Shift over a paragraph.
-const r = await q("(() => { const b = document.querySelector('#p3').getBoundingClientRect(); return [b.left + 20, b.top + 8]; })()");
+const r = await q("(() => { document.querySelector('#p3').scrollIntoView({ block: 'center' }); const b = document.querySelector('#p3').getBoundingClientRect(); return [b.left + 20, b.top + 8]; })()");
 await c.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: r[0], y: r[1] }, page.s);
 await c.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Shift", code: "ShiftLeft", windowsVirtualKeyCode: 16 }, page.s);
 await c.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Shift", code: "ShiftLeft", windowsVirtualKeyCode: 16 }, page.s);
@@ -469,6 +510,26 @@ check(mdOut.includes("# Title of the note\n\n# 【译】Title of the note") && m
 d = await doc("/page.html");
 const htmlOut = Buffer.from(d.dl.b64, "base64").toString();
 check(htmlOut.includes('<h2 class="couplet-t" lang="zh-CN">【译】Section heading</h2>') && htmlOut.includes('<p class="couplet-t" lang="zh-CN">【译】Body text of the page.</p>'), "HTML file: translations after each block", htmlOut.slice(0, 400));
+
+/* ---------- Translate on open ---------- */
+
+await settings({ autoForeign: true });
+const autoEn = await open(`${ORIGIN}/auto-en.html`);
+check(await until(() => ev(c, autoEn.s, "document.querySelector('#auto couplet-t:not(.couplet-wait)')?.textContent?.startsWith('【译】') ?? false")), "switch on: a page not in your language translates as it opens", null);
+const autoZh = await open(`${ORIGIN}/auto-zh.html`);
+await sleep(1500);
+check(await ev(c, autoZh.s, "document.querySelector('couplet-t') === null"), "switch on: a page already in your language is left alone", null);
+await settings({ autoForeign: false });
+
+/* ---------- A service that fails ---------- */
+
+await settings({ mainOnly: false, config: { openai: { ...mock.openai, baseUrl: `${ORIGIN}/down/v1` } } });
+const fail = await open(`${ORIGIN}/fail.html`);
+await toTab("/fail.html", { type: "toggle" });
+check(await until(() => ev(c, fail.s, "!!document.querySelector('#flong couplet-t.couplet-error')"), 15000), "a failed paragraph shows an error", null);
+const failShown = await ev(c, fail.s, "[document.querySelector('#flong couplet-t').textContent, [...document.querySelectorAll('#fnav couplet-t')].map(t => t.className + ':' + t.textContent), Math.round(document.querySelector('#fnav').getBoundingClientRect().height)]");
+check(failShown[0].startsWith("Not translated") && failShown[1].length === 2 && failShown[1].every((x) => x === "couplet-error couplet-mark:↻") && failShown[2] < 30, "a paragraph spells the error out; menu items get a small retry mark that keeps the menu on one line", failShown);
+await settings({ config: mock });
 
 /* ---------- Options and popup ---------- */
 

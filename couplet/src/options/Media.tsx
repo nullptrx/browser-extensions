@@ -56,7 +56,7 @@ export function Media({ s, save, t }: PageProps) {
               onChange={(translationFirst) => subs({ translationFirst })}
             />
             <ListRow label={t.subtitleSize}>
-              <span className="tabular w-9 text-right text-[11.5px] text-[var(--muted)]">
+              <span className="tabular w-9 text-right text-[12.5px] text-[var(--muted)]">
                 {s.subtitles.size}%
               </span>
               <input
@@ -101,7 +101,7 @@ export function Media({ s, save, t }: PageProps) {
             onChange={(e) => imgs({ minSize: Number(e.target.value) })}
             aria-label={t.minSize}
           />
-          <span className="text-[11.5px] text-[var(--faint)]">px</span>
+          <span className="text-[12.5px] text-[var(--faint)]">px</span>
         </ListRow>
       </ListPanel>
     </>

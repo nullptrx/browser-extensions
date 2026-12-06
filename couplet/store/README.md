@@ -19,7 +19,7 @@ Couplet shows each paragraph of a web page with its translation right underneath
 
 WEB PAGES
 • Translates as you scroll, keeping links, bold text and inline code in place.
-• Skips text that is already in your language, code blocks, menus and footers (or translate the whole page with Alt+W).
+• Skips text that is already in your language and code blocks; menus and sidebars are translated too, unless you choose the main content only.
 • Content the page loads later is translated too.
 • 16 styles for the translation, from plain to underlined, highlighted or blurred until you hover, plus your own CSS.
 • Per-site rules: always translate, never translate, which part of the page, bilingual or translation only.
@@ -44,7 +44,7 @@ TRANSLATION SERVICES
 • For AI: experts for tech docs, papers, news, fiction, law, medicine and more, picked by site or written by you; a glossary of terms; and a privacy mode that hides e-mail addresses, phone numbers and card numbers before sending.
 
 PRIVACY
-Text goes only to the translation service you choose, and only when you ask for a translation (or open a site you set to translate automatically). Keys and settings stay in this browser. Translations are cached on your device. No accounts, analytics or ads.
+Text goes only to the translation service you choose, and only when you ask for a translation (or open a page set to translate automatically). Keys and settings stay in this browser. Translations are cached on your device. No accounts, analytics or ads.
 
 English and Chinese.
 ```
@@ -56,7 +56,7 @@ Couplet 把网页每一段的译文放在原文正下方，一边读原文一边
 
 网页翻译
 • 滚到哪翻到哪，链接、加粗和行内代码都留在原位。
-• 已经是你母语的段落、代码块、菜单和页脚默认跳过（按 Alt+W 连这些一起翻）。
+• 已经是你母语的段落和代码块不翻；菜单、侧栏也一起翻，也可以设成只翻正文。
 • 网页后来加载的内容也会接着翻。
 • 译文有 16 种样式：普通、下划线、高亮、模糊（鼠标移上去才显示）等，也可以写自己的 CSS。
 • 按网站设置：总是翻译、从不翻译、只翻网页的哪一部分、双语对照还是只看译文。
@@ -81,7 +81,7 @@ Couplet 把网页每一段的译文放在原文正下方，一边读原文一边
 • 用 AI 时有技术文档、论文、新闻、小说、法律、医学等专家，按网站自动挑，也可以自己写；还能设术语表；隐私模式会在发送前隐去邮箱、电话、卡号。
 
 隐私
-文字只发给你选的翻译服务，而且只在你要求翻译（或打开设成自动翻译的网站）时才发。密钥和设置只存在这个浏览器里，译文缓存在本机。不用注册，没有统计和广告。
+文字只发给你选的翻译服务，而且只在你要求翻译（或打开设成自动翻译的网页）时才发。密钥和设置只存在这个浏览器里，译文缓存在本机。不用注册，没有统计和广告。
 
 支持中文和英文。
 ```

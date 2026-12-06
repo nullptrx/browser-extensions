@@ -49,7 +49,7 @@ export function Interaction({ s, save, t }: PageProps) {
           onChange={(dictionary) => set({ dictionary })}
         />
         <ListRow label={t.speechRate}>
-          <span className="tabular w-8 text-right text-[11.5px] text-[var(--muted)]">
+          <span className="tabular w-8 text-right text-[12.5px] text-[var(--muted)]">
             {s.speechRate.toFixed(1)}×
           </span>
           <input
@@ -115,7 +115,7 @@ export function Interaction({ s, save, t }: PageProps) {
                 ))}
               </select>
             </ListRow>
-            <p className="border-t border-[var(--line)] px-3.5 py-2.5 text-[11.5px] leading-relaxed text-[var(--muted)]">
+            <p className="border-t border-[var(--line)] px-3.5 py-2.5 text-[12.5px] leading-relaxed text-[var(--muted)]">
               {t.inputNote}
             </p>
           </>
@@ -147,7 +147,7 @@ export function Interaction({ s, save, t }: PageProps) {
         {s.ball.hiddenSites.map((site) => (
           <ListRow
             key={site}
-            label={<span className="font-mono text-[12px]">{site}</span>}
+            label={<span className="font-mono text-[13px]">{site}</span>}
             note={t.hiddenSites}
           >
             <button
@@ -180,7 +180,7 @@ export function Interaction({ s, save, t }: PageProps) {
         <ListRow label={t.inputTitle}>
           <span className="kbd">Alt+I</span>
         </ListRow>
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-[var(--line)] px-3.5 py-2.5 text-[11.5px] text-[var(--muted)]">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-[var(--line)] px-3.5 py-2.5 text-[12.5px] text-[var(--muted)]">
           {t.shortcutsNote}
           <button
             type="button"

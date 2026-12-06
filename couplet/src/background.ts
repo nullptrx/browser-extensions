@@ -109,6 +109,8 @@ async function onTranslate(m: TranslateRequest) {
     const missing = m.texts.map((_, i) => i).filter((i) => cached[i] === undefined);
     const waiting = missing.filter((i) => inflight.has(keys[i]));
     const todo = missing.filter((i) => !inflight.has(keys[i]));
+    // Hold on to the shared requests now: each one leaves the map when it finishes, maybe while we wait for ours.
+    const shared = waiting.map((i) => inflight.get(keys[i])!);
     if (todo.length) {
       const p = prepare(s, engine, todo.map((i) => m.texts[i]));
       const run = translate(engine, s, { texts: p.texts, from: m.from, to: m.to, html: m.html, kind: m.kind, title: m.title, terms: p.terms, expert }, fetcher).then(p.restore);
@@ -121,7 +123,7 @@ async function onTranslate(m: TranslateRequest) {
       todo.forEach((i, k) => (results[i] = got[k] ?? ""));
       cachePut(todo.filter((_, k) => got[k]).map((i) => [keys[i], results[i]])).catch(() => {});
     }
-    for (const i of waiting) results[i] = await inflight.get(keys[i])!.catch(() => "");
+    for (const [k, i] of waiting.entries()) results[i] = await shared[k].catch(() => "");
     return { results, cached: m.texts.length - missing.length };
   } catch (e) {
     return fail(e, engine);

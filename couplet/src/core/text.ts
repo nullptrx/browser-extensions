@@ -66,6 +66,11 @@ export function worthTranslating(text: string): boolean {
   if (/^(https?:\/\/|www\.)\S+$/i.test(s)) return false;
   if (/^[\w.+-]+@[\w-]+(\.[\w-]+)+$/.test(s)) return false;
   if (/^[@#$][\w.-]+$/.test(s)) return false;
+  // A dotfile or dot-folder (.github, .claude).
+  if (/^\.[\p{L}\d][\p{L}\d._-]*$/u.test(s)) return false;
+  // A single token that reads as a name rather than a word: a username with digits (sethakh293-spec), a
+  // repository and issue (react/react#38626), a version (v19.3.1), a file (index.ts), a query (is:issue).
+  if (!/\s/.test(s) && /\p{L}/u.test(s) && (/\d/.test(s) || /[\p{L}\d][/#@_:.][\p{L}\d]/u.test(s))) return false;
   return true;
 }
 

@@ -2,7 +2,7 @@
  * Everything the user can set, with defaults, and `normalise` to bring stored or imported settings up to the
  * current shape (missing fields get defaults, unknown values are dropped).
  */
-import { AUTO, findLanguage } from "./languages";
+import { AUTO, findLanguage, sameLanguage } from "./languages";
 import type { Term } from "./text";
 
 /** A service: one of the fixed ones, or one of the user's OpenAI-compatible services ("openai:<its id>"). */
@@ -167,8 +167,8 @@ export interface Settings {
   /** Sites always translated / never translated (host patterns). */
   alwaysSites: string[];
   neverSites: string[];
-  /** Pages in these languages are translated as soon as they open. */
-  autoLanguages: string[];
+  /** Pages in any language other than the target are translated as soon as they open. */
+  autoForeign: boolean;
   /** Sites where the page is shown translation-only even though the default is bilingual (and the reverse). */
   modeSites: Record<string, Mode>;
   /** Sites whose pages use another service than the default page service (keyed by siteKey). */
@@ -241,10 +241,10 @@ export function defaultSettings(browserLanguages: readonly string[] = ["en"]): S
     mode: "bilingual",
     style: "plain",
     color: "#2f7cf6",
-    mainOnly: true,
+    mainOnly: false,
     alwaysSites: [],
     neverSites: [],
-    autoLanguages: [],
+    autoForeign: false,
     modeSites: {},
     serviceSites: {},
     expertSites: {},
@@ -351,7 +351,8 @@ export function normalise(raw: unknown, browserLanguages: readonly string[] = ["
     mainOnly: bool(r.mainOnly, d.mainOnly),
     alwaysSites: strings(r.alwaysSites),
     neverSites: strings(r.neverSites),
-    autoLanguages: strings(r.autoLanguages).filter((l) => findLanguage(l)),
+    // Earlier versions turned this on language by language; any language turned on means "on".
+    autoForeign: bool(r.autoForeign, strings(r.autoLanguages).length > 0),
     modeSites: Object.fromEntries(Object.entries(modeSites).filter(([, m]) => m === "bilingual" || m === "translation")) as Record<string, Mode>,
     serviceSites: Object.fromEntries(
       Object.entries(obj(r.serviceSites))
@@ -475,8 +476,7 @@ export const siteKey = (url: string) => {
 export function autoTranslate(s: Settings, url: string, pageLanguage: string | undefined): boolean {
   if (matchesAny(url, s.neverSites)) return false;
   if (matchesAny(url, s.alwaysSites)) return true;
-  if (!pageLanguage) return false;
-  return s.autoLanguages.some((l) => l.split("-")[0] === pageLanguage.toLowerCase().split("-")[0] && !(l.startsWith("zh") && !pageLanguage.toLowerCase().startsWith("zh")));
+  return s.autoForeign && !!pageLanguage && pageLanguage !== "und" && !sameLanguage(pageLanguage, s.target);
 }
 
 export const modeFor = (s: Settings, url: string): Mode => s.modeSites[siteKey(url)] ?? s.mode;

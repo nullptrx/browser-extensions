@@ -70,7 +70,7 @@ function NavLink({ id, icon, on, children }: { id: string; icon: IconName; on: b
       href={`#${id}`}
       data-on={on}
       style={{ "--c": "var(--accent)" } as React.CSSProperties}
-      className="pick-row flex h-7 items-center gap-2 rounded-[7px] px-[9px] text-[12.5px] whitespace-nowrap hover:bg-[var(--hover)]"
+      className="pick-row flex h-7 items-center gap-2 rounded-[7px] px-[9px] text-[13.5px] whitespace-nowrap hover:bg-[var(--hover)]"
     >
       <Icon name={icon} className={on ? "text-[var(--accent)]" : "text-[var(--muted)]"} />
       {children}
@@ -84,18 +84,18 @@ function Options() {
   useEffect(() => {
     document.title = `${t.options} · ${t.brand}`;
   }, [t]);
-  if (!s) return <p className="p-6 text-[12.5px] text-[var(--muted)]">{t.loading}</p>;
+  if (!s) return <p className="p-6 text-[13.5px] text-[var(--muted)]">{t.loading}</p>;
   const props = { s, save, t };
   return (
-    <div className="mx-auto flex min-h-screen max-w-[1100px] flex-col gap-[26px] px-[26px] py-6 text-[12.5px] md:flex-row">
-      <aside className="flex shrink-0 flex-col gap-4 md:sticky md:top-6 md:h-fit md:w-[184px]">
-        <div className="flex items-center gap-[7px] px-2 py-1 text-[14px] font-semibold">
+    <div className="opts mx-auto flex min-h-screen max-w-[1140px] flex-col gap-[26px] px-[26px] py-6 text-[13.5px] md:flex-row">
+      <aside className="flex shrink-0 flex-col gap-4 md:sticky md:top-6 md:h-fit md:w-[204px]">
+        <div className="flex items-center gap-[7px] px-2 py-1 text-[15px] font-semibold">
           <Logo size={22} />
           {t.brand}
         </div>
         {NAV.map((g, i) => (
           <nav key={i} className="flex flex-col gap-px">
-            {g.group && <p className="mb-[3px] px-[9px] text-[11px] text-[var(--faint)]">{t.o.onPage}</p>}
+            {g.group && <p className="mb-[3px] px-[9px] text-[12px] text-[var(--faint)]">{t.o.onPage}</p>}
             {g.items.map(([id, icon]) => (
               <NavLink key={id} id={id} icon={icon} on={view === id}>
                 {t.nav[id]}
@@ -107,10 +107,10 @@ function Options() {
           <NavLink id="backup" icon="backup" on={view === "backup"}>
             {t.nav.backup}
           </NavLink>
-          <button type="button" onClick={() => chrome.runtime.sendMessage({ type: "openDocs" })} className="flex h-7 items-center gap-2 rounded-[7px] px-[9px] text-left text-[var(--muted)] hover:bg-[var(--hover)]">
+          <button type="button" onClick={() => chrome.runtime.sendMessage({ type: "openDocs" })} className="flex h-7 items-center gap-2 rounded-[7px] px-[9px] text-left whitespace-nowrap text-[var(--muted)] hover:bg-[var(--hover)]">
             <Icon name="docs" />
             {t.o.docsNav}
-            <span className="ml-auto text-[10.5px] text-[var(--faint)]">↗</span>
+            <span className="ml-auto text-[11.5px] text-[var(--faint)]">↗</span>
           </button>
         </nav>
       </aside>

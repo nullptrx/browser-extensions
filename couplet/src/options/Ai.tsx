@@ -87,8 +87,8 @@ export function Ai({ s, save, t }: PageProps) {
             <ExpertIcon s={s} id={id} />
             <span className="truncate">{expertName(s, t, id)}</span>
           </span>
-          <span className="min-w-0 flex-1 truncate text-[11.5px] text-[var(--muted)]">{note}</span>
-          {tag && <span className="text-[10.5px] whitespace-nowrap text-[var(--faint)]">{tag}</span>}
+          <span className="min-w-0 flex-1 truncate text-[12.5px] text-[var(--muted)]">{note}</span>
+          {tag && <span className="text-[11.5px] whitespace-nowrap text-[var(--faint)]">{tag}</span>}
           <span className={`text-[var(--faint)] transition-transform ${isOpen ? "rotate-90" : ""}`}>›</span>
         </button>
         {isOpen && <div className="grid grid-cols-[132px_1fr] gap-x-3.5 bg-[var(--hover)] px-3.5 pt-0.5 pb-3">{form}</div>}
@@ -108,23 +108,23 @@ export function Ai({ s, save, t }: PageProps) {
   );
   const promptBox = (text: string) => (
     <>
-      <span className="pt-1.5 text-[11.5px] text-[var(--muted)]">{o.sentToAi}</span>
-      <p className="rounded-md bg-[var(--card)] px-2 py-1.5 font-mono text-[11.5px] leading-normal shadow-[inset_0_0_0_1px_var(--line)]">{text}</p>
+      <span className="pt-1.5 text-[12.5px] text-[var(--muted)]">{o.sentToAi}</span>
+      <p className="rounded-md bg-[var(--card)] px-2 py-1.5 font-mono text-[12.5px] leading-normal shadow-[inset_0_0_0_1px_var(--line)]">{text}</p>
     </>
   );
 
   return (
     <>
       <PageHead title={t.nav.ai}>
-        <span className="text-[11.5px] text-[var(--faint)]">{o.aiOnly}</span>
+        <span className="text-[12.5px] text-[var(--faint)]">{o.aiOnly}</span>
       </PageHead>
 
       <section className={panel}>
         <label className="flex items-center gap-2.5 border-b border-[var(--line)] bg-[var(--hover)] px-3 py-2">
           <Icon name="search" size={14} className="text-[var(--faint)]" />
-          <input value={probe} onChange={(e) => setProbe(e.target.value)} placeholder={o.testUrl} spellCheck={false} className="min-w-0 flex-1 bg-transparent font-mono text-[12px] outline-none placeholder:font-sans placeholder:text-[var(--faint)]" />
+          <input value={probe} onChange={(e) => setProbe(e.target.value)} placeholder={o.testUrl} spellCheck={false} className="min-w-0 flex-1 bg-transparent font-mono text-[13px] outline-none placeholder:font-sans placeholder:text-[var(--faint)]" />
           {probed && (
-            <span className="flex items-center gap-1.5 text-[12px] whitespace-nowrap">
+            <span className="flex items-center gap-1.5 text-[13px] whitespace-nowrap">
               → <b className="font-medium">{expertName(s, t, probed.id)}</b>
               {probeWhy && <span className="text-[var(--faint)]">· {probeWhy}</span>}
             </span>
@@ -145,7 +145,7 @@ export function Ai({ s, save, t }: PageProps) {
               {actions(
                 e.id,
                 <>
-                  <span className="text-[11px] text-[var(--faint)]">{o.builtIn}</span>
+                  <span className="text-[12px] text-[var(--faint)]">{o.builtIn}</span>
                   <button type="button" className={`${link} text-[var(--foreground)]`} onClick={() => addExpert(e)}>
                     {o.duplicate}
                   </button>
@@ -155,13 +155,13 @@ export function Ai({ s, save, t }: PageProps) {
           )}
           {s.experts.map((e) =>
             row(e.id, e.prompt.split("\n")[0], s.ai.expert === e.id ? o.inUse : t.customExpert, <>
-              <span className="flex h-[30px] items-center text-[11.5px] text-[var(--muted)]">{o.name}</span>
+              <span className="flex h-[30px] items-center text-[12.5px] text-[var(--muted)]">{o.name}</span>
               <span className="flex h-[30px] items-center">
-                <input className={`${input} h-6 max-w-[260px] py-0 text-[12px]`} value={e.name ?? ""} onChange={(ev) => setExpert(e.id, { name: ev.target.value })} aria-label={o.name} />
+                <input className={`${input} h-6 max-w-[260px] py-0 text-[13px]`} value={e.name ?? ""} onChange={(ev) => setExpert(e.id, { name: ev.target.value })} aria-label={o.name} />
               </span>
-              <span className="pt-1.5 text-[11.5px] text-[var(--muted)]">{o.sentToAi}</span>
+              <span className="pt-1.5 text-[12.5px] text-[var(--muted)]">{o.sentToAi}</span>
               <span className="flex flex-col gap-1 pt-1">
-                <BlurText className={`${textarea} min-h-[84px] text-[11.5px]`} value={e.prompt} onSave={(prompt) => setExpert(e.id, { prompt })} label={o.sentToAi} />
+                <BlurText className={`${textarea} min-h-[84px] text-[12.5px]`} value={e.prompt} onSave={(prompt) => setExpert(e.id, { prompt })} label={o.sentToAi} />
                 <Note>{o.sentNote}</Note>
               </span>
               {actions(
@@ -173,7 +173,7 @@ export function Ai({ s, save, t }: PageProps) {
             </>),
           )}
           <div>
-            <button type="button" onClick={() => addExpert()} className="flex min-h-9 w-full items-center border-t border-[var(--line)] bg-[var(--hover)] px-3.5 text-left text-[11.5px] hover:bg-[color-mix(in_srgb,var(--foreground)_6%,transparent)]">
+            <button type="button" onClick={() => addExpert()} className="flex min-h-9 w-full items-center border-t border-[var(--line)] bg-[var(--hover)] px-3.5 text-left text-[12.5px] hover:bg-[color-mix(in_srgb,var(--foreground)_6%,transparent)]">
               {o.newExpert}
             </button>
           </div>
@@ -186,7 +186,7 @@ export function Ai({ s, save, t }: PageProps) {
         </Expander>
         <button type="button" role="checkbox" aria-checked={s.privacy} onClick={() => set({ privacy: !s.privacy })} className={`${listRow} w-full text-left hover:bg-[var(--hover)]`}>
           <span>
-            {t.privacy} <span className="text-[11px] text-[var(--faint)]">{o.privacyRowNote}</span>
+            {t.privacy} <span className="text-[12px] text-[var(--faint)]">{o.privacyRowNote}</span>
           </span>
           <span className="ml-auto">
             <Tick on={s.privacy} />
@@ -195,7 +195,7 @@ export function Ai({ s, save, t }: PageProps) {
         <Expander id="advanced" open={open} toggle={toggle} label={o.advanced} note={o.aiAdvancedNote}>
           <div className="flex flex-col gap-2">
             <Note>{t.promptNote}</Note>
-            <BlurText className={`${textarea} min-h-[150px] text-[11.5px]`} value={s.ai.systemPrompt} placeholder={DEFAULT_SYSTEM_PROMPT} onSave={(systemPrompt) => setAi({ systemPrompt })} label={t.prompt} />
+            <BlurText className={`${textarea} min-h-[150px] text-[12.5px]`} value={s.ai.systemPrompt} placeholder={DEFAULT_SYSTEM_PROMPT} onSave={(systemPrompt) => setAi({ systemPrompt })} label={t.prompt} />
             {s.ai.systemPrompt && (
               <button type="button" className={`${smallBtn} self-start`} onClick={() => setAi({ systemPrompt: "" })}>
                 {t.reset}
@@ -218,7 +218,7 @@ export function Ai({ s, save, t }: PageProps) {
 
 const Num = ({ label, v, min, max, step, on }: { label: string; v: number; min: number; max: number; step: number; on: (v: number) => void }) => (
   <Row label={label}>
-    <input type="number" className={`${input} h-6 w-[96px] py-0 text-[12px]`} value={v} min={min} max={max} step={step} onChange={(e) => on(Number(e.target.value))} aria-label={label} />
+    <input type="number" className={`${input} h-6 w-[96px] py-0 text-[13px]`} value={v} min={min} max={max} step={step} onChange={(e) => on(Number(e.target.value))} aria-label={label} />
   </Row>
 );
 
@@ -229,7 +229,7 @@ export function Expander({ id, open, toggle, label, note, side, children }: { id
     <div className="border-t border-[var(--line)] first:border-t-0">
       <button type="button" aria-expanded={isOpen} onClick={() => toggle(id)} className={`${listRow} w-full border-t-0 text-left ${isOpen ? "bg-[var(--hover)]" : "hover:bg-[var(--hover)]"}`}>
         <span>
-          {label} {note && <span className="text-[11px] text-[var(--faint)]">{note}</span>}
+          {label} {note && <span className="text-[12px] text-[var(--faint)]">{note}</span>}
         </span>
         <span className="ml-auto inline-flex items-center gap-2">
           {side}
@@ -253,12 +253,12 @@ function Glossary({ s, save, t }: PageProps) {
   const file = useRef<HTMLInputElement>(null);
   const terms = s.glossary;
   const setTerm = (i: number, patch: Partial<Term>) => set({ glossary: terms.map((x, k) => (k === i ? { ...x, ...patch } : x)) });
-  const cell = `${input} h-6 py-0 text-[12px]`;
+  const cell = `${input} h-6 py-0 text-[13px]`;
   return (
     <div className="flex flex-col gap-2">
       {terms.length > 0 && (
         <div className="flex flex-col gap-1">
-          <div className="grid grid-cols-[1fr_1fr_1fr_auto] gap-1 text-[11px] text-[var(--faint)]">
+          <div className="grid grid-cols-[1fr_1fr_1fr_auto] gap-1 text-[12px] text-[var(--faint)]">
             <span>{t.term}</span>
             <span>{t.termTarget}</span>
             <span>{t.termNote}</span>

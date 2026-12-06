@@ -7,7 +7,7 @@
 
 /** Never looked inside. */
 const SKIP = new Set([
-  "SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "PRE", "TEXTAREA", "INPUT", "SELECT", "OPTION", "BUTTON", "SVG", "MATH", "CANVAS", "VIDEO", "AUDIO",
+  "SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "PRE", "TEXTAREA", "INPUT", "SELECT", "OPTION", "SVG", "MATH", "CANVAS", "VIDEO", "AUDIO",
   "IFRAME", "OBJECT", "EMBED", "HEAD", "TITLE", "META", "LINK", "COUPLET-T", "COUPLET-UI", "CODE", "KBD", "SAMP", "XMP", "PLAINTEXT",
 ]);
 /** Skipped when translating the main content only. */
@@ -17,7 +17,7 @@ const CHROME_ROLES = new Set(["navigation", "banner", "contentinfo", "complement
 /** Inline elements whose tags are kept around their translated words (links keep working in the translation). */
 const KEEP = new Set(["A", "B", "STRONG", "EM", "I", "U", "MARK", "S", "DEL", "INS", "SUB", "SUP", "SMALL", "Q", "CITE", "ABBR", "DFN", "FONT"]);
 /** Inline elements copied as they are, untranslated. */
-const ATOM = new Set(["CODE", "KBD", "SAMP", "VAR", "IMG", "BR", "SVG", "MATH", "RUBY", "INPUT", "BUTTON", "SELECT", "TEXTAREA", "VIDEO", "AUDIO", "CANVAS", "WBR", "TIME", "DATA"]);
+const ATOM = new Set(["CODE", "KBD", "SAMP", "VAR", "IMG", "BR", "SVG", "MATH", "RUBY", "INPUT", "SELECT", "TEXTAREA", "VIDEO", "AUDIO", "CANVAS", "WBR", "TIME", "DATA"]);
 
 export interface Unit {
   /** The block element the run is in. */
@@ -54,7 +54,9 @@ export function isInline(el: Element): boolean {
     return d === "inline";
   }
   const d = getComputedStyle(el).display;
-  if (d === "inline" || d === "contents") return true;
+  // An inline or display:contents element that holds blocks (a whole page layout in a <section
+  // style="display:contents">, a link around divs) is a container, not part of a sentence.
+  if (d === "inline" || d === "contents") return !holdsBlocks(el);
   // A flex or grid container lays out every child as a block, whatever it was declared as: a link in a flex row
   // reports "block", an inline-flex badge "flex". When the container also holds loose text ("Data center <svg>
   // <a>network</a>"), a "block" tag that is inline by nature (a link, a span, an icon) is part of that sentence.
@@ -63,6 +65,74 @@ export function isInline(el: Element): boolean {
   if (d === "block" && (KEEP.has(tag) || ATOM.has(tag) || tag === "SPAN" || tag === "LABEL") && el.parentElement && laysOutAsBlocks(el.parentElement) && hasLooseText(el.parentElement)) return true;
   // Inline-blocks count as inline only for tags that are inline by nature (a badge, a styled link).
   return d.startsWith("inline") && (KEEP.has(tag) || ATOM.has(tag) || tag === "SPAN" || tag === "LABEL");
+}
+
+/**
+ * Whether an element shows its own shadow DOM instead of its children (GitHub's <relative-time> shows "3 weeks
+ * ago" while its text is the full date). Its text isn't on screen, so it's copied as it is, never translated.
+ */
+function drawsItself(el: Element): boolean {
+  const root = el.shadowRoot;
+  return !!root && !root.querySelector("slot");
+}
+
+/** The parts of a path, decoded. */
+function segments(path: string): string[] {
+  return path.split("/").filter(Boolean).map((seg) => {
+    try {
+      return decodeURIComponent(seg);
+    } catch {
+      return seg;
+    }
+  });
+}
+
+const CRUMBS = '[aria-label*="breadcrumb" i], [class*="breadcrumb" i], [id*="breadcrumb" i], [data-testid*="breadcrumb" i], [itemtype*="BreadcrumbList"]';
+
+/** A link whose text is, letter for letter, part of its address, when that makes it a name rather than words
+ *  to translate: a file or folder deep in a site (".../tree/main/packages"), an account in the query
+ *  ("?author=dhruv-techdev"), or a repository in a breadcrumb or leading up to this page ("react / react" on
+ *  GitHub). Left as it is. */
+function isNameLink(el: Element): boolean {
+  if (tagOf(el) !== "A") return false;
+  const text = el.textContent?.trim() ?? "";
+  if (!text || /\s/.test(text)) return false;
+  let url: URL;
+  try {
+    url = new URL((el as HTMLAnchorElement).href);
+  } catch {
+    return false;
+  }
+  if (url.origin !== location.origin) return false;
+  const segs = segments(url.pathname);
+  if (segs.length >= 3 && segs[segs.length - 1] === text) return true;
+  if ([...url.searchParams.values()].includes(text)) return true;
+  if (!segs.includes(text)) return false;
+  if (el.closest(CRUMBS)) return true;
+  const path = url.pathname.replace(/\/+$/, "");
+  const here = location.pathname.replace(/\/+$/, "");
+  return here === path || here.startsWith(path + "/");
+}
+
+/** Code drawn without <pre> or <code> (GitHub's file view draws each line as a div): spacing kept exactly, in
+ *  a monospace font. */
+function isCode(el: Element): boolean {
+  const cs = getComputedStyle(el);
+  return /^(pre|pre-wrap|break-spaces)$/.test(cs.whiteSpace) && /mono|courier|consolas|menlo|monaco/i.test(cs.fontFamily);
+}
+
+/** Inline elements copied whole into a translation, never translated themselves. */
+function keptWhole(el: Element): boolean {
+  return drawsItself(el) || el.getAttribute("translate") === "no" || el.classList.contains("notranslate") || isNameLink(el);
+}
+
+/** Whether an element has a block among its children (looking through inline ones). */
+function holdsBlocks(el: Element): boolean {
+  for (const c of Array.from(el.children)) {
+    if (isOurs(c) || SKIP.has(tagOf(c)) || (c as HTMLElement).hidden) continue;
+    if (!isInline(c) && getComputedStyle(c).display !== "none") return true;
+  }
+  return false;
 }
 
 /** Whether an element has text directly inside it, not only in its children. */
@@ -82,8 +152,12 @@ function skipped(el: Element, scan: Scan): boolean {
   if (SKIP.has(tagOf(el))) return true;
   if (isOurs(el)) return true;
   if (el.getAttribute("translate") === "no" || el.classList.contains("notranslate") || el.classList.contains("couplet-skip")) return true;
+  if (isNameLink(el)) return true;
+  if (isCode(el)) return true;
   if ((el as HTMLElement).isContentEditable) return true;
   if (el.getAttribute("aria-hidden") === "true" && !el.closest("main, article")) return true;
+  // Text drawn over an input (a search box that colours its query) belongs to the input: never translated.
+  if (el.getAttribute("aria-hidden") === "true" && el.parentElement?.querySelector("input, textarea")) return true;
   if (scan.mainOnly && (CHROME.has(el.tagName) || CHROME_ROLES.has(el.getAttribute("role") ?? ""))) {
     // A header or footer inside an article is part of it.
     if (!(el.tagName === "HEADER" || el.tagName === "FOOTER") || !el.parentElement?.closest("article, main")) return true;
@@ -102,19 +176,30 @@ function skipped(el: Element, scan: Scan): boolean {
 function inlineHasText(n: Node): boolean {
   if (isText(n)) return hasLetters(n.data);
   if (!isEl(n) || isOurs(n)) return false;
-  if (ATOM.has(tagOf(n)) || SKIP.has(tagOf(n))) return false;
+  if (ATOM.has(tagOf(n)) || SKIP.has(tagOf(n)) || keptWhole(n)) return false;
   return hasLetters(n.textContent);
 }
 
 /** The runs of inline content directly inside a block element. */
-export function runsOf(host: Element): Unit[] {
+export function runsOf(host: Element, boxes?: Element[]): Unit[] {
   const runs: Unit[] = [];
   let cur: Node[] = [];
   let blocks = 0;
+  let nested = false;
   const flush = () => {
     // Trim whitespace-only text and <br> at the ends of a run.
     while (cur.length && ((isText(cur[0]) && !cur[0].data.trim()) || (isEl(cur[0]) && cur[0].tagName === "BR"))) cur.shift();
     while (cur.length && ((isText(cur[cur.length - 1]) && !(cur[cur.length - 1] as Text).data.trim()) || (isEl(cur[cur.length - 1]) && (cur[cur.length - 1] as Element).tagName === "BR"))) cur.pop();
+    // A run that is only a boxed inline element (a button, a pill: inline-block or inline-flex) is translated
+    // inside it, so the translation joins its text instead of becoming a second button.
+    // `collect` then looks inside it like any block.
+    const only = cur.filter((n) => !isText(n) || n.data.trim());
+    if (boxes && only.length === 1 && isEl(only[0]) && boxed(only[0])) {
+      boxes.push(only[0]);
+      nested = true;
+      cur = [];
+      return;
+    }
     if (cur.some(inlineHasText)) runs.push({ host, nodes: cur, whole: false });
     cur = [];
   };
@@ -130,18 +215,41 @@ export function runsOf(host: Element): Unit[] {
     }
   }
   flush();
-  if (runs.length === 1 && blocks === 0) runs[0].whole = true;
+  if (runs.length === 1 && blocks === 0 && !nested) runs[0].whole = true;
   return runs;
+}
+
+/** An inline element laid out as its own box (inline-block, inline-flex, inline-grid), that isn't copied whole. */
+function boxed(el: Element): boolean {
+  const tag = tagOf(el);
+  if (ATOM.has(tag) || SKIP.has(tag) || isOurs(el) || keptWhole(el)) return false;
+  const d = getComputedStyle(el).display;
+  return d === "inline-block" || d === "inline-flex" || d === "inline-grid";
+}
+
+/** Whether a unit is a name rather than words: one token, not a capitalised word like a docs tree's "Overview",
+ *  that is a file or folder in a tree view (a code browser's sidebar) or part of this page's path. */
+export function isPlainName(u: Unit, text: string): boolean {
+  const s = text.trim();
+  if (/\s/.test(s) || /^\p{Lu}\p{Ll}+$/u.test(s)) return false;
+  if (u.host.closest('[role="treeitem"]')) return true;
+  // Part of this page's own path: the folder or branch a code browser shows (".../tree/main/compiler").
+  const here = segments(location.pathname);
+  return here.length >= 3 && here.includes(s);
 }
 
 /** Every unit under `root`, in document order. */
 export function collect(root: Element, scan: Scan): Unit[] {
   const out: Unit[] = [];
+  /** Boxed inline elements that were a run on their own, to look inside. */
+  const boxes = new Set<Element>();
   const visit = (el: Element) => {
     if (skipped(el, scan)) return;
-    if (el !== root && isInline(el)) return; // part of the parent's run
+    if (el !== root && isInline(el) && !boxes.has(el)) return; // part of the parent's run
     if (el instanceof HTMLElement && el.hidden) return;
-    out.push(...runsOf(el));
+    const inside: Element[] = [];
+    if (!drawsItself(el)) out.push(...runsOf(el, inside));
+    for (const b of inside) boxes.add(b);
     for (const c of Array.from(el.children)) visit(c);
     if (el.shadowRoot && el.shadowRoot.mode === "open") for (const c of Array.from(el.shadowRoot.children)) visit(c);
   };
@@ -204,7 +312,7 @@ export function serialise(nodes: Node[]): Serialised {
     }
     // Copied whole: atoms, and elements with no text of their own (a flag, a dot, an icon-font glyph) that a
     // service would otherwise drop.
-    if (ATOM.has(tag) || SKIP.has(tag) || !n.textContent?.trim()) {
+    if (ATOM.has(tag) || SKIP.has(tag) || keptWhole(n) || !n.textContent?.trim()) {
       const i = refs.push(n) - 1;
       const inner = n.textContent ?? "";
       text += inner;
@@ -235,7 +343,7 @@ export function rebuild(html: string, refs: Element[]): DocumentFragment {
       if (isText(n)) into.appendChild(document.createTextNode(n.data));
       else if (isEl(n)) {
         const ref = n.hasAttribute("i") ? refs[Number(n.getAttribute("i"))] : undefined;
-        if (ref && (ATOM.has(tagOf(ref)) || SKIP.has(tagOf(ref)) || !ref.textContent?.trim())) {
+        if (ref && (ATOM.has(tagOf(ref)) || SKIP.has(tagOf(ref)) || keptWhole(ref) || !ref.textContent?.trim())) {
           const c = ref.cloneNode(true) as Element;
           c.removeAttribute("id");
           into.appendChild(c);

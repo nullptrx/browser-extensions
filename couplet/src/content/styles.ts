@@ -32,6 +32,7 @@ couplet-t.couplet-inline::before{content:none}
 couplet-t > .couplet-body{${s}}
 couplet-t:not(.couplet-inline) > .couplet-body{display:${BLOCK_ONLY.has(style) ? "block" : "inline"};}
 ${style === "blur" ? "couplet-t > .couplet-body:hover,couplet-t.couplet-shown > .couplet-body{filter:none}" : ""}
+couplet-t.couplet-wait{display:inline!important;margin:0 0 0 .45em!important}
 couplet-t.couplet-wait > .couplet-body{display:inline-flex;gap:3px;vertical-align:middle;filter:none;background:none;border:0;padding:0;box-shadow:none;text-decoration:none}
 couplet-t.couplet-wait i{width:4px;height:4px;border-radius:50%;background:currentColor;opacity:.35;animation:couplet-dot 1s infinite ease-in-out}
 couplet-t.couplet-wait i:nth-child(2){animation-delay:.15s}couplet-t.couplet-wait i:nth-child(3){animation-delay:.3s}
@@ -39,11 +40,17 @@ couplet-t.couplet-wait i:nth-child(2){animation-delay:.15s}couplet-t.couplet-wai
 couplet-t.couplet-error > .couplet-body{display:inline-flex!important;flex-wrap:wrap;gap:0 .8em;align-items:baseline;color:#d6463a;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:.82em;font-style:normal;font-weight:400;filter:none;background:none;border:0;padding:0;box-shadow:none;text-decoration:none;opacity:1}
 couplet-t.couplet-error u{color:inherit;opacity:.75;cursor:pointer;text-decoration:underline;text-decoration-color:currentColor;text-decoration-thickness:1px;text-underline-offset:3px}
 couplet-t.couplet-error u:hover{opacity:1}
+couplet-t.couplet-mark{display:inline!important;margin:0 0 0 .3em!important}
+couplet-t.couplet-mark u{display:inline-block;text-decoration:none;font-weight:600;line-height:1;opacity:.8}
 couplet-t.couplet-swap{display:inline;margin:0}
 couplet-t.couplet-flat,couplet-t.couplet-flat > .couplet-body{display:contents!important}
+couplet-o.couplet-stack{display:flex;flex-direction:column;align-items:flex-start;gap:.15em}
+couplet-o.couplet-line{display:flex;align-items:var(--couplet-align);gap:var(--couplet-gap)}
+couplet-t.couplet-line{display:block;margin:0}
+couplet-t.couplet-line > .couplet-body{display:flex!important;align-items:var(--couplet-align);gap:var(--couplet-gap)}
 .couplet-hide{font-size:0!important;line-height:0!important}
 .couplet-hide > :not(couplet-t){display:none!important}
-.couplet-hide > couplet-t{font-size:var(--couplet-fs);line-height:var(--couplet-lh);margin:0}
+.couplet-hide > couplet-t{font-size:var(--couplet-fs);line-height:var(--couplet-lh);margin:0${BLOCK_ONLY.has(style) ? "" : ";display:inline"}}
 couplet-o.couplet-off{display:none!important}
 couplet-o{display:contents}
 ${extra}`;

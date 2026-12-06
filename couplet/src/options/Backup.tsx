@@ -42,7 +42,7 @@ export function Backup({ s, save, t }: PageProps) {
 
   return (
     <div className="flex flex-col gap-5">
-      <h1 className="text-[22px] font-semibold">{t.nav.backup}</h1>
+      <h1 className="text-[23px] font-semibold">{t.nav.backup}</h1>
       <Section>
         <div className="flex flex-wrap items-center gap-3">
           <button type="button" className={smallBtn} onClick={exportIt}>
@@ -54,7 +54,7 @@ export function Backup({ s, save, t }: PageProps) {
           <button type="button" className={smallBtn} onClick={() => file.current?.click()}>
             {t.importSettings}
           </button>
-          {msg && <span className="text-[12.5px] text-[var(--muted)]">{msg}</span>}
+          {msg && <span className="text-[13.5px] text-[var(--muted)]">{msg}</span>}
           <input
             ref={file}
             type="file"

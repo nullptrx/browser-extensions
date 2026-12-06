@@ -77,15 +77,15 @@ export function Services({ s, save, t }: PageProps) {
           aria-expanded={isOpen}
           onClick={() => setOpen(isOpen ? null : id)}
           style={{ "--c": "var(--accent)" } as React.CSSProperties}
-          className={`pick-row flex h-12 w-full items-center gap-3 border-t border-[var(--line)] px-3.5 text-left text-[11.5px] font-normal text-[var(--muted)] first:border-t-0 ${isOpen ? "" : "hover:bg-[var(--hover)]"}`}
+          className={`pick-row flex h-12 w-full items-center gap-3 border-t border-[var(--line)] px-3.5 text-left text-[12.5px] font-normal text-[var(--muted)] first:border-t-0 ${isOpen ? "" : "hover:bg-[var(--hover)]"}`}
         >
           <ServiceIcon s={s} engine={id} size="lg" off={!ok} />
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="text-[12.5px] font-medium text-[var(--foreground)]">
+            <span className="text-[13.5px] font-medium text-[var(--foreground)]">
               {engineName(s, t, id)}
-              {tag && <span className="ml-1.5 rounded border border-[var(--line)] px-1 align-[1px] text-[10px] leading-[15px] font-normal text-[var(--faint)]">{o.openaiTag}</span>}
+              {tag && <span className="ml-1.5 rounded border border-[var(--line)] px-1 align-[1px] text-[11px] leading-[15px] font-normal text-[var(--faint)]">{o.openaiTag}</span>}
             </span>
-            <span className="truncate text-[11px] text-[var(--faint)]">{sub}</span>
+            <span className="truncate text-[12px] text-[var(--faint)]">{sub}</span>
           </span>
           <span className="hidden w-[200px] truncate sm:block">{used(id).length ? o.usedFor(used(id)) : "—"}</span>
           <span className="inline-flex w-[70px] items-center gap-[5px] whitespace-nowrap">
@@ -115,7 +115,7 @@ export function Services({ s, save, t }: PageProps) {
               <button type="button" className={smallBtn} disabled={r === "busy"} onClick={() => test(id)}>
                 {r === "busy" ? t.testing : t.test}
               </button>
-              {r && r !== "busy" && <span data-result className={`min-w-0 truncate text-[11px] ${r.ok ? "text-[var(--green)]" : "text-[var(--red)]"}`}>{r.text}</span>}
+              {r && r !== "busy" && <span data-result className={`min-w-0 truncate text-[12px] ${r.ok ? "text-[var(--green)]" : "text-[var(--red)]"}`}>{r.text}</span>}
               <span className="flex-1" />
               {keyUrl(s, id) && (
                 <a href={keyUrl(s, id)} target="_blank" rel="noreferrer" className={link}>
@@ -136,7 +136,7 @@ export function Services({ s, save, t }: PageProps) {
 
   const k = (label: string, control: ReactNode) => (
     <>
-      <span className="flex h-[30px] items-center text-[11.5px] text-[var(--muted)]">{label}</span>
+      <span className="flex h-[30px] items-center text-[12.5px] text-[var(--muted)]">{label}</span>
       <span className="flex h-[30px] items-center">{control}</span>
     </>
   );
@@ -160,7 +160,7 @@ export function Services({ s, save, t }: PageProps) {
   return (
     <>
       <PageHead title={t.nav.services}>
-        <span className="text-[11.5px] text-[var(--faint)]">{o.keysNote}</span>
+        <span className="text-[12.5px] text-[var(--faint)]">{o.keysNote}</span>
         <span className="flex-1" />
         <button type="button" className={link} onClick={() => allEngines(s.config).filter((e) => serviceReady(s, e) && e !== "browser").forEach((e) => void test(e))}>
           {o.testAll}
@@ -175,7 +175,7 @@ export function Services({ s, save, t }: PageProps) {
               <span className="inline-flex items-center gap-2">
                 <Icon name={FEATURE_ICON[f]} className="text-[var(--muted)]" />
                 {o.f[f]}
-                {f === "images" && <span className="text-[11px] text-[var(--faint)]">{o.needsVision}</span>}
+                {f === "images" && <span className="text-[12px] text-[var(--faint)]">{o.needsVision}</span>}
               </span>
               <span className="ml-auto">
                 <EnginePicker s={s} t={t} value={s.engines[f]} list={f === "images" ? aiEngines(s.config) : allEngines(s.config)} onPick={(e) => save({ ...s, engines: { ...s.engines, [f]: e } })} />
@@ -200,7 +200,7 @@ export function Services({ s, save, t }: PageProps) {
               {k(
                 t.provider,
                 <select
-                  className="ghost-select text-[12px]"
+                  className="ghost-select text-[13px]"
                   value={x.preset}
                   onChange={(e) => {
                     const p = OPENAI_PRESETS.find((y) => y.id === e.target.value)!;
@@ -233,11 +233,11 @@ export function Services({ s, save, t }: PageProps) {
           );
         })}
         <button type="button" onClick={addOpenAi} className="flex h-10 w-full items-center gap-3 border-t border-[var(--line)] bg-[var(--hover)] px-3.5 text-left first:border-t-0 hover:bg-[color-mix(in_srgb,var(--foreground)_6%,transparent)]">
-          <i aria-hidden className="svc lg text-[15px] font-normal text-[var(--faint)] not-italic" style={{ background: "none", boxShadow: "inset 0 0 0 1px var(--line)" }}>
+          <i aria-hidden className="svc lg text-[16px] font-normal text-[var(--faint)] not-italic" style={{ background: "none", boxShadow: "inset 0 0 0 1px var(--line)" }}>
             +
           </i>
-          <span className="text-[11.5px]">{o.addOpenai}</span>
-          <span className="truncate text-[11px] text-[var(--faint)]">{o.addOpenaiNote}</span>
+          <span className="text-[12.5px]">{o.addOpenai}</span>
+          <span className="truncate text-[12px] text-[var(--faint)]">{o.addOpenaiNote}</span>
         </button>
         {row(
           "claude",
@@ -262,7 +262,7 @@ export function Services({ s, save, t }: PageProps) {
             {text(t.apiKey, s.config.deepl.key, (key) => setC("deepl", { key: key.trim() }), { secret: true })}
             {k(
               t.formality,
-              <select className="ghost-select text-[12px]" value={s.config.deepl.formality} onChange={(e) => setC("deepl", { formality: e.target.value as EngineConfig["deepl"]["formality"] })}>
+              <select className="ghost-select text-[13px]" value={s.config.deepl.formality} onChange={(e) => setC("deepl", { formality: e.target.value as EngineConfig["deepl"]["formality"] })}>
                 {(["default", "more", "less"] as const).map((f) => (
                   <option key={f} value={f}>
                     {t.formalities[f]}

@@ -195,7 +195,7 @@ const until = async (fn, ms = 8000) => {
 const words = {
   en: {
     page: ["Read any page in two languages", "Each paragraph keeps its translation right underneath. Or show the translation alone."],
-    popup: ["One click, or automatic", "Translate this page, pick a service, or always translate a site or a language."],
+    popup: ["One click, or automatic", "Translate this page, pick a service, or translate every page that isn't in your language as it opens."],
     video: ["Subtitles in both languages", "YouTube captions and videos with subtitle tracks get bilingual lines over the player."],
     docs: ["PDFs, e-books and subtitles", "Download EPUBs and subtitle files in two languages, or print a PDF side by side."],
     services: ["Free, or your own AI", "Google and your browser's translator need no key. Or bring OpenAI, Claude, Gemini, DeepSeek, DeepL…"],
@@ -205,7 +205,7 @@ const words = {
   },
   zh: {
     page: ["双语对照读网页", "每段原文下面紧跟着译文，也可以只看译文。"],
-    popup: ["一键翻译，也能自动翻", "翻译当前网页、换翻译服务，或者设成某个网站、某种语言总是自动翻译。"],
+    popup: ["一键翻译，也能自动翻", "翻译当前网页、换翻译服务，或者让不是你的语言的网页一打开就翻译。"],
     video: ["双语字幕", "YouTube 和带字幕轨的视频，在播放器上显示双语字幕。"],
     docs: ["PDF、电子书、字幕文件", "EPUB 和字幕翻完还是原格式，下载就能用；PDF 可以双语打印。"],
     services: ["免费，或者用你自己的 AI", "谷歌和浏览器自带翻译不用密钥；也可以接 OpenAI、Claude、Gemini、DeepSeek、DeepL 等。"],

@@ -48,6 +48,8 @@ eq(detectedIsTarget(undefined, "en"), false);
 
 for (const s of ["Hello", "中", "東京", "Read more", "x = 1 and y"]) ok(worthTranslating(s), s);
 for (const s of ["", "  ", "123", "a", "—", "https://example.com/x", "www.example.com", "me@example.com", "@user", "#tag", "3.14 %"]) eq(worthTranslating(s), false, s);
+for (const s of ["sethakh293-spec", "react/react#38626", "v19.3.1", "index.ts", "is:issue", "github.com", "taj54", ".github", ".claude", ".eslintrc.json"]) eq(worthTranslating(s), false, s);
+for (const s of ["Bug:", "Sign-in", "Re-run", "e.g. this", "3 weeks ago", "Version 2", ". Next step", "...and more"]) ok(worthTranslating(s), s);
 
 // ---------------------------------------------------------------- batching
 eq(batches([1, 2, 3, 4, 5], () => 1, 100, 2), [[1, 2], [3, 4], [5]]);
@@ -113,6 +115,7 @@ eq(new Set(languages.map((l) => l.code)).size, languages.length, "codes are uniq
   eq(defaultSettings(["en-US", "fr"]).target, "fr", "first non-English language");
   eq(normalise(undefined, ["zh-CN"]), d, "nothing stored: defaults");
   eq(normalise(JSON.parse(JSON.stringify(d)), ["zh-CN"]), d, "round trip");
+  eq(d.mainOnly, false, "the whole page is translated by default, menus and sidebars included");
   const bad = normalise({ target: "xx", mode: "weird", style: "rainbow", engines: { page: "babel", images: "google" }, ai: { temperature: 9, batchItems: -1 }, color: "red", glossary: [{ source: " A ", target: "b" }, { source: "", target: "x" }, 5], rules: [{ match: "x.com" }], modeSites: { "a.com": "translation", "b.com": "nope" } });
   eq(bad.target, "en");
   eq(bad.mode, "bilingual");
@@ -141,12 +144,16 @@ ok(!matchesSite("http://example.com/docs/x", "https://example.com/docs"));
 ok(!matchesSite("not a url", "example.com"));
 ok(!matchesSite("https://example.com/", "  "));
 {
-  const s: Settings = { ...defaultSettings(["zh-CN"]), alwaysSites: ["news.example"], neverSites: ["bank.example"], autoLanguages: ["en", "ja"], modeSites: { "x.com": "translation" } };
+  const s: Settings = { ...defaultSettings(["zh-CN"]), alwaysSites: ["news.example"], neverSites: ["bank.example"], autoForeign: true, modeSites: { "x.com": "translation" } };
   eq(autoTranslate(s, "https://news.example/a", undefined), true);
   eq(autoTranslate(s, "https://bank.example/", "en"), false, "never beats language");
   eq(autoTranslate(s, "https://a.com/", "en-US"), true);
   eq(autoTranslate(s, "https://a.com/", "ja"), true);
-  eq(autoTranslate(s, "https://a.com/", "fr"), false);
+  eq(autoTranslate(s, "https://a.com/", "fr"), true, "any language that isn't the target");
+  eq(autoTranslate(s, "https://a.com/", "zh-CN"), false, "not the target language");
+  eq(autoTranslate({ ...s, autoForeign: false }, "https://a.com/", "en"), false, "off: only sites set to always");
+  eq(normalise({ autoLanguages: ["en"] }).autoForeign, true, "a language turned on before turns the switch on");
+  eq(normalise({}).autoForeign, false, "off by default");
   eq(autoTranslate(s, "https://a.com/", undefined), false);
   eq(modeFor(s, "https://www.x.com/home"), "translation");
   eq(modeFor(s, "https://y.com/"), "bilingual");
@@ -275,6 +282,13 @@ const job = (texts: string[], html = false) => ({ texts, from: "auto", to: "zh-C
   await assert.rejects(translate("google", base(), job(["x"]), err.fetch), (e: EngineError) => e.code === "quota");
   const down: Fetch = async () => { throw new TypeError("Failed to fetch"); };
   await assert.rejects(translate("google", base(), job(["x"]), down), (e: EngineError) => e.code === "network");
+  eq(err.seen.length, 3, "a busy server is asked three times before giving up");
+  let drops = 0;
+  const flaky: Fetch = async (url, init) => {
+    if (drops++ < 1) throw new TypeError("Failed to fetch");
+    return fake((r) => ({ json: new URLSearchParams(r.body).getAll("q").map((q) => [`<${q}>`, "en"]) })).fetch(url, init);
+  };
+  eq(await translate("google", base(), job(["x"]), flaky), ["<x>"], "a dropped connection is tried again");
   n += 2;
 }
 {

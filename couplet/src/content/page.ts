@@ -7,7 +7,7 @@ import { rulesFor, type EngineId, type Mode, type Settings } from "../core/setti
 import { detectedIsTarget, inTarget, worthTranslating } from "../core/text";
 import { engineName, type Strings } from "../strings";
 import { detectLanguage, engineFor, keepsTags, translateTexts } from "../translator";
-import { collect, isOurs, isShort, laysOutAsBlocks, rebuild, serialise, textOf, type Scan, type Unit } from "./dom";
+import { collect, isOurs, isShort, isPlainName, laysOutAsBlocks, rebuild, serialise, textOf, type Scan, type Unit } from "./dom";
 import { ensureStyle, pageCss, removeStyle } from "./styles";
 
 interface Item {
@@ -17,6 +17,10 @@ interface Item {
   el: HTMLElement;
   state: "waiting" | "queued" | "busy" | "done" | "error" | "skip";
   wrapper?: HTMLElement;
+  /** In bilingual mode, the box that puts the translation under the original instead of beside it. */
+  stack?: HTMLElement;
+  /** A short label whose translation didn't fit beside it, so it goes underneath. */
+  below?: boolean;
   /** A short label, shown on the same line as its translation. */
   short?: boolean;
 }
@@ -141,7 +145,7 @@ export class PageTranslator {
       const key = u.nodes[0];
       if (this.items.has(key)) continue;
       const text = textOf(u);
-      if (!worthTranslating(text)) continue;
+      if (!worthTranslating(text) || isPlainName(u, text)) continue;
       const el = document.createElement("couplet-t");
       el.setAttribute("translate", "no");
       const it: Item = { unit: u, text, el, state: "waiting" };
@@ -200,7 +204,7 @@ export class PageTranslator {
   /** Puts the translation element after the unit's last node (inside the host). */
   private place(it: Item) {
     const last = it.unit.nodes[it.unit.nodes.length - 1];
-    if (!last.parentNode) return;
+    if (!last.parentNode || it.stack) return;
     if (it.el.previousSibling !== last && it.el.parentNode !== it.wrapper) last.parentNode.insertBefore(it.el, last.nextSibling);
   }
 
@@ -272,19 +276,25 @@ export class PageTranslator {
       const fix = code === "setup" || code === "key";
       for (const it of keep) {
         it.state = "error";
-        it.el.className = "couplet-error";
+        // A paragraph gets the message written out; a menu item, tab, button or label gets a small mark (the
+        // message in its tooltip), so a failed request doesn't push the page around.
+        const small = it.text.length < 80 || !!(it.unit.host as Element).closest("button, a, nav, header, [role=tab], [role=menuitem], [role=navigation]");
+        it.el.className = small ? "couplet-error couplet-mark" : "couplet-error";
         const body = document.createElement("span");
         body.className = "couplet-body";
-        body.title = msg;
+        const title = t.notTranslated(t.errorTitle(code, engineName(s, t, engine)));
+        body.title = small ? `${title}\n${fix ? t.pop.fixKey : t.pop.retry}\n\n${msg}` : msg;
         const act = document.createElement("u");
-        act.textContent = fix ? t.pop.fixKey : t.pop.retry;
+        act.textContent = small ? (fix ? "!" : "↻") : fix ? t.pop.fixKey : t.pop.retry;
+        act.setAttribute("aria-label", `${title} · ${fix ? t.pop.fixKey : t.pop.retry}`);
         act.onclick = (ev) => {
           ev.preventDefault();
           ev.stopPropagation();
           if (fix) chrome.runtime.sendMessage({ type: "openOptions", hash: "services" });
           else for (const x of keep) if (x.state === "error") this.enqueue(x, true);
         };
-        body.append(t.notTranslated(t.errorTitle(code, engineName(s, t, engine))), act);
+        if (small) body.append(act);
+        else body.append(title, act);
         it.el.replaceChildren(body);
       }
     } finally {
@@ -295,14 +305,15 @@ export class PageTranslator {
 
   /** Shows a translated unit in the current mode. */
   private show(it: Item) {
-    this.place(it);
     const only = this.mode === "translation" && this.active;
+    if (only) this.unstack(it);
+    this.place(it);
     const u = it.unit;
     const host = u.host as HTMLElement;
     // In a flex or grid container each piece of the original is laid out on its own (with the container's gaps),
     // so the translation's pieces take their places directly instead of sitting in one box.
     const flat = only && laysOutAsBlocks(host);
-    it.el.classList.toggle("couplet-inline", !!it.short && !only);
+    it.el.classList.toggle("couplet-inline", !!it.short && !only && !it.below && !it.stack);
     // Elsewhere a translation that replaces part of a block flows in its place, like the words it replaces.
     it.el.classList.toggle("couplet-swap", only && !u.whole && !flat);
     it.el.classList.toggle("couplet-flat", flat);
@@ -310,11 +321,18 @@ export class PageTranslator {
       if (it.wrapper) this.unwrap(it);
       if (only && !host.classList.contains("couplet-hide")) {
         const cs = getComputedStyle(host);
-        hadAttrs.set(host, [host.getAttribute("class"), host.getAttribute("style"), host.style.cssText]);
+        const kept = FROZEN.map((p): [string, string, string] => [p, host.style.getPropertyValue(p), host.style.getPropertyPriority(p)]);
+        hadAttrs.set(host, { cls: host.getAttribute("class"), style: host.getAttribute("style"), css: host.style.cssText, kept });
         host.style.setProperty("--couplet-fs", cs.fontSize);
         host.style.setProperty("--couplet-lh", cs.lineHeight);
+        // The original is hidden with font-size 0, which would also shrink anything sized in em (a button's
+        // padding, a paragraph's margins, a title capped at 30em); keep those at their size now.
+        for (const p of FROZEN) host.style.setProperty(p, cs.getPropertyValue(p), "important");
         host.classList.add("couplet-hide");
-      } else if (!only) unhide(host);
+      } else if (!only) {
+        unhide(host);
+        this.fit(it);
+      }
       return;
     }
     // Otherwise hide the original by wrapping its nodes.
@@ -326,7 +344,59 @@ export class PageTranslator {
       for (const n of u.nodes) w.appendChild(n);
       it.wrapper = w;
       w.after(it.el);
-    } else if (!only && it.wrapper) this.unwrap(it);
+    } else if (!only) {
+      if (it.wrapper) this.unwrap(it);
+      this.fit(it);
+    }
+  }
+
+  /**
+   * In bilingual mode a translation beside its original makes a flex or grid row wider, which can push the row's
+   * other pieces (a badge after "Data center network") onto a new line or out of the box. When it does, the
+   * translation goes under the original instead, in the same place in the row.
+   */
+  private fit(it: Item) {
+    if (it.stack || it.state !== "done") return;
+    const host = it.unit.host as HTMLElement;
+    const rows = [host, host.parentElement].filter((r): r is HTMLElement => !!r && isRow(r));
+    if (!rows.length) return;
+    const was = it.el.getAttribute("style");
+    it.el.style.display = "none";
+    const before = rows.map(fits);
+    if (was === null) it.el.removeAttribute("style");
+    else it.el.setAttribute("style", was);
+    if (rows.every((r, i) => !before[i] || fits(r))) return;
+    if (!laysOutAsBlocks(host)) {
+      // A cell of the row: its translation goes under it, inside the cell.
+      it.below = true;
+      it.el.classList.remove("couplet-inline");
+      return;
+    }
+    // The row itself: the original's pieces and the translation's become two lines in one piece of the row, each
+    // laid out with the row's own gaps and alignment.
+    const cs = getComputedStyle(host);
+    const stack = document.createElement("couplet-o");
+    stack.className = "couplet-stack";
+    stack.style.setProperty("--couplet-gap", cs.columnGap === "normal" ? "0px" : cs.columnGap);
+    stack.style.setProperty("--couplet-align", cs.alignItems);
+    const line = document.createElement("couplet-o");
+    line.className = "couplet-line";
+    const nodes = it.unit.nodes;
+    nodes[0].parentNode!.insertBefore(stack, nodes[0]);
+    for (const n of nodes) line.appendChild(n);
+    it.el.classList.remove("couplet-inline");
+    it.el.classList.add("couplet-line");
+    stack.append(line, it.el);
+    it.stack = stack;
+  }
+
+  private unstack(it: Item) {
+    const s = it.stack;
+    if (!s) return;
+    it.el.classList.remove("couplet-line");
+    it.el.remove();
+    s.replaceWith(...Array.from((s.firstElementChild as HTMLElement).childNodes));
+    it.stack = undefined;
   }
 
   private unwrap(it: Item) {
@@ -337,6 +407,7 @@ export class PageTranslator {
   }
 
   private remove(it: Item) {
+    this.unstack(it);
     this.unwrap(it);
     it.el.remove();
     unhide(it.unit.host as HTMLElement);
@@ -417,8 +488,28 @@ export class PageTranslator {
 }
 
 /** The class and style attributes a block had before translation-only mode hid it. */
+/** A flex row or a grid: a container whose pieces sit side by side and can be pushed around. */
+function isRow(el: HTMLElement): boolean {
+  if (!laysOutAsBlocks(el)) return false;
+  const cs = getComputedStyle(el);
+  return cs.display.includes("grid") || !cs.flexDirection.startsWith("column");
+}
+
+/** Whether a row's pieces are all on one line and inside the row. */
+function fits(row: HTMLElement): boolean {
+  if (row.scrollWidth > row.clientWidth + 1) return false;
+  if (getComputedStyle(row).display.includes("grid")) return true;
+  const rects = Array.from(row.children)
+    .map((c) => c.getBoundingClientRect())
+    .filter((r) => r.width || r.height);
+  return !rects.length || rects.every((r) => r.top < rects[0].bottom - 1);
+}
+
 /** A hidden host's class and style attributes as the page wrote them, and its style as the browser reads it. */
-const hadAttrs = new WeakMap<HTMLElement, [string | null, string | null, string]>();
+const hadAttrs = new WeakMap<HTMLElement, { cls: string | null; style: string | null; css: string; kept: [string, string, string][] }>();
+
+/** Box properties often sized in em, held at their size while a host's text is hidden with font-size 0. */
+const FROZEN = ["padding-top", "padding-right", "padding-bottom", "padding-left", "margin-top", "margin-bottom", "border-top-left-radius", "border-top-right-radius", "border-bottom-right-radius", "border-bottom-left-radius", "column-gap", "row-gap", "min-height", "min-width", "max-height", "max-width"];
 
 /** Undoes translation-only hiding, leaving the attributes exactly as they were. */
 function unhide(host: HTMLElement) {
@@ -427,10 +518,14 @@ function unhide(host: HTMLElement) {
   host.classList.remove("couplet-hide");
   host.style.removeProperty("--couplet-fs");
   host.style.removeProperty("--couplet-lh");
+  for (const [p, v, prio] of was.kept) {
+    if (v) host.style.setProperty(p, v, prio);
+    else host.style.removeProperty(p);
+  }
   // Drop attributes that only exist because we added to them.
-  if (was[0] === null && !host.getAttribute("class")) host.removeAttribute("class");
-  if (was[1] === null && !host.getAttribute("style")) host.removeAttribute("style");
+  if (was.cls === null && !host.getAttribute("class")) host.removeAttribute("class");
+  if (was.style === null && !host.getAttribute("style")) host.removeAttribute("style");
   // Touching the style rewrites the attribute in the browser's own spelling; put the page's back if nothing else changed.
-  else if (was[1] !== null && host.style.cssText === was[2]) host.setAttribute("style", was[1]);
+  else if (was.style !== null && host.style.cssText === was.css) host.setAttribute("style", was.style);
   hadAttrs.delete(host);
 }

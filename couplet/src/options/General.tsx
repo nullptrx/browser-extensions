@@ -43,7 +43,7 @@ export function General({ s, save, t }: PageProps) {
         </div>
         <button type="button" role="checkbox" aria-checked={s.mainOnly} onClick={() => set({ mainOnly: !s.mainOnly })} className={`${listRow} w-full text-left hover:bg-[var(--hover)]`}>
           <span>
-            {t.mainOnly} <span className="text-[11px] text-[var(--faint)]">{t.mainOnlyNote}</span>
+            {t.mainOnly} <span className="text-[12px] text-[var(--faint)]">{t.mainOnlyNote}</span>
           </span>
           <span className="ml-auto">
             <Tick on={s.mainOnly} />
@@ -76,7 +76,7 @@ export function General({ s, save, t }: PageProps) {
                 style={{ background: c, boxShadow: s.color.toLowerCase() === c ? `0 0 0 2px var(--card), 0 0 0 3.5px ${c}` : undefined }}
               />
             ))}
-            <button type="button" onClick={() => picker.current?.click()} className={`inline-flex items-center gap-1.5 text-[11.5px] ${custom ? "text-[var(--foreground)]" : "text-[var(--muted)]"} hover:text-[var(--foreground)]`}>
+            <button type="button" onClick={() => picker.current?.click()} className={`inline-flex items-center gap-1.5 text-[12.5px] ${custom ? "text-[var(--foreground)]" : "text-[var(--muted)]"} hover:text-[var(--foreground)]`}>
               {custom && <span className="h-3 w-3 rounded-full" style={{ background: s.color }} />}
               {t.o.custom}
             </button>
@@ -113,13 +113,13 @@ function StyleTile({ style, on, color, label, onPick }: { style: Style; on: bool
       className={`flex min-w-0 flex-col gap-0.5 rounded-lg px-2 pt-[7px] pb-1.5 text-left font-serif ${on ? "bg-[color-mix(in_srgb,var(--accent)_6%,transparent)] shadow-[inset_0_0_0_1.5px_var(--accent)]" : "shadow-[inset_0_0_0_1px_var(--line)] hover:shadow-[inset_0_0_0_1px_var(--muted)]"}`}
       style={{ ["--couplet-c" as string]: color }}
     >
-      <span className="truncate text-[10.5px] text-[var(--faint)]">Hello, world.</span>
-      <span className="text-[11.5px] whitespace-nowrap">
+      <span className="truncate text-[11.5px] text-[var(--faint)]">Hello, world.</span>
+      <span className="text-[12.5px] whitespace-nowrap">
         <span className={style === "blur" ? "hover:!blur-none" : ""} style={css}>
           你好，世界。
         </span>
       </span>
-      <span className={`mt-[3px] font-sans text-[10.5px] ${on ? "font-medium text-[var(--foreground)]" : "text-[var(--muted)]"}`}>{label}</span>
+      <span className={`mt-[3px] font-sans text-[11.5px] ${on ? "font-medium text-[var(--foreground)]" : "text-[var(--muted)]"}`}>{label}</span>
     </button>
   );
 }

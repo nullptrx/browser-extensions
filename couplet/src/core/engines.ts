@@ -71,12 +71,27 @@ export function ready(engine: EngineId, c: EngineConfig): EngineError | null {
   }
 }
 
+/** Waits before trying a failed request again: a dropped connection or a busy server often works a moment later. */
+const RETRY_WAITS = [800, 2000];
+const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+
 async function call(fetcher: Fetch, url: string, init: RequestInit): Promise<unknown> {
-  let res: Response;
-  try {
-    res = await fetcher(url, init);
-  } catch (e) {
-    throw new EngineError("network", String((e as Error)?.message ?? e));
+  let res: Response | undefined;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      res = await fetcher(url, init);
+    } catch (e) {
+      if (attempt < RETRY_WAITS.length && !(init.signal?.aborted ?? false)) {
+        await sleep(RETRY_WAITS[attempt]);
+        continue;
+      }
+      throw new EngineError("network", String((e as Error)?.message ?? e));
+    }
+    if ((res.status === 429 || res.status >= 500) && attempt < RETRY_WAITS.length) {
+      await sleep(RETRY_WAITS[attempt]);
+      continue;
+    }
+    break;
   }
   const body = await res.text();
   if (!res.ok) {

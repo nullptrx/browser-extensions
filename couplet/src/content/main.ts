@@ -91,12 +91,15 @@ async function main() {
 
   function setMode(mode: Mode) {
     page.setMode(mode);
-    // Remember the choice for this site when it differs from the default.
-    const key = siteKey(location.href);
-    const modeSites = { ...s.modeSites };
-    if (mode === s.mode) delete modeSites[key];
-    else modeSites[key] = mode;
-    if (key) void saveSettings({ ...s, modeSites });
+    // The choice becomes the default everywhere, and this site follows it again if it had its own (sites keep their
+    // own only when set in the options). Only the top page saves: every frame gets the same message, and each would
+    // write its own copy of the settings over the others.
+    if (window.top === window) {
+      const key = siteKey(location.href);
+      const modeSites = { ...s.modeSites };
+      if (key) delete modeSites[key];
+      if (mode !== s.mode || Object.keys(modeSites).length !== Object.keys(s.modeSites).length) void saveSettings({ ...s, mode, modeSites });
+    }
     refresh();
   }
 

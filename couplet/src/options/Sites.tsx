@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { allExperts } from "../core/experts";
-import { languageName, languages } from "../core/languages";
+import { languageName } from "../core/languages";
 import {
   AUTO_EXPERT,
   allEngines,
@@ -30,6 +30,7 @@ import {
   PageHead,
   PanelTitle,
   smallBtn,
+  TickRow,
   type PageProps,
 } from "./parts";
 
@@ -157,7 +158,7 @@ export function Sites({ s, save, t }: PageProps) {
       ? t.o.testNever
       : matchesAny(url, s.alwaysSites)
         ? t.o.testAlways
-        : s.autoLanguages.length
+        : s.autoForeign
           ? t.o.testLanguage
           : t.o.testManual);
 
@@ -166,7 +167,7 @@ export function Sites({ s, save, t }: PageProps) {
       <PageHead title={t.nav.sites} />
 
       <section className={panel}>
-        <label className="flex h-[38px] items-center gap-2 px-3.5 text-[12.5px]">
+        <label className="flex h-[38px] items-center gap-2 px-3.5 text-[13.5px]">
           <Icon name="search" size={14} className="text-[var(--faint)]" />
           <input
             value={query}
@@ -174,25 +175,18 @@ export function Sites({ s, save, t }: PageProps) {
             placeholder={t.o.searchSites}
             aria-label={t.o.searchSites}
             spellCheck={false}
-            className="ghost-input ml-0 flex-1 font-mono text-[12px]"
+            className="ghost-input ml-0 flex-1 font-mono text-[13px]"
           />
         </label>
         {verdict && (
-          <div className="-mt-1.5 truncate pb-2 pl-[36px] pr-3.5 text-[11.5px] text-[var(--muted)]">
+          <div className="-mt-1.5 truncate pb-2 pl-[36px] pr-3.5 text-[12.5px] text-[var(--muted)]">
             → <span className="text-[var(--foreground)]">{verdict}</span>
-            {verdict === t.o.testLanguage && (
-              <span className="text-[var(--faint)]">
-                {" "}
-                ·{" "}
-                {s.autoLanguages.map((l) => languageName(l, t.lang)).join(", ")}
-              </span>
-            )}
           </div>
         )}
         {shown.length > 0 && (
-          <table className="w-full border-collapse text-[12.5px]">
+          <table className="w-full border-collapse text-[13.5px]">
             <thead>
-              <tr className="text-left text-[11px] text-[var(--faint)]">
+              <tr className="text-left text-[12px] text-[var(--faint)]">
                 <th className="border-t border-[var(--line)] px-2 pt-2 pb-1 pl-3.5 font-normal">
                   {t.o.colSite}
                 </th>
@@ -225,7 +219,7 @@ export function Sites({ s, save, t }: PageProps) {
                     className="h-8 border-t border-[var(--line)] hover:bg-[var(--hover)]"
                   >
                     <td
-                      className="max-w-0 truncate px-2 pl-3.5 font-mono text-[12px]"
+                      className="max-w-0 truncate px-2 pl-3.5 font-mono text-[13px]"
                       title={site}
                     >
                       {site}
@@ -395,7 +389,7 @@ export function Sites({ s, save, t }: PageProps) {
                         type="button"
                         aria-label={`${t.remove} ${site}`}
                         onClick={() => remove(site)}
-                        className="text-[13px] text-[var(--faint)] hover:text-[var(--foreground)]"
+                        className="text-[14px] text-[var(--faint)] hover:text-[var(--foreground)]"
                       >
                         ×
                       </button>
@@ -406,7 +400,7 @@ export function Sites({ s, save, t }: PageProps) {
             </tbody>
           </table>
         )}
-        <div className="flex h-[34px] items-center gap-3 border-t border-[var(--line)] px-3.5 text-[12.5px]">
+        <div className="flex h-[34px] items-center gap-3 border-t border-[var(--line)] px-3.5 text-[13.5px]">
           {adding ? (
             <input
               autoFocus
@@ -414,7 +408,7 @@ export function Sites({ s, save, t }: PageProps) {
               placeholder={t.o.addSitePrompt}
               aria-label={t.o.addSitePrompt}
               defaultValue={url ? siteKey(url) : q}
-              className="ghost-input ml-0 max-w-[380px] font-mono text-[12px]"
+              className="ghost-input ml-0 max-w-[380px] font-mono text-[13px]"
               onKeyDown={(e) => {
                 if (e.key === "Enter") add(e.currentTarget.value);
                 if (e.key === "Escape") setAdding(false);
@@ -430,57 +424,19 @@ export function Sites({ s, save, t }: PageProps) {
               {t.o.addSite}
             </button>
           )}
-          <span className="ml-auto text-[11px] text-[var(--faint)]">
+          <span className="ml-auto text-[12px] text-[var(--faint)]">
             {t.o.blankDefault}
           </span>
         </div>
       </section>
 
       <section className={panel}>
-        <PanelTitle>
-          {t.o.byLanguage}
-          <span>· {t.o.autoLangsNote}</span>
-        </PanelTitle>
-        <div className="flex flex-wrap items-center gap-1.5 px-3.5 pt-1 pb-3">
-          {s.autoLanguages.map((l) => (
-            <span
-              key={l}
-              className="inline-flex h-6 items-center gap-1.5 rounded-full bg-[var(--well)] pr-1.5 pl-2.5 text-[12px]"
-            >
-              {languageName(l, t.lang)}
-              <button
-                type="button"
-                aria-label={`${t.remove} ${languageName(l, t.lang)}`}
-                className="text-[var(--faint)] hover:text-[var(--foreground)]"
-                onClick={() =>
-                  set({ autoLanguages: s.autoLanguages.filter((x) => x !== l) })
-                }
-              >
-                ×
-              </button>
-            </span>
-          ))}
-          <select
-            aria-label={t.o.addLang}
-            value=""
-            onChange={(e) =>
-              e.target.value &&
-              set({ autoLanguages: [...s.autoLanguages, e.target.value] })
-            }
-            className="ghost-select ml-0 h-6 rounded-full border-dashed !border-[var(--line)] pl-2.5 text-[12px] text-[var(--muted)] [field-sizing:content]"
-          >
-            <option value="">{t.o.addLang}</option>
-            {languages
-              .filter(
-                (l) => l.code !== s.target && !s.autoLanguages.includes(l.code),
-              )
-              .map((l) => (
-                <option key={l.code} value={l.code}>
-                  {l[t.lang]}
-                </option>
-              ))}
-          </select>
-        </div>
+        <TickRow
+          label={t.o.autoForeign(languageName(s.target, t.lang))}
+          note={t.o.autoForeignNote}
+          on={s.autoForeign}
+          onChange={(on) => set({ autoForeign: on })}
+        />
       </section>
 
       <section className={panel}>
@@ -492,7 +448,7 @@ export function Sites({ s, save, t }: PageProps) {
           note={t.o.sitesAdvancedNote}
           side={
             s.rules.length ? (
-              <span className="text-[11.5px] text-[var(--muted)]">
+              <span className="text-[12.5px] text-[var(--muted)]">
                 {s.rules.length}
               </span>
             ) : undefined
@@ -508,7 +464,7 @@ export function Sites({ s, save, t }: PageProps) {
           note={t.customCssNote}
           side={
             s.css.trim() ? (
-              <span className="text-[11.5px] text-[var(--muted)]">
+              <span className="text-[12.5px] text-[var(--muted)]">
                 {t.o.on}
               </span>
             ) : undefined
@@ -580,7 +536,7 @@ function Rules({ s, save, t }: PageProps) {
   ] as const;
   return (
     <div className="flex flex-col gap-2.5 pt-1">
-      <p className="text-[11.5px] leading-relaxed text-[var(--muted)]">
+      <p className="text-[12.5px] leading-relaxed text-[var(--muted)]">
         {t.rulesNote}
       </p>
       {s.rules.map((r) => (
@@ -591,7 +547,7 @@ function Rules({ s, save, t }: PageProps) {
           {fields.map(([k, name]) => (
             <label
               key={k}
-              className="flex flex-col gap-1 text-[11px] text-[var(--faint)]"
+              className="flex flex-col gap-1 text-[12px] text-[var(--faint)]"
             >
               {name}
               <LinesField

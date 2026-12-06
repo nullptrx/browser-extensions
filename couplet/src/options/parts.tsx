@@ -20,7 +20,7 @@ export function PageHead({
 }) {
   return (
     <div className="flex h-[30px] items-center gap-[9px]">
-      <h1 className="text-[17px] font-semibold tracking-[-0.01em]">{title}</h1>
+      <h1 className="text-[18px] font-semibold tracking-[-0.01em]">{title}</h1>
       {children}
     </div>
   );
@@ -30,7 +30,7 @@ export const panel =
   "overflow-hidden rounded-[14px] border border-[var(--line)] bg-[var(--card)]";
 
 export const PanelTitle = ({ children }: { children: ReactNode }) => (
-  <div className="flex items-center gap-2 px-3.5 pt-2.5 pb-1 text-[11px] text-[var(--faint)]">
+  <div className="flex items-center gap-2 px-3.5 pt-2.5 pb-1 text-[12px] text-[var(--faint)]">
     {children}
   </div>
 );
@@ -74,12 +74,12 @@ export function Row({
 }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <label className="flex min-h-[30px] flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[12.5px]">
+      <label className="flex min-h-[30px] flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[13.5px]">
         <span>{label}</span>
         {children}
       </label>
       {note && (
-        <p className="text-[11.5px] leading-relaxed text-[var(--muted)]">
+        <p className="text-[12.5px] leading-relaxed text-[var(--muted)]">
           {note}
         </p>
       )}
@@ -89,23 +89,23 @@ export function Row({
 
 /** A row of a list panel: border on top, 34 px high. */
 export const listRow =
-  "flex min-h-[34px] items-center gap-3 border-t border-[var(--line)] px-3.5 text-[12.5px] first:border-t-0";
+  "flex min-h-[34px] items-center gap-3 border-t border-[var(--line)] px-3.5 text-[13.5px] first:border-t-0";
 
 export const Note = ({ children }: { children: ReactNode }) => (
-  <p className="text-[11.5px] leading-relaxed text-[var(--muted)]">
+  <p className="text-[12.5px] leading-relaxed text-[var(--muted)]">
     {children}
   </p>
 );
 
 /** A small outlined button. */
 export const smallBtn =
-  "whitespace-nowrap rounded-full border border-[var(--line)] px-2.5 py-0.5 text-[11.5px] hover:border-[var(--muted)] disabled:opacity-50";
+  "whitespace-nowrap rounded-full border border-[var(--line)] px-2.5 py-0.5 text-[12.5px] hover:border-[var(--muted)] disabled:opacity-50";
 /** A text button. */
 export const link =
-  "whitespace-nowrap text-[11.5px] text-[var(--muted)] hover:text-[var(--foreground)] disabled:opacity-50";
+  "whitespace-nowrap text-[12.5px] text-[var(--muted)] hover:text-[var(--foreground)] disabled:opacity-50";
 /** A form field in an open row. */
 export const field =
-  "h-6 w-full max-w-[360px] rounded-md bg-[var(--card)] px-2 font-mono text-[11.5px] shadow-[inset_0_0_0_1px_var(--line)] outline-none focus:shadow-[inset_0_0_0_1px_var(--muted)]";
+  "h-6 w-full max-w-[360px] rounded-md bg-[var(--card)] px-2 font-mono text-[12.5px] shadow-[inset_0_0_0_1px_var(--line)] outline-none focus:shadow-[inset_0_0_0_1px_var(--muted)]";
 
 /** Lines of a textarea as a list, and back. */
 export const lines = (v: string) =>
@@ -164,7 +164,7 @@ export function TickRow({
       <span>
         {label}{" "}
         {note && (
-          <span className="text-[11px] text-[var(--faint)]">{note}</span>
+          <span className="text-[12px] text-[var(--faint)]">{note}</span>
         )}
       </span>
       <span className="ml-auto">
@@ -191,7 +191,7 @@ export function ListRow({
       <span>
         {label}{" "}
         {note && (
-          <span className="text-[11px] text-[var(--faint)]">{note}</span>
+          <span className="text-[12px] text-[var(--faint)]">{note}</span>
         )}
       </span>
       <span className="ml-auto inline-flex items-center gap-2 [&>select]:max-w-none">
