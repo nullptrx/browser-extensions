@@ -391,6 +391,38 @@ const job = (texts: string[], html = false) => ({ texts, from: "auto", to: "zh-C
   s.config.openai[0].model = "gpt-5-mini";
   await translate(OA, s, job(["x"]), o.fetch);
   ok(!("temperature" in JSON.parse(o.seen[o.seen.length - 1].body)), "no temperature for reasoning models");
+  eq(JSON.parse(o.seen[o.seen.length - 1].body).reasoning_effort, "none", "reasoning models are asked to think as little as they can");
+  // A model that doesn't take "none" is asked with the next level down, and isn't offered "none" again.
+  s.config.openai[0].model = "gpt-5-nano";
+  const effort = fake((r) => {
+    const e = JSON.parse(r.body).reasoning_effort;
+    return e === "none"
+      ? { status: 400, json: { error: { message: "Unsupported value: 'reasoning_effort' does not support 'none' with this model. Supported values are: 'minimal', 'low', 'medium', and 'high'." } } }
+      : { json: { choices: [{ message: { content: `${e}` } }] } };
+  });
+  eq(await translate(OA, s, job(["x"]), effort.fetch), ["minimal"]);
+  eq(await translate(OA, s, job(["y"]), effort.fetch), ["minimal"]);
+  eq(effort.seen.map((r) => JSON.parse(r.body).reasoning_effort), ["none", "minimal", "minimal"], "a refused level is remembered");
+  for (const m of ["gpt-4.1-mini", "gpt-5-chat-latest", "deepseek-chat"]) {
+    s.config.openai[0].model = m;
+    await translate(OA, s, job(["x"]), o.fetch);
+    ok(!("reasoning_effort" in JSON.parse(o.seen[o.seen.length - 1].body)), `no reasoning level for ${m}`);
+  }
+  // No more requests to one service at once than the concurrency setting, however many jobs ask.
+  s.config.openai[0].model = "some-model";
+  s.ai.concurrency = 2;
+  let now = 0, most = 0;
+  const slow: Fetch = async (_url, init) => {
+    now++;
+    most = Math.max(most, now);
+    await new Promise((go) => setTimeout(go, 20));
+    now--;
+    const user: string = JSON.parse(String(init?.body)).messages[1].content;
+    return new Response(JSON.stringify({ choices: [{ message: { content: `T(${user})` } }] }));
+  };
+  eq(await Promise.all(["a", "b", "c", "d", "e"].map((x) => translate(OA, s, job([x]), slow))), [["T(a)"], ["T(b)"], ["T(c)"], ["T(d)"], ["T(e)"]]);
+  eq(most, 2, "concurrency holds across jobs");
+  s.ai.concurrency = 3;
   s.config.openai[0].model = "some-model";
   let tries = 0;
   const noTemp = fake((r) => {
@@ -427,6 +459,8 @@ const job = (texts: string[], html = false) => ({ texts, from: "auto", to: "zh-C
   }
   eq(normalise({ config: { claude: { key: "k", baseUrl: " https://api.example.cn/anthropic " } } }).config.claude.baseUrl, "https://api.example.cn/anthropic");
   eq(normalise({ config: { claude: { key: "k" } } }).config.claude.baseUrl, "", "old settings keep Anthropic");
+  eq(normalise({ ai: { batchItems: 20, batchChars: 2400, concurrency: 3 } }).ai, { ...normalise({}).ai, batchItems: 10, batchChars: 1600, concurrency: 6 }, "the first defaults move to the faster ones");
+  eq(normalise({ ai: { batchItems: 20, batchChars: 2400, concurrency: 2 } }).ai.batchItems, 20, "chosen numbers stay");
 }
 {
   const s = base();
@@ -439,6 +473,18 @@ const job = (texts: string[], html = false) => ({ texts, from: "auto", to: "zh-C
   eq(await translate("gemini", s, job(["a", "b"]), g.fetch), ["G:a", "G:b"]);
   ok(g.seen[0].url.endsWith("/models/gemini-2.5-flash:generateContent"));
   eq(g.seen[0].headers["x-goog-api-key"], "gk");
+  eq(JSON.parse(g.seen[0].body).generationConfig.thinkingConfig, { thinkingBudget: 0 }, "Gemini 2.5 Flash doesn't think");
+  // Gemini 3: the lowest thinking level the model takes, the refused one remembered.
+  s.config.gemini.model = "gemini-3-pro-preview";
+  const g3 = fake((r) => {
+    const level = JSON.parse(r.body).generationConfig.thinkingConfig?.thinkingLevel;
+    if (level === "minimal") return { status: 400, json: { error: { message: "Thinking level MINIMAL is not supported for this model." } } };
+    return { json: { candidates: [{ content: { parts: [{ text: `["${level}", "${level}"]` }] } }] } };
+  });
+  eq(await translate("gemini", s, job(["a", "b"]), g3.fetch), ["low", "low"]);
+  await translate("gemini", s, job(["c", "d"]), g3.fetch);
+  eq(g3.seen.map((r) => JSON.parse(r.body).generationConfig.thinkingConfig.thinkingLevel), ["minimal", "low", "low"]);
+  s.config.gemini.model = "gemini-2.5-flash";
   // Pictures: the image goes with the prompt and blocks come back.
   const img = fake(() => ({ json: { candidates: [{ content: { parts: [{ text: '{"blocks":[{"box":[100,100,200,50],"text":"Hi","translation":"你好"}]}' }] } }] } }));
   eq(await translateImage("gemini", s, { data: "AAAA", mime: "image/png" }, "zh-CN", img.fetch), [{ box: [100, 100, 200, 50], text: "Hi", translation: "你好", vertical: false }]);

@@ -209,14 +209,21 @@ export function Menu({
   const close = useCallback(() => setOpen(false), []);
   useDismiss(box, open, close);
   // The list is fixed to the window, so a panel that clips its contents can't cut it off. It opens upward when
-  // there's no room below, and closes when the page scrolls away from it.
+  // there's no room below, and closes when the page scrolls away from it. It's placed again when its items
+  // change (a list that arrives after "Fetching…"); once it has gone up it stays up while open, so it doesn't jump.
+  const up = useRef(false);
   useLayoutEffect(() => {
+    if (!open) up.current = false;
     if (!open || !box.current) return;
     const r = box.current.getBoundingClientRect();
-    const h = list.current?.offsetHeight ?? 0;
+    const h = list.current?.scrollHeight ?? 0;
     const below = innerHeight - r.bottom - 8;
     const x = align === "right" ? { left: Math.max(4, r.right - width) } : { left: Math.max(4, Math.min(r.left, innerWidth - width - 4)) };
-    setAt(h > below && r.top > below ? { ...x, bottom: innerHeight - r.top + 4, maxHeight: r.top - 8 } : { ...x, top: r.bottom + 4, maxHeight: below });
+    up.current ||= h > below && r.top > below;
+    setAt(up.current ? { ...x, bottom: innerHeight - r.top + 4, maxHeight: r.top - 8 } : { ...x, top: r.bottom + 4, maxHeight: below });
+  }, [open, align, width, items.length]);
+  useLayoutEffect(() => {
+    if (!open) return;
     const away = (e: Event) => !list.current?.contains(e.target as Node) && close();
     addEventListener("scroll", away, true);
     addEventListener("resize", close);
@@ -224,7 +231,7 @@ export function Menu({
       removeEventListener("scroll", away, true);
       removeEventListener("resize", close);
     };
-  }, [open, align, width, close]);
+  }, [open, close]);
   return (
     <span ref={box} className={`relative inline-flex min-w-0 ${className}`}>
       <button type="button" aria-haspopup="menu" aria-expanded={open} aria-label={label} onClick={() => setOpen(!open)} className="inline-flex min-w-0 items-center gap-[5px] rounded-md">

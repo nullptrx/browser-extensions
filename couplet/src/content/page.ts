@@ -3,8 +3,8 @@
  * each translation after its paragraph, and keep up with paragraphs the page adds or changes later.
  */
 import { EngineError, type ErrorCode } from "../core/engines";
-import { rulesFor, type EngineId, type Mode, type Settings } from "../core/settings";
-import { detectedIsTarget, inTarget, worthTranslating } from "../core/text";
+import { isAi, rulesFor, type EngineId, type Mode, type Settings } from "../core/settings";
+import { batches, detectedIsTarget, inTarget, worthTranslating } from "../core/text";
 import { engineName, type Strings } from "../strings";
 import { detectLanguage, engineFor, keepsTags, translateTexts } from "../translator";
 import { collect, isCodeToolbar, isOurs, isShort, isPlainName, laysOutAsBlocks, onlyKept, rebuild, serialise, textOf, type Scan, type Unit } from "./dom";
@@ -296,6 +296,14 @@ export class PageTranslator {
 
   private async flush() {
     const s = this.settings();
+    // What's on screen goes first, then what's nearest to it (the queue also holds what's just off screen).
+    const away = new Map(
+      this.queue.map((it) => {
+        const r = (it.unit.host as Element).getBoundingClientRect();
+        return [it, r.bottom < 0 ? -r.bottom : Math.max(0, r.top - innerHeight)];
+      }),
+    );
+    this.queue.sort((a, b) => away.get(a)! - away.get(b)!);
     const batch = this.queue.splice(0, 60);
     if (!batch.length) return;
     if (this.queue.length) this.timer = window.setTimeout(() => this.flush(), 0);
@@ -319,8 +327,22 @@ export class PageTranslator {
     const rich = keepsTags(s, { feature: "page" });
     const parts = keep.map((it) => serialise(it.unit.nodes));
     keep.forEach((it) => (it.state = "busy"));
-    this.running++;
     this.report();
+    // An AI service answers a request all at once, so each batch goes as its own request and shows as soon as it's
+    // back, rather than all of them waiting for the slowest. The first is small, so something shows quickly.
+    const all = keep.map((_, i) => i);
+    let groups = [all];
+    if (isAi(engineFor(s, { feature: "page" }))) {
+      const size = (i: number) => (rich ? parts[i].html : parts[i].text).length;
+      const [first = []] = batches(all, size, Math.min(800, s.ai.batchChars), Math.min(5, s.ai.batchItems));
+      groups = [first, ...batches(all.slice(first.length), size, s.ai.batchChars, s.ai.batchItems)].filter((g) => g.length);
+    }
+    await Promise.all(groups.map((g) => this.send(s, rich, g.map((i) => keep[i]), g.map((i) => parts[i]))));
+  }
+
+  /** Translates one batch of a page and puts the translations (or what went wrong) in place. */
+  private async send(s: Settings, rich: boolean, keep: Item[], parts: ReturnType<typeof serialise>[]) {
+    this.running++;
     try {
       const out = await translateTexts(s, {
         feature: "page",

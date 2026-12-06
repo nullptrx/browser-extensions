@@ -181,6 +181,38 @@ export interface Chat {
   json?: boolean;
 }
 
+/** The lowest reasoning levels, in order: "none" (gpt-5.1 and later), "minimal" (gpt-5), "low" (o-series). */
+const EFFORTS = ["none", "minimal", "low"];
+/** Gemini 3's lowest thinking levels, in order ("minimal" is Flash only). */
+const LEVELS = ["minimal", "low"];
+/** What each model has turned down (a parameter, or one value of it), for as long as the service worker runs. */
+const refused = new Map<string, Set<string>>();
+const refusedBy = (model: string) => {
+  let s = refused.get(model);
+  if (!s) refused.set(model, (s = new Set()));
+  return s;
+};
+
+/** A parameter a model may turn down: whether the request has it, the words of the refusal, and how to drop it. */
+interface Fallback {
+  has: () => boolean;
+  words: RegExp;
+  drop: () => void;
+}
+/** Sends a request; when the service turns it down (400) over a parameter it carries, drops that and sends again. */
+async function withFallbacks(fallbacks: Fallback[], send: () => Promise<unknown>): Promise<unknown> {
+  for (let tries = 0; ; tries++) {
+    try {
+      return await send();
+    } catch (e) {
+      const msg = e instanceof EngineError ? e.message : "";
+      const f = tries < 6 && /^400\b/.test(msg) ? fallbacks.find((x) => x.has() && x.words.test(msg)) : undefined;
+      if (!f) throw e;
+      f.drop();
+    }
+  }
+}
+
 /** Sends one chat turn to the chosen AI service and returns its text reply. */
 export async function chat(engine: EngineId, c: EngineConfig, m: Chat, fetcher: Fetch): Promise<string> {
   const oa = openAiService(c, engine);
@@ -199,24 +231,45 @@ export async function chat(engine: EngineId, c: EngineConfig, m: Chat, fetcher: 
         { role: "user", content },
       ],
     };
-    // Reasoning models (gpt-5, o-series) refuse a temperature; others take it.
-    if (!/^(gpt-5|o\d)/.test(oa.model.replace(/^openai\//, ""))) body.temperature = m.temperature;
+    // Reasoning models (gpt-5 and later, o-series) refuse a temperature; others take it. Reasoning models are asked
+    // to think as little as they allow: translating needs none, and thinking is most of their wait.
+    const name = oa.model.replace(/^[\w-]+\//, "");
+    const reasoning = /^(gpt-([5-9]|\d\d)|o\d)/.test(name) && !/chat/.test(name);
+    const no = refusedBy(`${base} ${oa.model}`);
+    if (!reasoning && !no.has("temperature")) body.temperature = m.temperature;
+    const effort = reasoning ? EFFORTS.find((x) => !no.has(x)) : undefined;
+    if (effort) body.reasoning_effort = effort;
     const headers: Record<string, string> = { "Content-Type": "application/json" };
     if (oa.key) headers.Authorization = `Bearer ${oa.key}`;
     if (base.includes("openrouter.ai")) {
       headers["HTTP-Referer"] = "https://github.com/";
       headers["X-Title"] = "Couplet";
     }
-    let data: unknown;
-    try {
-      data = await call(fetcher, `${base}/chat/completions`, { method: "POST", headers, body: JSON.stringify(body) });
-    } catch (e) {
-      // Some models reject `temperature`; try once more without it.
-      if (e instanceof EngineError && "temperature" in body && /temperature/i.test(e.message)) {
-        delete body.temperature;
-        data = await call(fetcher, `${base}/chat/completions`, { method: "POST", headers, body: JSON.stringify(body) });
-      } else throw e;
-    }
+    // A model that turns down the temperature or a reasoning level is asked again without it (or with the next
+    // level), and isn't offered it again while the service worker runs.
+    const data = await withFallbacks(
+      [
+        {
+          has: () => "temperature" in body,
+          words: /temperature/i,
+          drop: () => {
+            no.add("temperature");
+            delete body.temperature;
+          },
+        },
+        {
+          has: () => "reasoning_effort" in body,
+          words: /reasoning|effort/i,
+          drop: () => {
+            no.add(String(body.reasoning_effort));
+            const next = EFFORTS.find((x) => !no.has(x));
+            if (next) body.reasoning_effort = next;
+            else delete body.reasoning_effort;
+          },
+        },
+      ],
+      () => call(fetcher, `${base}/chat/completions`, { method: "POST", headers, body: JSON.stringify(body) }),
+    );
     const d = data as { choices?: { message?: { content?: string } }[] };
     return d.choices?.[0]?.message?.content ?? "";
   }
@@ -239,11 +292,34 @@ export async function chat(engine: EngineId, c: EngineConfig, m: Chat, fetcher: 
     if (m.image) parts.unshift({ inline_data: { mime_type: m.image.mime, data: m.image.data } });
     const generationConfig: Record<string, unknown> = { temperature: m.temperature };
     if (m.json) generationConfig.responseMimeType = "application/json";
-    const data = (await call(fetcher, `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(c.gemini.model)}:generateContent`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": c.gemini.key },
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: m.system }] }, contents: [{ role: "user", parts }], generationConfig }),
-    })) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+    // Gemini 2.5 Flash thinks unless told not to; Gemini 3 is asked for its lowest level.
+    const no = refusedBy(`gemini ${c.gemini.model}`);
+    if (/^gemini-2\.5-flash/.test(c.gemini.model) && !no.has("thinkingBudget")) generationConfig.thinkingConfig = { thinkingBudget: 0 };
+    else if (/^gemini-([3-9]|\d\d)/.test(c.gemini.model)) {
+      const level = LEVELS.find((x) => !no.has(x));
+      if (level) generationConfig.thinkingConfig = { thinkingLevel: level };
+    }
+    const data = (await withFallbacks(
+      [
+        {
+          has: () => !!generationConfig.thinkingConfig,
+          words: /thinking/i,
+          drop: () => {
+            const level = (generationConfig.thinkingConfig as { thinkingLevel?: string }).thinkingLevel;
+            no.add(level ?? "thinkingBudget");
+            const next = level ? LEVELS.find((x) => !no.has(x)) : undefined;
+            if (next) generationConfig.thinkingConfig = { thinkingLevel: next };
+            else delete generationConfig.thinkingConfig;
+          },
+        },
+      ],
+      () =>
+        call(fetcher, `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(c.gemini.model)}:generateContent`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": c.gemini.key },
+          body: JSON.stringify({ systemInstruction: { parts: [{ text: m.system }] }, contents: [{ role: "user", parts }], generationConfig }),
+        }),
+    )) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
     return (data.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("");
   }
   throw new EngineError("setup", engine);
@@ -361,6 +437,25 @@ async function ai(engine: EngineId, s: Settings, job: Job, fetcher: Fetch): Prom
 
 // ---------------------------------------------------------------------------------------------------------
 
+/**
+ * At most `n` requests to one AI service at once, across every job: a page sends each batch as its own job, to
+ * show each as it arrives, and this keeps them (and selections, subtitles…) within the concurrency setting.
+ */
+const lanes = new Map<string, { busy: number; waiting: (() => void)[] }>();
+async function oneAtATime<T>(key: string, n: number, run: () => Promise<T>): Promise<T> {
+  let lane = lanes.get(key);
+  if (!lane) lanes.set(key, (lane = { busy: 0, waiting: [] }));
+  const l = lane;
+  while (l.busy >= Math.max(1, n)) await new Promise<void>((go) => l.waiting.push(go));
+  l.busy++;
+  try {
+    return await run();
+  } finally {
+    l.busy--;
+    l.waiting.shift()?.();
+  }
+}
+
 /** Translates a job with a service, splitting it into as many requests as the service needs. */
 export async function translate(engine: EngineId, s: Settings, job: Job, fetcher: Fetch): Promise<string[]> {
   const problem = ready(engine, s.config);
@@ -386,7 +481,7 @@ export async function translate(engine: EngineId, s: Settings, job: Job, fetcher
       if (engine === "google") results[g] = await google(texts, job.from, job.to, job.html, fetcher);
       else if (engine === "microsoft") results[g] = await microsoft(texts, job.from, job.to, job.html, s.config.microsoft, fetcher);
       else if (engine === "deepl") results[g] = await deepl(texts, job.from, job.to, job.html, s.config.deepl, fetcher);
-      else results[g] = await ai(engine, s, sub, fetcher);
+      else results[g] = await oneAtATime(engine, s.ai.concurrency, () => ai(engine, s, sub, fetcher));
     }
   });
   await Promise.all(workers);

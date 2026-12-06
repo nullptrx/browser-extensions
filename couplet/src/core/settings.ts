@@ -243,7 +243,7 @@ export function defaultSettings(browserLanguages: readonly string[] = ["en"]): S
       claude: { key: "", model: "claude-haiku-5-5", baseUrl: "" },
       gemini: { key: "", model: "gemini-2.5-flash" },
     },
-    ai: { systemPrompt: "", expert: AUTO_EXPERT, temperature: 0.2, batchItems: 20, batchChars: 2400, concurrency: 3, pageContext: true },
+    ai: { systemPrompt: "", expert: AUTO_EXPERT, temperature: 0.2, batchItems: 10, batchChars: 1600, concurrency: 6, pageContext: true },
     experts: [],
     mode: "bilingual",
     style: "plain",
@@ -358,9 +358,14 @@ export function normalise(raw: unknown, browserLanguages: readonly string[] = ["
       systemPrompt: str(ai.systemPrompt),
       expert,
       temperature: num(ai.temperature, d.ai.temperature, 0, 2),
-      batchItems: Math.round(num(ai.batchItems, d.ai.batchItems, 1, 100)),
-      batchChars: Math.round(num(ai.batchChars, d.ai.batchChars, 200, 20000)),
-      concurrency: Math.round(num(ai.concurrency, d.ai.concurrency, 1, 10)),
+      // The first defaults (20 / 2400 / 3) made pages slow; settings still at exactly those move to the new ones.
+      ...(ai.batchItems === 20 && ai.batchChars === 2400 && ai.concurrency === 3
+        ? { batchItems: d.ai.batchItems, batchChars: d.ai.batchChars, concurrency: d.ai.concurrency }
+        : {
+            batchItems: Math.round(num(ai.batchItems, d.ai.batchItems, 1, 100)),
+            batchChars: Math.round(num(ai.batchChars, d.ai.batchChars, 200, 20000)),
+            concurrency: Math.round(num(ai.concurrency, d.ai.concurrency, 1, 10)),
+          }),
       pageContext: bool(ai.pageContext, d.ai.pageContext),
     },
     experts,
