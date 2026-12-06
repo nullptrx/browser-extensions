@@ -99,7 +99,7 @@ const articlePage = (i) => `<!doctype html><html lang="${htmlLang[i]}"><head><me
   header div,article{max-width:720px;margin:0 auto;padding:0 24px} header span{color:#b5562b}
   article{padding-top:36px} h1{font-size:40px;line-height:1.2;margin:0 0 6px} .by{font:14px -apple-system,"Segoe UI",sans-serif;color:#86868b;margin-bottom:28px}
   h2{font-size:26px;margin:34px 0 8px}
-</style></head><body><header><div><span>●</span> Crumb &amp; Crust</div></header><article>
+</style></head><body><header><div translate="no"><span>●</span> Crumb &amp; Crust</div></header><article>
 ${ARTICLE.map(([tag, ...t], k) => `<${tag}>${esc(t[i])}</${tag}>${k === 0 ? `<div class="by">${["6 min read", "阅读约 6 分钟", "6 min de lecture"][i]}</div>` : ""}`).join("\n")}
 </article></body></html>`;
 
@@ -251,7 +251,7 @@ for (const lang of ["en", "zh"]) {
   const t = words[lang];
   const { src, target, ui } = SETUP[lang];
   const engines = { page: "openai", selection: "openai", input: "openai", subtitles: "openai", documents: "openai", images: "openai" };
-  const settings = { target, ui, style: "plain", engines, config: { openai: { preset: "deepseek", baseUrl: `${ORIGIN}/v1`, key: "sk-demo", model: "deepseek-chat" } }, ball: { enabled: false } };
+  const settings = { target, ui, style: "plain", engines, config: { openai: { preset: "deepseek", baseUrl: `${ORIGIN}/v1`, key: "sk-demo", model: "deepseek-chat" } }, ball: { enabled: false }, subtitles: { mode: "bilingual", size: 90 } };
   await x(`chrome.storage.local.clear().then(() => chrome.storage.local.set({ settings: ${JSON.stringify(settings)} }))`);
   await x(`chrome.runtime.sendMessage({ type: "clearCache" })`);
   await sleep(600);

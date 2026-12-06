@@ -26,11 +26,11 @@ WEB PAGES
 
 HOVER, SELECT, TYPE
 • Hold Shift over a paragraph to translate just that one.
-• Select text for a bubble with the translation, a dictionary entry for single words, read-aloud and copy.
+• Select text for a bubble with the translation, a dictionary entry for single words, copy, and read-aloud in the best voice on your computer.
 • Tap space three times in any text box to replace what you wrote with its translation. Start with /ja (or any language code) to choose the language; undo brings the original back.
 
 VIDEO AND PICTURES
-• Bilingual subtitles for YouTube captions and any video with subtitle tracks. Save YouTube captions as an SRT file.
+• Bilingual subtitles for YouTube captions and any video with subtitle tracks: translation alone or both lines, in your own font, colour, background and size, or matching the video's own captions. Save YouTube captions as an SRT file.
 • Translate the text inside pictures with an AI model that can read images; the translation is drawn over the original.
 
 DOCUMENTS
@@ -39,7 +39,8 @@ DOCUMENTS
 
 TRANSLATION SERVICES
 • No key needed: Google Translate, and the translator built into Chrome (on your device).
-• With your own key: OpenAI and any OpenAI-compatible service (DeepSeek, OpenRouter, Groq, Kimi, Qwen, Zhipu, SiliconFlow, xAI, or Ollama and LM Studio on your own computer), Claude, Gemini, DeepL and Microsoft Translator.
+• With your own key: OpenAI and any OpenAI-compatible service (DeepSeek, OpenRouter, Groq, Kimi, Qwen, Zhipu, SiliconFlow, xAI, or Ollama and LM Studio on your own computer), Claude and Claude-compatible services, Gemini, DeepL and Microsoft Translator.
+• Tune each AI service on its own: requests per second, how many at once, batch size, temperature, and extra fields for the request.
 • Pick a different service for pages, selection, typing, subtitles, documents and pictures, and give a site its own.
 • For AI: experts for tech docs, papers, news, fiction, law, medicine and more, picked by site or written by you, and styles for idiomatic, plain or spoken translations; a glossary of terms; and a privacy mode that hides e-mail addresses, phone numbers and card numbers before sending.
 
@@ -63,11 +64,11 @@ Couplet 把网页每一段的译文放在原文正下方，一边读原文一边
 
 悬停、划词、输入框
 • 鼠标停在段落上按一下 Shift，只翻这一段。
-• 选中文字弹出译文，单个词还有词典释义，可以朗读、复制。
+• 选中文字弹出译文，单个词还有词典释义，可以复制，也可以朗读（自动挑这台电脑上最好听的声音）。
 • 在任何输入框里连按三下空格，把写好的内容换成译文。开头写 /ja（或其他语言代码）指定语言，撤销就能换回原文。
 
 视频和图片
-• YouTube 字幕和带字幕轨的视频显示双语字幕，YouTube 字幕还能存成 SRT 文件。
+• YouTube 字幕和带字幕轨的视频显示双语字幕：可以只看译文，也可以上下两行对照；字体、颜色、背景、大小自己挑，或者跟视频原来的字幕保持一样。YouTube 字幕还能存成 SRT 文件。
 • 用能看图的 AI 识别图片里的文字，译文直接盖在原文位置上。
 
 文档翻译
@@ -76,7 +77,8 @@ Couplet 把网页每一段的译文放在原文正下方，一边读原文一边
 
 翻译服务
 • 不用密钥：谷歌翻译，以及 Chrome 自带的本机翻译。
-• 填自己的密钥：OpenAI 及所有兼容 OpenAI 接口的服务（DeepSeek、OpenRouter、Groq、Kimi、通义千问、智谱、硅基流动、xAI，或者自己电脑上的 Ollama、LM Studio）、Claude、Gemini、DeepL、微软翻译。
+• 填自己的密钥：OpenAI 及所有兼容 OpenAI 接口的服务（DeepSeek、OpenRouter、Groq、Kimi、通义千问、智谱、硅基流动、xAI，或者自己电脑上的 Ollama、LM Studio）、Claude 及兼容 Claude 接口的服务、Gemini、DeepL、微软翻译。
+• 每个 AI 服务可以单独调：每秒几次请求、同时发几个、一次翻多少段、温度，以及请求里额外带的字段。
 • 网页、划词、输入框、字幕、文档、图片可以各用各的服务，某个网站也可以单独指定。
 • 用 AI 时有技术文档、论文、新闻、小说、法律、医学等专家，按网站自动挑，也可以自己写；想要意译、通俗或口语的译文，也各有一位；还能设术语表；隐私模式会在发送前隐去邮箱、电话、卡号。
 
