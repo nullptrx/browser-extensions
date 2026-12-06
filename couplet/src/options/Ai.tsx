@@ -205,22 +205,12 @@ export function Ai({ s, save, t }: PageProps) {
               <Tick on={s.ai.pageContext} />
               {t.pageContext}
             </button>
-            <Num label={t.temperature} v={s.ai.temperature} min={0} max={2} step={0.1} on={(temperature) => setAi({ temperature })} />
-            <Num label={t.batchItems} v={s.ai.batchItems} min={1} max={100} step={1} on={(batchItems) => setAi({ batchItems })} />
-            <Num label={t.batchChars} v={s.ai.batchChars} min={200} max={20000} step={100} on={(batchChars) => setAi({ batchChars })} />
-            <Num label={t.concurrency} v={s.ai.concurrency} min={1} max={10} step={1} on={(concurrency) => setAi({ concurrency })} />
           </div>
         </Expander>
       </section>
     </>
   );
 }
-
-const Num = ({ label, v, min, max, step, on }: { label: string; v: number; min: number; max: number; step: number; on: (v: number) => void }) => (
-  <Row label={label}>
-    <input type="number" className={`${input} h-6 w-[96px] py-0 text-[13px]`} value={v} min={min} max={max} step={step} onChange={(e) => on(Number(e.target.value))} aria-label={label} />
-  </Row>
-);
 
 /** A list row that opens to show more below it. */
 export function Expander({ id, open, toggle, label, note, side, children }: { id: string; open: string | null; toggle: (id: string) => void; label: ReactNode; note?: ReactNode; side?: ReactNode; children: ReactNode }) {

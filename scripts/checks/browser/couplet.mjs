@@ -162,7 +162,7 @@ function handle(q, r) {
     q.on("data", (d) => (body += d));
     q.on("end", () => {
       const b = JSON.parse(body);
-      calls.push({ kind: "claude", key: q.headers["x-api-key"], auth: q.headers.authorization, model: b.model });
+      calls.push({ kind: "claude", key: q.headers["x-api-key"], auth: q.headers.authorization, model: b.model, top_p: b.top_p });
       const text = ai({ messages: [{ role: "system", content: b.system }, ...b.messages] });
       r.writeHead(200, { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" }).end(JSON.stringify({ content: [{ type: "text", text }] }));
     });
@@ -273,7 +273,9 @@ const x = (expr) => ev(c, opt.s, expr);
 const settings = (patch) =>
   x(`chrome.storage.local.get("settings").then(({ settings: s }) => chrome.storage.local.set({ settings: Object.assign(s ?? {}, ${JSON.stringify(patch)}) }))`);
 await x(`chrome.storage.local.set({ settings: { target: "zh-CN", ui: "en" } })`);
-const mock = { openai: { preset: "custom", baseUrl: `${ORIGIN}/v1`, key: "test-key", model: "mock" } };
+// A local address gets a local server's settings (two requests at once); these checks are about layout, so the mock
+// answers in the batches and at the pace of the earlier defaults.
+const mock = { openai: { preset: "custom", baseUrl: `${ORIGIN}/v1`, key: "test-key", model: "mock", tuning: { rps: 50, concurrency: 6, items: 10, chars: 1600 } } };
 // The rest of this part checks the main-content-only option, so turn it on.
 await settings({ mainOnly: true, engines: { page: "openai", selection: "openai", input: "openai", subtitles: "openai", documents: "openai", images: "openai" }, config: mock });
 const toTab = (urlPart, msg) => x(`chrome.tabs.query({}).then(ts => chrome.tabs.sendMessage(ts.find(t => (t.url ?? t.pendingUrl ?? "").includes(${JSON.stringify(urlPart)})).id, ${JSON.stringify(msg)}))`);
@@ -311,7 +313,8 @@ const cont = await q("[document.querySelector('#cont1 couplet-t')?.textContent, 
 check(cont[0] === "【译】A block inside a contents section." && cont[1] === "【译】Another block inside the same section." && cont[2] === 0, "blocks inside a display:contents section are translated one by one", cont);
 const btn = await q("[!!document.querySelector('#btn > couplet-t'), document.querySelectorAll('#btnrow > couplet-t').length]");
 check(btn[0] && btn[1] === 0, "a button on its own is translated inside the button, not copied", btn);
-check(calls.some((cl) => cl.user.includes("notranslate>the full date text</code>")), "an element that draws its own shadow DOM is copied, not translated", null);
+await until(() => q("document.querySelector('#rt couplet-t:not(.couplet-wait)') !== null"));
+check(calls.some((cl) => cl.user.includes("notranslate>the full date text</code>")), "an element that draws its own shadow DOM is copied, not translated", calls.map((cl) => cl.user).find((u) => u.includes("full date")) ?? await q("document.querySelector('#rt').innerHTML"));
 check(await q("document.querySelector('#author couplet-t')?.textContent") === "【译】Author name", "a button's text is translated inside the button", await q("document.querySelector('#btnp').innerHTML"));
 const btnPad = await q("getComputedStyle(document.querySelector('#btn')).paddingLeft");
 const sentBatch = calls.find((cl) => cl.user.includes("JSON array"));
@@ -642,7 +645,33 @@ const claudeTested = await until(() => x("[...document.querySelectorAll('[data-r
 const claudeCall = calls.find((cl) => cl.kind === "claude");
 check(claudeTested.startsWith("Works: “【译】Hello, world.") && claudeCall?.key === "claude-key" && claudeCall.model === "compat-model", "options: testing a Claude-compatible service", { claudeTested, claudeCall });
 await shot(opt.s, "couplet-options-claude-compatible");
-await x(`chrome.storage.local.get("settings").then(({ settings: s }) => { s.config.claude = { key: "", model: "claude-haiku-5-5", baseUrl: "" }; return chrome.storage.local.set({ settings: s }); })`);
+await x(`chrome.storage.local.get("settings").then(({ settings: s }) => { s.config.claude = { ...s.config.claude, key: "", model: "claude-haiku-5-5", baseUrl: "" }; return chrome.storage.local.set({ settings: s }); })`);
+// "Add Claude-compatible service": a row of its own, "Claude 1", filled in and tested like the others.
+await x(`window.__set = (el, v) => { Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value").set.call(el, v); el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new FocusEvent("focusout", { bubbles: true })); }`);
+await x("[...document.querySelectorAll('button')].find(b => b.textContent.includes('Add Claude-compatible service')).click()");
+await until(() => x("!!document.querySelector('[data-service=\"openai:claude1\"][aria-expanded=true]')"));
+await x(`__set(document.querySelector('input[aria-label="API address"]'), "${ORIGIN}/anthropic"); __set(document.querySelector('input[aria-label="API key"]'), "own-claude-key")`);
+await sleep(200);
+const ownRow = await x("document.querySelector('[data-service=\"openai:claude1\"]').innerText");
+check(ownRow.includes("Claude 1") && ownRow.includes("Claude-compatible") && ownRow.includes("127.0.0.1"), "options: an added Claude-compatible service is named Claude 1 and tagged", ownRow);
+// Its advanced settings: speed, batches and a request body of its own, saved on the service.
+await x("[...document.querySelectorAll('button')].find(b => b.textContent.startsWith('Advanced')).click()");
+await sleep(200);
+await x(`__set(document.querySelector('input[aria-label="Requests a second"]'), "3"); __set(document.querySelector('input[aria-label="Paragraphs per request"]'), "500")`);
+await x(`__set(document.querySelector('textarea[aria-label="Request body"]'), "{ top_p: 1 }")`);
+const badBody = await until(() => x("document.body.innerText.includes(\"This isn't valid JSON\")"));
+check(badBody, "options: a request body that isn't JSON says so", badBody);
+await x(`__set(document.querySelector('textarea[aria-label="Request body"]'), '{ "top_p": 0.5 }')`);
+const tune = await until(() => x(`chrome.storage.local.get("settings").then(r => { const o = r.settings.config.openai.find(o => o.id === "claude1"); return o?.tuning.body.includes("0.5") && o; })`));
+check(tune?.api === "anthropic" && tune.tuning.rps === 3 && tune.tuning.items === 100 && tune.tuning.concurrency === 20 && tune.key === "own-claude-key", "options: advanced settings save on the service, kept in range", tune);
+await shot(opt.s, "couplet-options-advanced");
+const callsBefore = calls.length;
+await x("[...document.querySelectorAll('button')].find(b => b.textContent === 'Test').click()");
+const ownTested = await until(() => x("[...document.querySelectorAll('[data-result]')].map(e => e.textContent).find(t => t.startsWith('Works')) ?? ''"));
+const ownCall = calls.slice(callsBefore).find((cl) => cl.kind === "claude");
+check(ownTested.startsWith("Works") && ownCall?.key === "own-claude-key" && ownCall.top_p === 0.5, "options: testing it sends the Anthropic format with its own request body", { ownTested, ownCall });
+await x("[...document.querySelectorAll('button')].find(b => b.textContent === 'Remove').click()");
+check(await until(() => x(`chrome.storage.local.get("settings").then(r => !r.settings.config.openai.some(o => o.id === "claude1"))`)), "options: removing it", null);
 // Logos: OpenAI's own preset, and a custom service at a known provider's address, show that provider's mark.
 await x(`chrome.storage.local.get("settings").then(({ settings: s }) => { s.config.openai.push({ id: "o2", name: "OpenAI", preset: "openai", baseUrl: "https://api.openai.com/v1", key: "", model: "gpt-5-mini" }, { id: "d2", name: "My DeepSeek", preset: "custom", baseUrl: "https://api.deepseek.com/v1", key: "", model: "deepseek-chat" }); return chrome.storage.local.set({ settings: s }); })`);
 const logos = await until(() => x(`["openai:o2", "openai:d2"].map((id) => document.querySelector('[data-service="' + id + '"] .svc img')?.src ?? "").map((src) => (/OpenAI/.test(decodeURIComponent(src)) ? "openai" : src.split("/").pop())).join()`));

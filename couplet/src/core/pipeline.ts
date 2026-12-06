@@ -3,7 +3,7 @@
  * (for machine translation) glossary terms become placeholders, and come back as the original details and
  * the wanted wording. Also the cache key, which changes whenever anything that affects the result does.
  */
-import { isAi, openAiService, type EngineId, type Settings } from "./settings";
+import { isAi, openAiService, tuningOf, type EngineId, type Settings } from "./settings";
 import { hash, maskPrivate, maskTerms, termsIn, unmask, type Term } from "./text";
 
 export interface Prepared {
@@ -46,7 +46,7 @@ export function settingsKey(s: Settings, engine: EngineId, expert = ""): string 
   const c = s.config;
   const oa = openAiService(c, engine);
   const model = oa ? `${oa.baseUrl}|${oa.model}` : engine === "claude" ? c.claude.model : engine === "gemini" ? c.gemini.model : engine === "deepl" ? c.deepl.formality : "";
-  const ai = isAi(engine) ? `${s.ai.systemPrompt}|${expert}|${s.ai.pageContext}` : "";
+  const ai = isAi(engine) ? `${s.ai.systemPrompt}|${expert}|${s.ai.pageContext}|${tuningOf(c, engine).body}|${tuningOf(c, engine).temperature}` : "";
   const gl = isAi(engine) || s.glossaryForMachine ? JSON.stringify(s.glossary) : "";
   return hash(`${engine}|${model}|${ai}|${gl}|${s.privacy}`);
 }

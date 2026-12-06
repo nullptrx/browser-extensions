@@ -6,7 +6,7 @@ import {
   batches, detectedIsTarget, fill, hash, inTarget, maskPrivate, maskTerms, splitLong, termsIn, unmask, worthTranslating,
 } from "../../couplet/src/core/text.ts";
 import { defaultTarget, findLanguage, languages, sameLanguage } from "../../couplet/src/core/languages.ts";
-import { addExclusion, autoTranslate, defaultSettings, featureEngine, matchesSite, modeFor, normalise, removeExclusion, rulesFor, rulesJson, withoutEngine, type Settings } from "../../couplet/src/core/settings.ts";
+import { addExclusion, autoTranslate, DEFAULT_TUNING, defaultSettings, featureEngine, LOCAL_TUNING, matchesSite, modeFor, normalise, removeExclusion, rulesFor, rulesJson, withoutEngine, type OpenAiService, type Settings } from "../../couplet/src/core/settings.ts";
 import { autoExpert, BUILT_IN_EXPERTS, expertFor } from "../../couplet/src/core/experts.ts";
 import { BUILT_IN_EXPERT_IDS } from "../../couplet/src/core/settings.ts";
 import { strings } from "../../couplet/src/strings.ts";
@@ -143,8 +143,7 @@ eq(new Set(languages.map((l) => l.code)).size, languages.length, "codes are uniq
   eq(normalise({ engine: "babel" }).engine, "google");
   const gone = withoutEngine({ ...d0, engine: "openai:x", engines: { ...d0.engines, input: "openai:x", page: "deepl" }, serviceSites: { "a.com": "openai:x", "b.com": "deepl" } }, "openai:x");
   eq([gone.engine, gone.engines.input, gone.engines.page, gone.serviceSites], ["google", "default", "deepl", { "b.com": "deepl" }], "a removed service: its uses follow the default again");
-  eq(bad.ai.temperature, 2);
-  eq(bad.ai.batchItems, 1);
+  eq([bad.config.claude.tuning.temperature, bad.config.claude.tuning.items], [2, 1], "old AI numbers carry over, kept in range");
   eq(bad.color, "#2f7cf6");
   eq(bad.glossary, [{ source: " A ", target: "b" }, { source: "", target: "x" }], "kept as typed; blank rows never match");
   eq(termsIn("an A here", bad.glossary).length, 1);
@@ -294,7 +293,15 @@ function fake(reply: (r: Seen) => { status?: number; json: unknown }): { fetch: 
   };
   return { fetch: f, seen };
 }
-const base = (): Settings => defaultSettings(["zh-CN"]);
+// Requests go out quickly here; the pacing itself has its own check.
+const fast = { ...DEFAULT_TUNING, rps: 100 };
+const base = (): Settings => {
+  const s = defaultSettings(["zh-CN"]);
+  s.config.claude.tuning = { ...fast };
+  s.config.gemini.tuning = { ...fast };
+  return s;
+};
+const svc = (x: Omit<OpenAiService, "api" | "tuning"> & Partial<OpenAiService>): OpenAiService => ({ api: "openai", tuning: { ...fast }, ...x });
 const job = (texts: string[], html = false) => ({ texts, from: "auto", to: "zh-CN", html, kind: "page" as const, title: "A page" });
 
 {
@@ -358,7 +365,7 @@ const job = (texts: string[], html = false) => ({ texts, from: "auto", to: "zh-C
 {
   // OpenAI-compatible: a JSON array in, a JSON array out; a bad reply falls back to one at a time.
   const s = base();
-  s.config.openai = [{ id: "deepseek", name: "DeepSeek", preset: "deepseek", baseUrl: "https://api.deepseek.com/v1/", key: "sk", model: "deepseek-chat" }];
+  s.config.openai = [svc({ id: "deepseek", name: "DeepSeek", preset: "deepseek", baseUrl: "https://api.deepseek.com/v1/", key: "sk", model: "deepseek-chat" })];
   s.glossary = [{ source: "Couplet", target: "Couplet" }];
   const o = fake((r) => {
     const b = JSON.parse(r.body);
@@ -371,7 +378,7 @@ const job = (texts: string[], html = false) => ({ texts, from: "auto", to: "zh-C
   eq(o.seen[0].headers.Authorization, "Bearer sk");
   const body = JSON.parse(o.seen[0].body);
   eq(body.model, "deepseek-chat");
-  eq(body.temperature, 0.2);
+  eq(body.temperature, 0, "temperature 0 by default, as steady as the model gets");
   ok(body.messages[0].content.includes("Chinese (Simplified)") && body.messages[0].content.includes("one → 壹") && body.messages[0].content.includes("“A page”"), body.messages[0].content);
   eq(await translate(OA, s, job(["solo"]), o.fetch), ["AI:solo"], "one text: plain reply, quotes removed");
   const merged = fake((r) => {
@@ -381,7 +388,7 @@ const job = (texts: string[], html = false) => ({ texts, from: "auto", to: "zh-C
   eq(await translate(OA, s, job(["a", "b"]), merged.fetch), ["T(a)", "T(b)"], "wrong count: one at a time");
   eq(merged.seen.length, 3);
   // A model that only gets small batches right: halves, side by side, until they come back whole.
-  s.ai.batchItems = 20;
+  s.config.openai[0].tuning.items = 20;
   const small = fake((r) => {
     const user: string = JSON.parse(r.body).messages[1].content;
     const arr: string[] = JSON.parse(user.slice(user.indexOf("[")));
@@ -389,7 +396,7 @@ const job = (texts: string[], html = false) => ({ texts, from: "auto", to: "zh-C
   });
   eq(await translate(OA, s, job(["1", "2", "3", "4", "5", "6", "7", "8"]), small.fetch), ["T(1)", "T(2)", "T(3)", "T(4)", "T(5)", "T(6)", "T(7)", "T(8)"], "halved until it fits");
   eq(small.seen.length, 7, "8 → 4 + 4 → 2 + 2 + 2 + 2");
-  s.ai.batchItems = 2;
+  s.config.openai[0].tuning.items = 2;
   const counted = fake((r) => {
     const user: string = JSON.parse(r.body).messages[1].content;
     const arr = JSON.parse(user.slice(user.indexOf("[")));
@@ -419,7 +426,7 @@ const job = (texts: string[], html = false) => ({ texts, from: "auto", to: "zh-C
   }
   // No more requests to one service at once than the concurrency setting, however many jobs ask.
   s.config.openai[0].model = "some-model";
-  s.ai.concurrency = 2;
+  s.config.openai[0].tuning.concurrency = 2;
   let now = 0, most = 0;
   const slow: Fetch = async (_url, init) => {
     now++;
@@ -431,7 +438,7 @@ const job = (texts: string[], html = false) => ({ texts, from: "auto", to: "zh-C
   };
   eq(await Promise.all(["a", "b", "c", "d", "e"].map((x) => translate(OA, s, job([x]), slow))), [["T(a)"], ["T(b)"], ["T(c)"], ["T(d)"], ["T(e)"]]);
   eq(most, 2, "concurrency holds across jobs");
-  s.ai.concurrency = 3;
+  s.config.openai[0].tuning.concurrency = 3;
   s.config.openai[0].model = "some-model";
   let tries = 0;
   const noTemp = fake((r) => {
@@ -440,7 +447,7 @@ const job = (texts: string[], html = false) => ({ texts, from: "auto", to: "zh-C
   });
   eq(await translate(OA, s, job(["x"]), noTemp.fetch), ["ok"]);
   eq(tries, 2, "retried without temperature");
-  s.config.openai = [{ id: "deepseek", name: "Ollama", preset: "ollama", baseUrl: "http://localhost:11434/v1", key: "", model: "qwen2.5:7b" }];
+  s.config.openai = [svc({ id: "deepseek", name: "Ollama", preset: "ollama", baseUrl: "http://localhost:11434/v1", key: "", model: "qwen2.5:7b" })];
   eq(ready(OA, s.config), null, "local servers need no key");
   s.config.openai[0].baseUrl = "https://api.openai.com/v1";
   eq(ready(OA, s.config)?.message, "openai.key");
@@ -468,8 +475,61 @@ const job = (texts: string[], html = false) => ({ texts, from: "auto", to: "zh-C
   }
   eq(normalise({ config: { claude: { key: "k", baseUrl: " https://api.example.cn/anthropic " } } }).config.claude.baseUrl, "https://api.example.cn/anthropic");
   eq(normalise({ config: { claude: { key: "k" } } }).config.claude.baseUrl, "", "old settings keep Anthropic");
-  eq(normalise({ ai: { batchItems: 20, batchChars: 2400, concurrency: 3 } }).ai, { ...normalise({}).ai, batchItems: 10, batchChars: 1600, concurrency: 6 }, "the first defaults move to the faster ones");
-  eq(normalise({ ai: { batchItems: 20, batchChars: 2400, concurrency: 2 } }).ai.batchItems, 20, "chosen numbers stay");
+  // The one AI setting for every service becomes each service's own; the old defaults give way to the new ones.
+  const was = (ai: object, config: object = {}) => normalise({ ai, config }).config;
+  eq(was({ batchItems: 20, batchChars: 2400, concurrency: 3, temperature: 0.2 }).claude.tuning, DEFAULT_TUNING, "old defaults: the new ones");
+  eq(was({ batchItems: 10, batchChars: 1600, concurrency: 6 }).gemini.tuning, DEFAULT_TUNING);
+  eq(was({ batchItems: 20, batchChars: 2400, concurrency: 2, temperature: 0.5 }).claude.tuning, { ...DEFAULT_TUNING, items: 20, chars: 2400, concurrency: 2, temperature: 0.5 }, "chosen numbers stay");
+  const oa = was({ batchItems: 8, batchChars: 3000, concurrency: 4 }, { openai: [{ id: "a", baseUrl: "https://x.com/v1", key: "k" }, { id: "b", baseUrl: "http://localhost:11434/v1" }] }).openai;
+  eq([oa[0].tuning.items, oa[0].tuning.concurrency, oa[0].api, oa[1].tuning], [8, 4, "openai", { ...LOCAL_TUNING, items: 8, chars: 3000, concurrency: 4 }]);
+  eq(was({}, { openai: [{ id: "b", baseUrl: "http://localhost:11434/v1" }] }).openai[0].tuning, LOCAL_TUNING, "a local server: fewer at once");
+  eq("batchItems" in normalise({ ai: { batchItems: 9 } }).ai, false, "the old setting is gone");
+}
+{
+  // Each AI service's own request body: its fields go over Couplet's, nested ones merged, null ones taken out.
+  const s = base();
+  s.config.openai = [svc({ id: "m", name: "M", preset: "custom", baseUrl: "https://x.com/v1", key: "k", model: "gpt-5-mini" })];
+  const o = fake((r) => ({ json: { choices: [{ message: { content: `T(${JSON.parse(r.body).messages[1].content})` } }] } }));
+  s.config.openai[0].tuning.body = '{ "reasoning_effort": null, "temperature": 0.7, "top_p": 0.9, "extra": { "a": 1 } }';
+  await translate("openai:m", s, job(["x"]), o.fetch);
+  const b = JSON.parse(o.seen[0].body);
+  eq([b.reasoning_effort, b.temperature, b.top_p, b.extra, b.model], [undefined, 0.7, 0.9, { a: 1 }, "gpt-5-mini"]);
+  s.config.openai[0].tuning.body = "{ not json";
+  await translate("openai:m", s, job(["y"]), o.fetch);
+  eq(JSON.parse(o.seen[1].body).reasoning_effort, "none", "a body that isn't JSON is left out");
+  ok(settingsKey(s, "openai:m", "e") !== settingsKey({ ...s, config: { ...s.config, openai: [{ ...s.config.openai[0], tuning: { ...fast, body: "{}" } }] } }, "openai:m", "e"), "a new body isn't served old translations");
+  s.config.gemini = { key: "g", model: "gemini-2.5-flash", tuning: { ...fast, body: '{ "generationConfig": { "topK": 3 } }' } };
+  const g = fake(() => ({ json: { candidates: [{ content: { parts: [{ text: "G" }] } }] } }));
+  await translate("gemini", s, job(["x"]), g.fetch);
+  eq(JSON.parse(g.seen[0].body).generationConfig, { temperature: 0, thinkingConfig: { thinkingBudget: 0 }, topK: 3 }, "nested fields merged");
+
+  // At most so many requests a second to one service.
+  s.config.openai[0].tuning = { ...DEFAULT_TUNING, rps: 20 };
+  s.config.openai[0].model = "deepseek-chat";
+  const at: number[] = [];
+  const timed: Fetch = async (_u, init) => {
+    at.push(Date.now());
+    return new Response(JSON.stringify({ choices: [{ message: { content: `T(${JSON.parse(String(init?.body)).messages[1].content})` } }] }));
+  };
+  await Promise.all(["a", "b", "c", "d"].map((x) => translate("openai:m", s, job([x]), timed)));
+  ok(at[3] - at[0] >= 140, `4 requests at 20 a second take 150 ms: ${at[3] - at[0]}`);
+
+  // A Claude-compatible service of the user's own: the Anthropic format at its address, with its own settings.
+  s.config.openai = [svc({ id: "claude1", name: "Claude 1", api: "anthropic", preset: "custom", baseUrl: "https://api.example.cn/anthropic/", key: "ck", model: "kimi-k2" })];
+  s.config.openai[0].tuning.items = 2;
+  const c = fake((r) => {
+    const m: string = JSON.parse(r.body).messages[0].content;
+    return { json: { content: [{ type: "text", text: m.includes("JSON array") ? JSON.stringify(JSON.parse(m.slice(m.indexOf("["))).map((t: string) => `C:${t}`)) : `C:${m}` }] } };
+  });
+  eq(await translate("openai:claude1", s, job(["a", "b", "c"]), c.fetch), ["C:a", "C:b", "C:c"]);
+  eq(c.seen.map((r) => r.url), ["https://api.example.cn/anthropic/v1/messages", "https://api.example.cn/anthropic/v1/messages"], "two paragraphs a request");
+  eq([c.seen[0].headers["x-api-key"], JSON.parse(c.seen[0].body).model], ["ck", "kimi-k2"]);
+  s.config.openai[0].key = "";
+  eq(ready("openai:claude1", s.config)?.message, "openai.key", "it needs a key");
+  const kept = normalise({ config: { openai: [{ id: "claude1", name: "Claude 1", api: "anthropic", baseUrl: "https://api.example.cn/anthropic", key: "k", model: "m" }] } }).config.openai[0];
+  eq([kept.api, kept.preset, kept.baseUrl], ["anthropic", "custom", "https://api.example.cn/anthropic"]);
+  eq(normalise({ config: { openai: [{ id: "c", api: "anthropic" }] } }).config.openai[0].baseUrl, "https://api.anthropic.com");
+  eq(normalise({ config: { claude: { tuning: { rps: 0, concurrency: 900, items: 2.4, body: 5 } } } }).config.claude.tuning, { ...DEFAULT_TUNING, rps: 0.1, concurrency: 200, items: 2, body: "" }, "kept in range");
 }
 {
   const s = base();
@@ -500,7 +560,7 @@ const job = (texts: string[], html = false) => ({ texts, from: "auto", to: "zh-C
   const sent = JSON.parse(img.seen[0].body);
   eq(sent.contents[0].parts[0], { inline_data: { mime_type: "image/png", data: "AAAA" } });
   eq(sent.generationConfig.responseMimeType, "application/json");
-  s.config.openai = [{ id: "deepseek", name: "DeepSeek", preset: "deepseek", baseUrl: "https://api.deepseek.com/v1", key: "k", model: "deepseek-chat" }];
+  s.config.openai = [svc({ id: "deepseek", name: "DeepSeek", preset: "deepseek", baseUrl: "https://api.deepseek.com/v1", key: "k", model: "deepseek-chat" })];
   const oi = fake(() => ({ json: { choices: [{ message: { content: '{"blocks":[]}' } }] } }));
   eq(await translateImage(OA, s, { data: "BBBB", mime: "image/jpeg" }, "en", oi.fetch), []);
   eq(JSON.parse(oi.seen[0].body).messages[1].content[1], { type: "image_url", image_url: { url: "data:image/jpeg;base64,BBBB" } });
@@ -521,7 +581,7 @@ const job = (texts: string[], html = false) => ({ texts, from: "auto", to: "zh-C
 {
   // Before 1.1: one OpenAI-compatible service as an object, engines named it "openai", one "extra" box.
   const old = normalise({ engines: { page: "openai", images: "openai" }, config: { openai: { preset: "deepseek", baseUrl: "https://api.deepseek.com/v1", key: "sk", model: "deepseek-chat" } }, ai: { extra: "Be brief." } }, ["zh-CN"]);
-  eq(old.config.openai, [{ id: "deepseek", name: "DeepSeek", preset: "deepseek", baseUrl: "https://api.deepseek.com/v1", key: "sk", model: "deepseek-chat" }]);
+  eq(old.config.openai, [{ id: "deepseek", name: "DeepSeek", preset: "deepseek", baseUrl: "https://api.deepseek.com/v1", key: "sk", model: "deepseek-chat", api: "openai", tuning: DEFAULT_TUNING }]);
   eq([old.engine, old.engines.page, old.engines.images], ["openai:deepseek", "default", "default"]);
   eq(featureEngine(old, "images"), "openai:deepseek");
   eq(old.experts, [{ id: "extra", name: "我的附加说明", prompt: "Be brief." }], "the extra box becomes a custom expert");

@@ -12,17 +12,23 @@ import {
   rulesFor,
   rulesJson,
   siteKey,
+  tuningOf,
+  type AiTuning,
   type EngineId,
   type Settings,
 } from "./core/settings";
 import type { Diagnosis } from "./messages";
 import { engineName, expertName, strings } from "./strings";
 
+/** A service's own speed and batch settings, and whether it has its own request body. */
+const tuneText = (t: AiTuning) =>
+  `${t.items} paragraphs / ${t.chars} characters a request, ${t.concurrency} at once, ${t.rps} a second, temperature ${t.temperature}${t.body.trim() ? ", own request body" : ""}`;
+
 function service(s: Settings, e: EngineId): string {
   const t = strings.en;
   const o = openAiService(s.config, e);
   if (o)
-    return `${engineName(s, t, e)} (OpenAI-compatible, ${o.model || "no model"} at ${hostOf(o.baseUrl)}, key ${o.key ? "set" : "missing"})`;
+    return `${engineName(s, t, e)} (${o.api === "anthropic" ? "Claude" : "OpenAI"}-compatible, ${o.model || "no model"} at ${hostOf(o.baseUrl)}, key ${o.key ? "set" : "missing"})`;
   if (isOpenAi(e)) return `${e} (removed)`;
   if (e === "google" || e === "browser") return engineName(s, t, e);
   const c = s.config[e];
@@ -104,7 +110,7 @@ export function diagnosticsText(
   if (isAi(engine)) {
     const ex = chosenExpert(s, pageUrl);
     out.push(
-      `- Expert: ${expertName(s, t, ex)}${ex === "auto" ? ` (${autoExpert(pageUrl)})` : ""}${site && site in s.expertSites ? " (this site's own)" : ""} · own prompt: ${yes(!!s.ai.systemPrompt.trim())} · batches of ${s.ai.batchItems} / ${s.ai.batchChars} characters, ${s.ai.concurrency} at once`,
+      `- Expert: ${expertName(s, t, ex)}${ex === "auto" ? ` (${autoExpert(pageUrl)})` : ""}${site && site in s.expertSites ? " (this site's own)" : ""} · own prompt: ${yes(!!s.ai.systemPrompt.trim())} · ${tuneText(tuningOf(s.config, engine))}`,
     );
   }
   out.push(

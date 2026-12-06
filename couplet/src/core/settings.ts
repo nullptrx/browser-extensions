@@ -101,7 +101,29 @@ export const AUTO_EXPERT = "auto";
 /** The built-in experts' ids, besides "auto"; their prompts are in experts.ts. */
 export const BUILT_IN_EXPERT_IDS = ["general", "idiomatic", "plain", "spoken", "tech", "academic", "news", "fiction", "social", "legal", "medical", "finance"];
 
-/** One of the user's OpenAI-compatible services. */
+/**
+ * How Couplet talks to one AI service: what each request carries and how many go out. Each AI service has its own,
+ * because what a service allows (requests per second, batch sizes) differs from one to the next.
+ */
+export interface AiTuning {
+  /** JSON merged into every request body (a key set to null is removed); empty: only Couplet's own choices. */
+  body: string;
+  /** Requests started per second at most. */
+  rps: number;
+  /** Requests waiting for a reply at once, at most. */
+  concurrency: number;
+  /** Paragraphs and characters per request, at most. */
+  items: number;
+  chars: number;
+  temperature: number;
+}
+/** Small batches, many at once: each reply is short, so paragraphs come back quickly. */
+export const DEFAULT_TUNING: AiTuning = { body: "", rps: 5, concurrency: 20, items: 4, chars: 1200, temperature: 0 };
+/** A model on this computer works through one request at a time anyway. */
+export const LOCAL_TUNING: AiTuning = { ...DEFAULT_TUNING, rps: 10, concurrency: 2 };
+export const isLocalUrl = (url: string) => /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(url);
+
+/** One of the user's own AI services at an address they choose: OpenAI-compatible, or Claude-compatible. */
 export interface OpenAiService {
   id: string;
   /** Shown in menus: "DeepSeek", "Ollama", or whatever the user calls it. */
@@ -111,6 +133,9 @@ export interface OpenAiService {
   baseUrl: string;
   key: string;
   model: string;
+  /** The request format: OpenAI's chat completions, or Anthropic's messages. */
+  api: "openai" | "anthropic";
+  tuning: AiTuning;
 }
 
 export interface EngineConfig {
@@ -118,21 +143,19 @@ export interface EngineConfig {
   deepl: { key: string; /** Formality for languages that have it. */ formality: "default" | "more" | "less" };
   openai: OpenAiService[];
   /** baseUrl: empty for Anthropic's own API, or another service that speaks the same (Anthropic Messages) format. */
-  claude: { key: string; model: string; baseUrl: string };
-  gemini: { key: string; model: string };
+  claude: { key: string; model: string; baseUrl: string; tuning: AiTuning };
+  gemini: { key: string; model: string; tuning: AiTuning };
 }
+
+/** An AI service's tuning (machine services have none; they get the defaults, which nothing reads). */
+export const tuningOf = (c: EngineConfig, e: EngineId): AiTuning =>
+  openAiService(c, e)?.tuning ?? (e === "claude" ? c.claude.tuning : e === "gemini" ? c.gemini.tuning : DEFAULT_TUNING);
 
 export interface AiOptions {
   /** Replaces the built-in system prompt when not empty. Variables: {{to}} {{from}} {{title}} {{terms}} {{extra}} {{kind}}. */
   systemPrompt: string;
   /** The expert used unless a site has its own: "auto", a built-in one or a custom one's id. */
   expert: string;
-  temperature: number;
-  /** Paragraphs per request and characters per request. */
-  batchItems: number;
-  batchChars: number;
-  /** Requests at once. */
-  concurrency: number;
   /** Send the page title as context. */
   pageContext: boolean;
 }
@@ -240,10 +263,10 @@ export function defaultSettings(browserLanguages: readonly string[] = ["en"]): S
       microsoft: { key: "", region: "" },
       deepl: { key: "", formality: "default" },
       openai: [],
-      claude: { key: "", model: "claude-haiku-5-5", baseUrl: "" },
-      gemini: { key: "", model: "gemini-2.5-flash" },
+      claude: { key: "", model: "claude-haiku-5-5", baseUrl: "", tuning: DEFAULT_TUNING },
+      gemini: { key: "", model: "gemini-2.5-flash", tuning: DEFAULT_TUNING },
     },
-    ai: { systemPrompt: "", expert: AUTO_EXPERT, temperature: 0.2, batchItems: 10, batchChars: 1600, concurrency: 6, pageContext: true },
+    ai: { systemPrompt: "", expert: AUTO_EXPERT, pageContext: true },
     experts: [],
     mode: "bilingual",
     style: "plain",
@@ -301,7 +324,18 @@ export function normalise(raw: unknown, browserLanguages: readonly string[] = ["
   const zh = browserLanguages.some((l) => l.toLowerCase().startsWith("zh"));
 
   // OpenAI-compatible services. Before 1.1 there was one, as an object, and engines named it "openai".
-  const openai = openAiServices(config.openai, engines);
+  // Batch sizes, concurrency and temperature were once one setting for every AI service. Numbers the user chose
+  // (not one of the old defaults) become each service's starting point; the old defaults give way to the new ones.
+  const oldDefault = (i: unknown, c: unknown, n: unknown) => (i === 20 && c === 2400 && n === 3) || (i === 10 && c === 1600 && n === 6);
+  const chosen: Partial<AiTuning> = {
+    ...(typeof ai.batchItems === "number" && !oldDefault(ai.batchItems, ai.batchChars, ai.concurrency)
+      ? { items: ai.batchItems, chars: num(ai.batchChars, DEFAULT_TUNING.chars, 100, 20000), concurrency: num(ai.concurrency, DEFAULT_TUNING.concurrency, 1, 200) }
+      : {}),
+    ...(typeof ai.temperature === "number" && ai.temperature !== 0.2 ? { temperature: ai.temperature } : {}),
+  };
+  const base = tuning(chosen, DEFAULT_TUNING);
+  const local = tuning(chosen, LOCAL_TUNING);
+  const openai = openAiServices(config.openai, engines, (url) => (isLocalUrl(url) ? local : base));
   const legacyOpenAi = openai.length && !Array.isArray(config.openai) ? `openai:${openai[0].id}` : "";
   const cfg = { openai } as EngineConfig;
   const known = allEngines(cfg);
@@ -351,21 +385,12 @@ export function normalise(raw: unknown, browserLanguages: readonly string[] = ["
       microsoft: { key: str(ms.key), region: str(ms.region) },
       deepl: { key: str(dl.key), formality: pick(dl.formality, ["default", "more", "less"] as const, "default") },
       openai,
-      claude: { key: str(cl.key), model: str(cl.model, d.config.claude.model) || d.config.claude.model, baseUrl: str(cl.baseUrl).trim() },
-      gemini: { key: str(ge.key), model: str(ge.model, d.config.gemini.model) || d.config.gemini.model },
+      claude: { key: str(cl.key), model: str(cl.model, d.config.claude.model) || d.config.claude.model, baseUrl: str(cl.baseUrl).trim(), tuning: tuning(cl.tuning, base) },
+      gemini: { key: str(ge.key), model: str(ge.model, d.config.gemini.model) || d.config.gemini.model, tuning: tuning(ge.tuning, base) },
     },
     ai: {
       systemPrompt: str(ai.systemPrompt),
       expert,
-      temperature: num(ai.temperature, d.ai.temperature, 0, 2),
-      // The first defaults (20 / 2400 / 3) made pages slow; settings still at exactly those move to the new ones.
-      ...(ai.batchItems === 20 && ai.batchChars === 2400 && ai.concurrency === 3
-        ? { batchItems: d.ai.batchItems, batchChars: d.ai.batchChars, concurrency: d.ai.concurrency }
-        : {
-            batchItems: Math.round(num(ai.batchItems, d.ai.batchItems, 1, 100)),
-            batchChars: Math.round(num(ai.batchChars, d.ai.batchChars, 200, 20000)),
-            concurrency: Math.round(num(ai.concurrency, d.ai.concurrency, 1, 10)),
-          }),
       pageContext: bool(ai.pageContext, d.ai.pageContext),
     },
     experts,
@@ -420,18 +445,37 @@ export function normalise(raw: unknown, browserLanguages: readonly string[] = ["
   };
 }
 
+/** A new Claude-compatible service's address and model, until the user changes them. */
+export const CLAUDE_COMPATIBLE = { baseUrl: "https://api.anthropic.com", model: "claude-haiku-5-5" };
+
+function tuning(raw: unknown, base: AiTuning): AiTuning {
+  const t = obj(raw);
+  return {
+    body: str(t.body),
+    rps: num(t.rps, base.rps, 0.1, 100),
+    concurrency: Math.round(num(t.concurrency, base.concurrency, 1, 200)),
+    items: Math.round(num(t.items, base.items, 1, 100)),
+    chars: Math.round(num(t.chars, base.chars, 100, 20000)),
+    temperature: num(t.temperature, base.temperature, 0, 2),
+  };
+}
+
 /** The OpenAI-compatible services from stored settings: a list now, a single object before 1.1. */
-function openAiServices(raw: unknown, engines: Record<string, unknown>): OpenAiService[] {
+function openAiServices(raw: unknown, engines: Record<string, unknown>, base: (url: string) => AiTuning): OpenAiService[] {
   const one = (o: Record<string, unknown>, fallbackId: string): OpenAiService => {
-    const preset = pick(o.preset, OPENAI_PRESETS.map((p) => p.id), "custom");
+    const api = pick(o.api, ["openai", "anthropic"] as const, "openai");
+    const preset = api === "anthropic" ? "custom" : pick(o.preset, OPENAI_PRESETS.map((p) => p.id), "custom");
     const p = OPENAI_PRESETS.find((x) => x.id === preset)!;
+    const baseUrl = str(o.baseUrl, api === "anthropic" ? CLAUDE_COMPATIBLE.baseUrl : p.baseUrl);
     return {
       id: str(o.id).replace(/[^\w-]/g, "") || fallbackId,
-      name: str(o.name).trim() || (preset === "custom" ? "OpenAI" : p.name),
+      name: str(o.name).trim() || (api === "anthropic" ? "Claude" : preset === "custom" ? "OpenAI" : p.name),
       preset,
-      baseUrl: str(o.baseUrl, p.baseUrl),
+      baseUrl,
       key: str(o.key),
-      model: str(o.model, p.model),
+      model: str(o.model, api === "anthropic" ? CLAUDE_COMPATIBLE.model : p.model),
+      api,
+      tuning: tuning(o.tuning, base(baseUrl)),
     };
   };
   if (Array.isArray(raw)) {

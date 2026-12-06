@@ -3,7 +3,7 @@
  * each translation after its paragraph, and keep up with paragraphs the page adds or changes later.
  */
 import { EngineError, type ErrorCode } from "../core/engines";
-import { isAi, rulesFor, type EngineId, type Mode, type Settings } from "../core/settings";
+import { isAi, rulesFor, tuningOf, type EngineId, type Mode, type Settings } from "../core/settings";
 import { batches, detectedIsTarget, inTarget, worthTranslating } from "../core/text";
 import { engineName, type Strings } from "../strings";
 import { detectLanguage, engineFor, keepsTags, translateTexts } from "../translator";
@@ -52,6 +52,8 @@ export interface Progress {
 
 export class PageTranslator {
   active = false;
+  /** Goes up each time the page is put back, so requests still out when it was don't fill it in again. */
+  private run = 0;
   mode: Mode = "bilingual";
   private items = new Map<Node, Item>();
   /** Every unit's first node → its item; hosts → their items. */
@@ -131,6 +133,7 @@ export class PageTranslator {
   /** Puts the page back as it was. */
   stop() {
     this.active = false;
+    this.run++;
     this.io?.disconnect();
     this.mo?.disconnect();
     this.io = this.mo = null;
@@ -309,6 +312,7 @@ export class PageTranslator {
     if (this.queue.length) this.timer = window.setTimeout(() => this.flush(), 0);
 
     // Leave out paragraphs already in the target language.
+    const run = this.run;
     const keep: Item[] = [];
     for (const it of batch) {
       if (!it.el.isConnected && !it.unit.nodes[0].isConnected) continue;
@@ -322,20 +326,21 @@ export class PageTranslator {
         it.el.remove();
       } else keep.push(it);
     }
+    if (run !== this.run) return;
     if (!keep.length) return this.report();
 
     const rich = keepsTags(s, { feature: "page" });
     const parts = keep.map((it) => serialise(it.unit.nodes));
     keep.forEach((it) => (it.state = "busy"));
     this.report();
-    // An AI service answers a request all at once, so each batch goes as its own request and shows as soon as it's
-    // back, rather than all of them waiting for the slowest. The first is small, so something shows quickly.
+    // An AI service answers a request all at once, so each batch (as big as the service's settings allow) goes as
+    // its own request and shows as soon as it's back, rather than all of them waiting for the slowest.
     const all = keep.map((_, i) => i);
     let groups = [all];
-    if (isAi(engineFor(s, { feature: "page" }))) {
-      const size = (i: number) => (rich ? parts[i].html : parts[i].text).length;
-      const [first = []] = batches(all, size, Math.min(800, s.ai.batchChars), Math.min(5, s.ai.batchItems));
-      groups = [first, ...batches(all.slice(first.length), size, s.ai.batchChars, s.ai.batchItems)].filter((g) => g.length);
+    const engine = engineFor(s, { feature: "page" });
+    if (isAi(engine)) {
+      const t = tuningOf(s.config, engine);
+      groups = batches(all, (i) => (rich ? parts[i].html : parts[i].text).length, t.chars, t.items);
     }
     await Promise.all(groups.map((g) => this.send(s, rich, g.map((i) => keep[i]), g.map((i) => parts[i]))));
   }
@@ -343,6 +348,7 @@ export class PageTranslator {
   /** Translates one batch of a page and puts the translations (or what went wrong) in place. */
   private async send(s: Settings, rich: boolean, keep: Item[], parts: ReturnType<typeof serialise>[]) {
     this.running++;
+    const run = this.run;
     try {
       const out = await translateTexts(s, {
         feature: "page",
@@ -353,6 +359,7 @@ export class PageTranslator {
         kind: "page",
         title: document.title,
       });
+      if (run !== this.run) return;
       keep.forEach((it, i) => {
         const t = out[i] ?? "";
         it.el.className = "";
@@ -374,6 +381,7 @@ export class PageTranslator {
       this.lastError = "";
       this.lastFail = null;
     } catch (e) {
+      if (run !== this.run) return;
       const msg = e instanceof EngineError ? `${e.code}: ${e.message}` : String(e);
       this.lastError = msg;
       const code: ErrorCode = e instanceof EngineError ? e.code : "network";

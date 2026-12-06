@@ -6,7 +6,7 @@
  * service worker, so `translator.ts` calls it directly.
  */
 import { findLanguage, promptName, AUTO } from "./languages";
-import { DEFAULT_SYSTEM_PROMPT, isAi, openAiService, type EngineConfig, type EngineId, type Settings } from "./settings";
+import { DEFAULT_SYSTEM_PROMPT, isAi, isLocalUrl, openAiService, tuningOf, type AiTuning, type EngineConfig, type EngineId, type Settings } from "./settings";
 import { batches, fill, splitLong, type Term } from "./text";
 
 export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
@@ -66,7 +66,7 @@ export function ready(engine: EngineId, c: EngineConfig): EngineError | null {
       if (!o.baseUrl) return new EngineError("setup", "openai.baseUrl");
       if (!o.model) return new EngineError("setup", "openai.model");
       // Local servers (Ollama, LM Studio) need no key.
-      return need(!!o.key || /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(o.baseUrl), "openai.key");
+      return need(!!o.key || (o.api === "openai" && isLocalUrl(o.baseUrl)), "openai.key");
     }
   }
 }
@@ -176,7 +176,8 @@ export interface Chat {
   user: string;
   /** A picture to send with the message, as base64 without the data: prefix. */
   image?: { data: string; mime: string };
-  temperature: number;
+  /** The service's own temperature unless given. */
+  temperature?: number;
   /** Ask for JSON (where the service has a switch for it). */
   json?: boolean;
 }
@@ -213,9 +214,117 @@ async function withFallbacks(fallbacks: Fallback[], send: () => Promise<unknown>
   }
 }
 
+/** The user's request-body JSON for a service, or null when it's empty or not valid JSON. */
+export function bodyOf(t: AiTuning): Record<string, unknown> | null {
+  if (!t.body.trim()) return null;
+  try {
+    const v = JSON.parse(t.body);
+    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+/** Puts the user's keys over a request body; a key set to null is taken out. */
+function merge(body: Record<string, unknown>, extra: Record<string, unknown> | null) {
+  for (const [k, v] of Object.entries(extra ?? {})) {
+    if (v === null) delete body[k];
+    else if (v && typeof v === "object" && !Array.isArray(v) && body[k] && typeof body[k] === "object" && !Array.isArray(body[k]))
+      merge(body[k] as Record<string, unknown>, v as Record<string, unknown>);
+    else body[k] = v;
+  }
+}
+
+/** Whether an OpenAI-compatible model reasons first (gpt-5 and later, o-series), which wants no temperature. */
+const reasons = (model: string) => {
+  const name = model.replace(/^[\w-]+\//, "");
+  return /^(gpt-([5-9]|\d\d)|o\d)/.test(name) && !/chat/.test(name);
+};
+
+/**
+ * What Couplet adds to a service's requests on its own, beyond the model, messages and temperature: the lowest
+ * reasoning level for models that reason. The options page shows it as the request body's starting point.
+ */
+export function autoBody(engine: EngineId, c: EngineConfig): Record<string, unknown> {
+  const oa = openAiService(c, engine);
+  if (oa && oa.api === "openai") return reasons(oa.model) ? { reasoning_effort: EFFORTS[0] } : {};
+  if (engine === "gemini") {
+    if (/^gemini-2\.5-flash/.test(c.gemini.model)) return { generationConfig: { thinkingConfig: { thinkingBudget: 0 } } };
+    if (/^gemini-([3-9]|\d\d)/.test(c.gemini.model)) return { generationConfig: { thinkingConfig: { thinkingLevel: LEVELS[0] } } };
+  }
+  return {};
+}
+
+/**
+ * Requests to one service go out at most `rps` a second and at most `concurrency` at once, across every job: pages,
+ * selections, subtitles and images share them. A page sends each batch as its own job, so batches show as they
+ * arrive, and this keeps them within what the service allows.
+ */
+const lanes = new Map<string, { busy: number; waiting: (() => void)[]; next: number }>();
+async function paced<T>(key: string, t: AiTuning, run: () => Promise<T>): Promise<T> {
+  let lane = lanes.get(key);
+  if (!lane) lanes.set(key, (lane = { busy: 0, waiting: [], next: 0 }));
+  const l = lane;
+  while (l.busy >= Math.max(1, t.concurrency)) await new Promise<void>((go) => l.waiting.push(go));
+  l.busy++;
+  try {
+    const now = Date.now();
+    const at = Math.max(now, l.next);
+    l.next = at + 1000 / Math.max(0.1, t.rps);
+    if (at > now) await sleep(at - now);
+    return await run();
+  } finally {
+    l.busy--;
+    l.waiting.shift()?.();
+  }
+}
+
+export const ANTHROPIC = "https://api.anthropic.com";
+/** An Anthropic-format address without a trailing /v1: Anthropic's own, or a compatible service's. */
+export const anthropicBase = (url: string) => (url.trim() || ANTHROPIC).replace(/\/+$/, "").replace(/\/v1$/, "");
+/** The built-in Claude service's address. */
+export const claudeBase = (c: EngineConfig) => anthropicBase(c.claude.baseUrl);
+
+function anthropicHeaders(base: string, key: string): Record<string, string> {
+  const h: Record<string, string> = {
+    "x-api-key": key,
+    "anthropic-version": "2023-06-01",
+    // Required for requests that come from a browser (an extension's service worker counts).
+    "anthropic-dangerous-direct-browser-access": "true",
+  };
+  // Some compatible services want the key as a bearer token instead; Anthropic itself takes only x-api-key.
+  if (base !== ANTHROPIC) h.Authorization = `Bearer ${key}`;
+  return h;
+}
+
+/** Where an Anthropic-format service is and how to reach it: the built-in Claude, or a Claude-compatible one. */
+function anthropicOf(engine: EngineId, c: EngineConfig): { base: string; key: string; model: string } | null {
+  const oa = openAiService(c, engine);
+  if (oa?.api === "anthropic") return { base: anthropicBase(oa.baseUrl), key: oa.key, model: oa.model };
+  if (engine === "claude") return { base: claudeBase(c), key: c.claude.key, model: c.claude.model };
+  return null;
+}
+
 /** Sends one chat turn to the chosen AI service and returns its text reply. */
 export async function chat(engine: EngineId, c: EngineConfig, m: Chat, fetcher: Fetch): Promise<string> {
+  const tune = tuningOf(c, engine);
+  const extra = bodyOf(tune);
+  const temperature = m.temperature ?? tune.temperature;
   const oa = openAiService(c, engine);
+  const an = anthropicOf(engine, c);
+  if (an) {
+    const content = m.image
+      ? [
+          { type: "image", source: { type: "base64", media_type: m.image.mime, data: m.image.data } },
+          { type: "text", text: m.user },
+        ]
+      : m.user;
+    const body: Record<string, unknown> = { model: an.model, max_tokens: 8192, system: m.system, temperature, messages: [{ role: "user", content }] };
+    merge(body, extra);
+    const data = (await paced(engine, tune, () =>
+      call(fetcher, `${an.base}/v1/messages`, { method: "POST", headers: { "Content-Type": "application/json", ...anthropicHeaders(an.base, an.key) }, body: JSON.stringify(body) }),
+    )) as { content?: { type: string; text?: string }[] };
+    return (data.content ?? []).filter((b) => b.type === "text").map((b) => b.text ?? "").join("");
+  }
   if (oa) {
     const base = oa.baseUrl.replace(/\/+$/, "");
     const content = m.image
@@ -233,12 +342,12 @@ export async function chat(engine: EngineId, c: EngineConfig, m: Chat, fetcher: 
     };
     // Reasoning models (gpt-5 and later, o-series) refuse a temperature; others take it. Reasoning models are asked
     // to think as little as they allow: translating needs none, and thinking is most of their wait.
-    const name = oa.model.replace(/^[\w-]+\//, "");
-    const reasoning = /^(gpt-([5-9]|\d\d)|o\d)/.test(name) && !/chat/.test(name);
+    const reasoning = reasons(oa.model);
     const no = refusedBy(`${base} ${oa.model}`);
-    if (!reasoning && !no.has("temperature")) body.temperature = m.temperature;
+    if (!reasoning && !no.has("temperature")) body.temperature = temperature;
     const effort = reasoning ? EFFORTS.find((x) => !no.has(x)) : undefined;
     if (effort) body.reasoning_effort = effort;
+    merge(body, extra);
     const headers: Record<string, string> = { "Content-Type": "application/json" };
     if (oa.key) headers.Authorization = `Bearer ${oa.key}`;
     if (base.includes("openrouter.ai")) {
@@ -268,29 +377,15 @@ export async function chat(engine: EngineId, c: EngineConfig, m: Chat, fetcher: 
           },
         },
       ],
-      () => call(fetcher, `${base}/chat/completions`, { method: "POST", headers, body: JSON.stringify(body) }),
+      () => paced(engine, tune, () => call(fetcher, `${base}/chat/completions`, { method: "POST", headers, body: JSON.stringify(body) })),
     );
     const d = data as { choices?: { message?: { content?: string } }[] };
     return d.choices?.[0]?.message?.content ?? "";
   }
-  if (engine === "claude") {
-    const content = m.image
-      ? [
-          { type: "image", source: { type: "base64", media_type: m.image.mime, data: m.image.data } },
-          { type: "text", text: m.user },
-        ]
-      : m.user;
-    const data = (await call(fetcher, `${claudeBase(c)}/v1/messages`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...claudeHeaders(c) },
-      body: JSON.stringify({ model: c.claude.model, max_tokens: 8192, system: m.system, temperature: m.temperature, messages: [{ role: "user", content }] }),
-    })) as { content?: { type: string; text?: string }[] };
-    return (data.content ?? []).filter((b) => b.type === "text").map((b) => b.text ?? "").join("");
-  }
   if (engine === "gemini") {
     const parts: unknown[] = [{ text: m.user }];
     if (m.image) parts.unshift({ inline_data: { mime_type: m.image.mime, data: m.image.data } });
-    const generationConfig: Record<string, unknown> = { temperature: m.temperature };
+    const generationConfig: Record<string, unknown> = { temperature };
     if (m.json) generationConfig.responseMimeType = "application/json";
     // Gemini 2.5 Flash thinks unless told not to; Gemini 3 is asked for its lowest level.
     const no = refusedBy(`gemini ${c.gemini.model}`);
@@ -299,46 +394,35 @@ export async function chat(engine: EngineId, c: EngineConfig, m: Chat, fetcher: 
       const level = LEVELS.find((x) => !no.has(x));
       if (level) generationConfig.thinkingConfig = { thinkingLevel: level };
     }
+    const req: Record<string, unknown> = { systemInstruction: { parts: [{ text: m.system }] }, contents: [{ role: "user", parts }], generationConfig };
+    merge(req, extra);
+    const gc = req.generationConfig as Record<string, unknown>;
     const data = (await withFallbacks(
       [
         {
-          has: () => !!generationConfig.thinkingConfig,
+          has: () => !!gc.thinkingConfig,
           words: /thinking/i,
           drop: () => {
-            const level = (generationConfig.thinkingConfig as { thinkingLevel?: string }).thinkingLevel;
+            const level = (gc.thinkingConfig as { thinkingLevel?: string }).thinkingLevel;
             no.add(level ?? "thinkingBudget");
             const next = level ? LEVELS.find((x) => !no.has(x)) : undefined;
-            if (next) generationConfig.thinkingConfig = { thinkingLevel: next };
-            else delete generationConfig.thinkingConfig;
+            if (next) gc.thinkingConfig = { thinkingLevel: next };
+            else delete gc.thinkingConfig;
           },
         },
       ],
       () =>
-        call(fetcher, `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(c.gemini.model)}:generateContent`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "x-goog-api-key": c.gemini.key },
-          body: JSON.stringify({ systemInstruction: { parts: [{ text: m.system }] }, contents: [{ role: "user", parts }], generationConfig }),
-        }),
+        paced(engine, tune, () =>
+          call(fetcher, `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(c.gemini.model)}:generateContent`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-goog-api-key": c.gemini.key },
+            body: JSON.stringify(req),
+          }),
+        ),
     )) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
     return (data.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("");
   }
   throw new EngineError("setup", engine);
-}
-
-export const ANTHROPIC = "https://api.anthropic.com";
-/** The Claude service's address without a trailing /v1: Anthropic's own, or a compatible service's. */
-export const claudeBase = (c: EngineConfig) => (c.claude.baseUrl.trim() || ANTHROPIC).replace(/\/+$/, "").replace(/\/v1$/, "");
-
-function claudeHeaders(c: EngineConfig): Record<string, string> {
-  const h: Record<string, string> = {
-    "x-api-key": c.claude.key,
-    "anthropic-version": "2023-06-01",
-    // Required for requests that come from a browser (an extension's service worker counts).
-    "anthropic-dangerous-direct-browser-access": "true",
-  };
-  // Some compatible services want the key as a bearer token instead; Anthropic itself takes only x-api-key.
-  if (claudeBase(c) !== ANTHROPIC) h.Authorization = `Bearer ${c.claude.key}`;
-  return h;
 }
 
 /**
@@ -347,6 +431,12 @@ function claudeHeaders(c: EngineConfig): Record<string, string> {
  */
 export async function listModels(engine: EngineId, c: EngineConfig, fetcher: Fetch): Promise<string[]> {
   const sorted = (ids: (string | undefined)[]) => [...new Set(ids.filter((x): x is string => !!x))].sort((a, b) => a.localeCompare(b));
+  const an = anthropicOf(engine, c);
+  if (an) {
+    if (!an.key) throw new EngineError("setup", engine === "claude" ? "claude.key" : "openai.key");
+    const data = (await call(fetcher, `${an.base}/v1/models?limit=1000`, { headers: anthropicHeaders(an.base, an.key) })) as { data?: { id?: string }[] };
+    return sorted((data.data ?? []).map((m) => m.id));
+  }
   const oa = openAiService(c, engine);
   if (oa) {
     if (!oa.baseUrl) throw new EngineError("setup", "openai.baseUrl");
@@ -354,11 +444,6 @@ export async function listModels(engine: EngineId, c: EngineConfig, fetcher: Fet
     if (oa.key) headers.Authorization = `Bearer ${oa.key}`;
     const data = (await call(fetcher, `${oa.baseUrl.replace(/\/+$/, "")}/models`, { headers })) as { data?: { id?: string }[]; models?: { id?: string; name?: string }[] };
     return sorted([...(data.data ?? []).map((m) => m.id), ...(data.models ?? []).map((m) => m.id ?? m.name)]);
-  }
-  if (engine === "claude") {
-    if (!c.claude.key) throw new EngineError("setup", "claude.key");
-    const data = (await call(fetcher, `${claudeBase(c)}/v1/models?limit=1000`, { headers: claudeHeaders(c) })) as { data?: { id?: string }[] };
-    return sorted((data.data ?? []).map((m) => m.id));
   }
   if (engine === "gemini") {
     if (!c.gemini.key) throw new EngineError("setup", "gemini.key");
@@ -423,10 +508,10 @@ export function cleanSingle(reply: string, original: string): string {
 async function ai(engine: EngineId, s: Settings, job: Job, fetcher: Fetch): Promise<string[]> {
   const system = systemPrompt(s, job);
   const one = async (text: string) =>
-    cleanSingle(await chat(engine, s.config, { system, user: text, temperature: s.ai.temperature }, fetcher), text);
+    cleanSingle(await chat(engine, s.config, { system, user: text }, fetcher), text);
   if (job.texts.length === 1) return [await one(job.texts[0])];
   const user = `Translate every string in this JSON array. Reply with only a JSON array of the ${job.texts.length} translations, in the same order.\n\n${JSON.stringify(job.texts)}`;
-  const reply = await chat(engine, s.config, { system, user, temperature: s.ai.temperature, json: false }, fetcher);
+  const reply = await chat(engine, s.config, { system, user, json: false }, fetcher);
   const arr = parseArray(reply, job.texts.length);
   if (arr) return arr;
   // The model merged or split items: ask again in two halves, side by side (and halve again if need be), which
@@ -438,25 +523,6 @@ async function ai(engine: EngineId, s: Settings, job: Job, fetcher: Fetch): Prom
 
 // ---------------------------------------------------------------------------------------------------------
 
-/**
- * At most `n` requests to one AI service at once, across every job: a page sends each batch as its own job, to
- * show each as it arrives, and this keeps them (and selections, subtitles…) within the concurrency setting.
- */
-const lanes = new Map<string, { busy: number; waiting: (() => void)[] }>();
-async function oneAtATime<T>(key: string, n: number, run: () => Promise<T>): Promise<T> {
-  let lane = lanes.get(key);
-  if (!lane) lanes.set(key, (lane = { busy: 0, waiting: [] }));
-  const l = lane;
-  while (l.busy >= Math.max(1, n)) await new Promise<void>((go) => l.waiting.push(go));
-  l.busy++;
-  try {
-    return await run();
-  } finally {
-    l.busy--;
-    l.waiting.shift()?.();
-  }
-}
-
 /** Translates a job with a service, splitting it into as many requests as the service needs. */
 export async function translate(engine: EngineId, s: Settings, job: Job, fetcher: Fetch): Promise<string[]> {
   const problem = ready(engine, s.config);
@@ -464,8 +530,9 @@ export async function translate(engine: EngineId, s: Settings, job: Job, fetcher
   if (engine === "browser") throw new EngineError("setup", "browser");
   const lim = limits(engine);
   const aiLike = isAi(engine);
-  const maxChars = aiLike ? s.ai.batchChars : lim.chars;
-  const maxItems = aiLike ? s.ai.batchItems : lim.items;
+  const tune = tuningOf(s.config, engine);
+  const maxChars = aiLike ? tune.chars : lim.chars;
+  const maxItems = aiLike ? tune.items : lim.items;
 
   // Over-long texts are split at sentence ends and joined again after.
   const pieces: { of: number; text: string }[] = [];
@@ -474,7 +541,7 @@ export async function translate(engine: EngineId, s: Settings, job: Job, fetcher
 
   const results: string[][] = new Array(groups.length);
   let next = 0;
-  const workers = Array.from({ length: Math.min(aiLike ? s.ai.concurrency : 4, groups.length) }, async () => {
+  const workers = Array.from({ length: Math.min(aiLike ? tune.concurrency : 4, groups.length) }, async () => {
     while (next < groups.length) {
       const g = next++;
       const texts = groups[g].map((p) => p.text);
@@ -482,7 +549,7 @@ export async function translate(engine: EngineId, s: Settings, job: Job, fetcher
       if (engine === "google") results[g] = await google(texts, job.from, job.to, job.html, fetcher);
       else if (engine === "microsoft") results[g] = await microsoft(texts, job.from, job.to, job.html, s.config.microsoft, fetcher);
       else if (engine === "deepl") results[g] = await deepl(texts, job.from, job.to, job.html, s.config.deepl, fetcher);
-      else results[g] = await oneAtATime(engine, s.ai.concurrency, () => ai(engine, s, sub, fetcher));
+      else results[g] = await ai(engine, s, sub, fetcher);
     }
   });
   await Promise.all(workers);

@@ -102,7 +102,7 @@ const presetAt = (url: string) => (origin(url) ? OPENAI_PRESETS.find((p) => p.ba
 /** A service's tile: its logo on white, or its initials on a colour; greyed out when it isn't ready. */
 export function ServiceIcon({ s, engine, size = "", off }: { s: Settings; engine: EngineId; size?: "" | "lg"; off?: boolean }) {
   const o = openAiService(s.config, engine);
-  const key = o ? (o.preset === "custom" ? (presetAt(o.baseUrl) ?? "custom") : o.preset) : engine;
+  const key = o ? (o.api === "anthropic" ? "claude" : o.preset === "custom" ? (presetAt(o.baseUrl) ?? "custom") : o.preset) : engine;
   const cls = `svc ${size} ${off ? "off" : ""}`;
   if (LOGOS[key])
     return (

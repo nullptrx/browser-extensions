@@ -1,25 +1,33 @@
-import { Fragment, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import {
   aiEngines,
   allEngines,
+  CLAUDE_COMPATIBLE,
+  DEFAULT_TUNING,
   featureEngine,
   FEATURES,
   FOLLOW,
   withoutEngine,
+  isAi,
+  isLocalUrl,
   isOpenAi,
+  LOCAL_TUNING,
   OPENAI_PRESETS,
   openAiService,
+  tuningOf,
+  type AiTuning,
   type EngineConfig,
   type EngineId,
   type Feature,
   type OpenAiService,
   type Settings,
 } from "../core/settings";
-import type { ErrorCode } from "../core/engines";
+import { autoBody, bodyOf, type ErrorCode } from "../core/engines";
 import { Icon, type IconName } from "../icons";
 import { engineName } from "../strings";
 import { hasOnDevice, translateTexts } from "../translator";
 import { Chevron, Menu, onDevice, serviceReady, ServiceIcon, type MenuItem } from "../ui";
+import { BlurText } from "./Ai";
 import { field, link, Note, PageHead, panel, PanelTitle, smallBtn, type PageProps } from "./parts";
 
 const FEATURE_ICON: Record<Feature, IconName> = { page: "page", selection: "selection", input: "input", subtitles: "media", documents: "docs", images: "image" };
@@ -29,6 +37,7 @@ type Test = { ok: boolean; text: string } | "busy";
 export function Services({ s, save, t }: PageProps) {
   const [open, setOpen] = useState<EngineId | null>(() => (location.hash.split("/")[1] as EngineId) || null);
   const [tests, setTests] = useState<Record<string, Test>>({});
+  const [tuneOpen, setTuneOpen] = useState<EngineId | null>(null);
   const o = t.o;
 
   async function test(id: EngineId) {
@@ -50,9 +59,28 @@ export function Services({ s, save, t }: PageProps) {
     let id = preset.id;
     for (let n = 2; s.config.openai.some((x) => x.id === id); n++) id = `${preset.id}${n}`;
     const name = preset.id === "custom" ? "OpenAI" : preset.name.replace(/ \((local|DashScope|Moonshot)\)$/, "");
-    save({ ...s, config: { ...s.config, openai: [...s.config.openai, { id, name, preset: preset.id, baseUrl: preset.baseUrl, key: "", model: preset.model }] } });
+    const tuning = isLocalUrl(preset.baseUrl) ? LOCAL_TUNING : DEFAULT_TUNING;
+    save({ ...s, config: { ...s.config, openai: [...s.config.openai, { id, name, api: "openai", preset: preset.id, baseUrl: preset.baseUrl, key: "", model: preset.model, tuning }] } });
     setOpen(`openai:${id}`);
   }
+
+  /** A service that takes the Claude (Anthropic) API format at an address the user enters: "Claude 1", "Claude 2"… */
+  function addClaude() {
+    let n = 1;
+    while (s.config.openai.some((x) => x.id === `claude${n}` || x.name === `Claude ${n}`)) n++;
+    const x: OpenAiService = { id: `claude${n}`, name: `Claude ${n}`, api: "anthropic", preset: "custom", baseUrl: CLAUDE_COMPATIBLE.baseUrl, key: "", model: CLAUDE_COMPATIBLE.model, tuning: DEFAULT_TUNING };
+    save({ ...s, config: { ...s.config, openai: [...s.config.openai, x] } });
+    setOpen(`openai:${x.id}`);
+  }
+
+  /** Changes a service's speed, batch and request-body settings. */
+  function setTune(id: EngineId, patch: Partial<AiTuning>) {
+    const tuning = { ...tuningOf(s.config, id), ...patch };
+    const oa = openAiService(s.config, id);
+    if (oa) setOa(oa.id, { tuning });
+    else if (id === "claude" || id === "gemini") setC(id, { tuning });
+  }
+  const tuningDefault = (id: EngineId) => (isLocalUrl(openAiService(s.config, id)?.baseUrl ?? "") ? LOCAL_TUNING : DEFAULT_TUNING);
 
   function removeOpenAi(id: string) {
     const next = withoutEngine(s, `openai:${id}`);
@@ -62,7 +90,7 @@ export function Services({ s, save, t }: PageProps) {
 
   const used = (id: EngineId) => [...(s.engine === id ? [o.dflt] : []), ...FEATURES.filter((f) => featureEngine(s, f) === id).map((f) => o.f[f])];
 
-  const row = (id: EngineId, sub: ReactNode, form: ReactNode, tag?: boolean) => {
+  const row = (id: EngineId, sub: ReactNode, form: ReactNode, tag?: string) => {
     const ok = serviceReady(s, id);
     const r = tests[id];
     const isOpen = open === id;
@@ -81,7 +109,7 @@ export function Services({ s, save, t }: PageProps) {
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="text-[13.5px] font-medium text-[var(--foreground)]">
               {engineName(s, t, id)}
-              {tag && <span className="ml-1.5 rounded border border-[var(--line)] px-1 align-[1px] text-[11px] leading-[15px] font-normal text-[var(--faint)]">{o.openaiTag}</span>}
+              {tag && <span className="ml-1.5 rounded border border-[var(--line)] px-1 align-[1px] text-[11px] leading-[15px] font-normal text-[var(--faint)]">{tag}</span>}
             </span>
             <span className="truncate text-[12px] text-[var(--faint)]">{sub}</span>
           </span>
@@ -109,6 +137,7 @@ export function Services({ s, save, t }: PageProps) {
         {isOpen && (
           <div className="grid grid-cols-[92px_1fr] items-center gap-x-3 bg-[color-mix(in_srgb,var(--accent)_6%,transparent)] px-3.5 pt-0.5 pb-3">
             {form}
+            {isAi(id) && tuning(id)}
             <div className="col-start-2 flex flex-wrap items-center gap-3.5 pt-1.5">
               <button type="button" className={smallBtn} disabled={r === "busy"} onClick={() => test(id)}>
                 {r === "busy" ? t.testing : t.test}
@@ -182,6 +211,55 @@ export function Services({ s, save, t }: PageProps) {
     );
 
   const host = (url: string) => url.replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+
+  /** "Advanced": how fast and in what batches requests go to an AI service, and JSON added to each request. */
+  function tuning(id: EngineId) {
+    const tu = tuningOf(s.config, id);
+    const dflt = tuningDefault(id);
+    const changed = JSON.stringify(tu) !== JSON.stringify(dflt);
+    const auto = autoBody(id, s.config);
+    const num = (key: keyof Omit<AiTuning, "body">, min: number, max: number, step = 1) => (
+      <NumField value={tu[key]} min={min} max={max} step={step} label={o.tune[key]} on={(v) => setTune(id, { [key]: v })} />
+    );
+    if (tuneOpen !== id)
+      return (
+        <span className="col-start-2 pt-1">
+          <button type="button" className={`${link} inline-flex items-center gap-1`} onClick={() => setTuneOpen(id)} aria-expanded={false}>
+            {o.tuneOpen} <span className="text-[var(--faint)]">{o.tuneNote(tu)}</span>
+          </button>
+        </span>
+      );
+    return (
+      <>
+        <span className="col-start-2 pt-1">
+          <button type="button" className={link} onClick={() => setTuneOpen(null)} aria-expanded>
+            {o.tuneClose}
+          </button>
+        </span>
+        {k(o.tune.speed, <span className="flex items-center gap-1.5 text-[12.5px] whitespace-nowrap text-[var(--muted)]">{o.speedRow(num("rps", 0.1, 100, 0.5), num("concurrency", 1, 200)).map((x, i) => <Fragment key={i}>{x}</Fragment>)}</span>)}
+        {k(o.tune.batch, <span className="flex items-center gap-1.5 text-[12.5px] whitespace-nowrap text-[var(--muted)]">{o.batchRow(num("items", 1, 100), num("chars", 100, 20000, 100)).map((x, i) => <Fragment key={i}>{x}</Fragment>)}</span>)}
+        {k(t.temperature, num("temperature", 0, 2, 0.1))}
+        <span className="self-start pt-1.5 text-[12.5px] text-[var(--muted)]">{o.tune.body}</span>
+        <span className="flex max-w-[360px] flex-col gap-1 py-1">
+          <BlurText
+            className={`${field} h-auto min-h-[60px] max-w-none py-1 leading-[18px]`}
+            value={tu.body}
+            placeholder={Object.keys(auto).length ? JSON.stringify(auto, null, 2) : "{ }"}
+            onSave={(body) => setTune(id, { body })}
+            label={o.tune.body}
+          />
+          {tu.body.trim() && !bodyOf(tu) ? <span className="text-[12px] text-[var(--red)]">{o.bodyInvalid}</span> : <Note>{o.bodyNote}</Note>}
+        </span>
+        {changed && (
+          <span className="col-start-2">
+            <button type="button" className={link} onClick={() => setTune(id, dflt)}>
+              {t.reset}
+            </button>
+          </span>
+        )}
+      </>
+    );
+  }
 
   return (
     <>
@@ -265,6 +343,18 @@ export function Services({ s, save, t }: PageProps) {
         )}
         {s.config.openai.map((x) => {
           const id = `openai:${x.id}` as const;
+          if (x.api === "anthropic")
+            return row(
+              id,
+              <span className="font-mono">{[x.model, host(x.baseUrl)].filter(Boolean).join(" · ")}</span>,
+              <>
+                {text(o.name, x.name, (name) => setOa(x.id, { name }), { sans: true })}
+                {text(t.baseUrl, x.baseUrl, (baseUrl) => setOa(x.id, { baseUrl: baseUrl.trim() }), { placeholder: CLAUDE_COMPATIBLE.baseUrl })}
+                {text(t.apiKey, x.key, (key) => setOa(x.id, { key: key.trim() }), { secret: true })}
+                {model(id, x.model, (m) => setOa(x.id, { model: m }), CLAUDE_COMPATIBLE.model)}
+              </>,
+              o.claudeTag,
+            );
           return row(
             id,
             <span className="font-mono">{[x.model, host(x.baseUrl)].filter(Boolean).join(" · ")}</span>,
@@ -294,7 +384,7 @@ export function Services({ s, save, t }: PageProps) {
                 </span>
               )}
             </>,
-            true,
+            o.openaiTag,
           );
         })}
         <button type="button" onClick={addOpenAi} className="flex h-12 w-full items-center gap-3 border-t border-[var(--line)] px-3.5 text-left first:border-t-0 hover:bg-[var(--hover)]">
@@ -304,8 +394,43 @@ export function Services({ s, save, t }: PageProps) {
           <span className="text-[13.5px] font-medium">{o.addOpenai}</span>
           <span className="truncate text-[12px] text-[var(--faint)]">{o.addOpenaiNote}</span>
         </button>
+        <button type="button" onClick={addClaude} className="flex h-12 w-full items-center gap-3 border-t border-[var(--line)] px-3.5 text-left first:border-t-0 hover:bg-[var(--hover)]">
+          <i aria-hidden className="svc lg text-[16px] font-normal text-[var(--faint)] not-italic" style={{ background: "none", boxShadow: "inset 0 0 0 1px var(--line)" }}>
+            +
+          </i>
+          <span className="text-[13.5px] font-medium">{o.addClaude}</span>
+          <span className="truncate text-[12px] text-[var(--faint)]">{o.addClaudeNote}</span>
+        </button>
       </section>
     </>
+  );
+}
+
+/** A small number field that saves on blur or Enter, kept within its range. */
+function NumField({ value, min, max, step, label, on }: { value: number; min: number; max: number; step: number; label: string; on: (v: number) => void }) {
+  const [text, setText] = useState(String(value));
+  useEffect(() => setText(String(value)), [value]);
+  const commit = () => {
+    const n = Number(text);
+    const v = text.trim() === "" || !Number.isFinite(n) ? value : Math.min(max, Math.max(min, step >= 1 ? Math.round(n) : n));
+    setText(String(v));
+    if (v !== value) on(v);
+  };
+  return (
+    <span className="inline-block w-[64px]">
+      <input
+        type="number"
+        className={`${field} px-1.5`}
+        value={text}
+        min={min}
+        max={max}
+        step={step}
+        aria-label={label}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => e.key === "Enter" && commit()}
+      />
+    </span>
   );
 }
 
