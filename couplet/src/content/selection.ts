@@ -8,7 +8,7 @@ import { allEngines, featureEngine, type EngineId, type Settings } from "../core
 import { isFailure, type DictReply } from "../messages";
 import { engineName, type Strings } from "../strings";
 import { ask, translateTexts } from "../translator";
-import { failText, h, ICON, LOGO, mount, speak, svg, type Mounted } from "./ui";
+import { failText, h, ICON, LOGO, mount, speak, speechLanguage, svg, type Mounted } from "./ui";
 
 const CSS = `
 .dot{position:absolute;z-index:2147483647;width:24px;height:24px;border-radius:7px;display:flex;align-items:center;justify-content:center;color:var(--accent)}
@@ -140,7 +140,7 @@ export class Selection {
         { class: "head" },
         word ? h("span", { class: "word" }, text.trim()) : h("div", { class: "src" }, text),
         word ? ipa : null,
-        btn(ICON.speak, t.speakOriginal, () => speak(text, "", s.speechRate)),
+        btn(ICON.speak, t.speakOriginal, async () => speak(text, await speechLanguage(text, s.source), s.speechRate)),
         word ? h("span", { class: "sp" }) : null,
         this.pinBtn,
       ),

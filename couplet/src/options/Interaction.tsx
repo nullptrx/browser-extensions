@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import { languageName } from "../core/languages";
 import type { Modifier, SelectionMode, Settings } from "../core/settings";
+import { bestVoice } from "../core/voices";
 import { languageOptions } from "../ui";
 import {
   link,
@@ -16,8 +18,25 @@ const shortcutsPage = () =>
     ? "edge://extensions/shortcuts"
     : "chrome://extensions/shortcuts";
 
+const platform = /Mac/.test(navigator.platform) ? "mac" : /Win/.test(navigator.platform) ? "windows" : "other";
+
+/** The browser's voices, kept current (it lists them a moment after the page opens). */
+function useVoices() {
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+  useEffect(() => {
+    if (typeof speechSynthesis === "undefined") return;
+    const update = () => setVoices(speechSynthesis.getVoices());
+    update();
+    speechSynthesis.addEventListener("voiceschanged", update);
+    return () => speechSynthesis.removeEventListener("voiceschanged", update);
+  }, []);
+  return voices;
+}
+
 export function Interaction({ s, save, t }: PageProps) {
   const set = (patch: Partial<Settings>) => save({ ...s, ...patch });
+  const voices = useVoices();
+  const voice = bestVoice(voices, s.target, navigator.languages);
   const [commands, setCommands] = useState<chrome.commands.Command[]>([]);
   useEffect(() => {
     if (typeof chrome !== "undefined" && chrome.commands)
@@ -63,6 +82,11 @@ export function Interaction({ s, save, t }: PageProps) {
             aria-label={t.speechRate}
           />
         </ListRow>
+        {voices.length > 0 && (
+          <p className="border-t border-[var(--line)] px-3.5 py-2.5 text-[12.5px] leading-relaxed text-[var(--muted)]">
+            {t.speechVoice(languageName(s.target, t.lang), voice?.name)} {t.speechTip[platform]}
+          </p>
+        )}
         <ListRow label={t.hoverKey}>
           <select
             aria-label={t.hoverKey}

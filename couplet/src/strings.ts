@@ -412,6 +412,15 @@ const en = {
   sides: { right: "Right", left: "Left" },
   hiddenSites: "Hidden on",
   speechRate: "Read-aloud speed",
+  speechVoice: (lang: string, name: string | undefined) =>
+    name
+      ? `Read-aloud picks the best voice on this computer: for ${lang}, ${name}.`
+      : `This computer has no voice for ${lang}, so the browser picks one.`,
+  speechTip: {
+    mac: "More natural voices are a free download: System Settings → Accessibility → Spoken Content → System Voice → Manage Voices. Premium and Enhanced ones sound best; restart the browser after downloading.",
+    windows: "To add voices: Settings → Time & language → Speech → Manage voices. Restart the browser after adding one.",
+    other: "",
+  },
   shortcutsNote: "Change them on the browser's shortcuts page:",
   shortcutNames: {
     "toggle-page": "Translate page / show original",
@@ -901,6 +910,13 @@ const zh: Strings = {
   sides: { right: "右边", left: "左边" },
   hiddenSites: "已隐藏的网站",
   speechRate: "朗读速度",
+  speechVoice: (lang: string, name: string | undefined) =>
+    name ? `朗读会自动用这台电脑上最好的声音，${lang}现在是 ${name}。` : `这台电脑上没有${lang}的声音，由浏览器自己选。`,
+  speechTip: {
+    mac: "更自然的声音可以免费下载：系统设置 → 辅助功能 → 朗读内容 → 系统嗓音 → 管理嗓音。带 Premium、Enhanced（高品质、增强）的效果最好，下载后重启浏览器。",
+    windows: "添加声音：设置 → 时间和语言 → 语音 → 管理语音，添加后重启浏览器。",
+    other: "",
+  },
   shortcutsNote: "在浏览器的快捷键页面里修改：",
   shortcutNames: {
     "toggle-page": "翻译网页 / 显示原文",

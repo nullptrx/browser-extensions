@@ -11,6 +11,7 @@ import { autoExpert, BUILT_IN_EXPERTS, expertFor } from "../../couplet/src/core/
 import { BUILT_IN_EXPERT_IDS } from "../../couplet/src/core/settings.ts";
 import { strings } from "../../couplet/src/strings.ts";
 import { settingsKey } from "../../couplet/src/core/pipeline.ts";
+import { bestVoice, scriptLanguage } from "../../couplet/src/core/voices.ts";
 import {
   cleanSingle, dictionary, EngineError, parseArray, parseImageBlocks, ready, systemPrompt, translate, translateImage, type Fetch,
 } from "../../couplet/src/core/engines.ts";
@@ -654,6 +655,39 @@ const job = (texts: string[], html = false) => ({ texts, from: "auto", to: "zh-C
   eq(strings.zh.errorTitle("outdated", ""), "Couplet 已经更新，刷新这个网页就能接着用。");
   g.chrome = was;
   n += 3;
+}
+
+// Read-aloud picks the best voice for the language: on the computer before online, Premium/Enhanced before plain,
+// plain before Apple's Eloquence and novelty voices; the right Chinese variant before a better voice in another.
+{
+  const v = (name: string, lang: string, localService = true, def = false) => ({ name, lang, localService, default: def });
+  const mac = [
+    v("Samantha", "en-US", true, true), v("Albert", "en-US"), v("Eddy (English (United States))", "en-US"), v("Daniel", "en-GB"),
+    v("Eddy (Chinese (China mainland))", "zh-CN"), v("Flo (Chinese (China mainland))", "zh-CN"), v("Tingting", "zh-CN"),
+    v("Meijia", "zh-TW"), v("Sinji", "zh-HK"), v("Google 普通话（中国大陆）", "zh-CN", false), v("Google US English", "en-US", false),
+    v("Kyoko", "ja-JP"), v("Grandma (Japanese (Japan))", "ja-JP"),
+  ];
+  const pick = (lang: string, list = mac, prefer: string[] = []) => bestVoice(list, lang, prefer)?.name;
+  eq(pick("zh-CN"), "Tingting");
+  eq(pick("zh-TW"), "Meijia");
+  eq(pick("en"), "Samantha");
+  eq(pick("en", mac, ["en-GB"]), "Samantha"); // the system's own default voice outranks a region tie-break
+  eq(pick("ja"), "Kyoko");
+  eq(pick("ko"), undefined);
+  eq(pick(""), undefined);
+  eq(pick("en", [...mac, v("Ava (Premium)", "en-US"), v("Evan (Enhanced)", "en-US")]), "Ava (Premium)");
+  eq(pick("en", [v("Albert", "en-US"), v("Google US English", "en-US", false)]), "Google US English");
+  eq(pick("zh-CN", [v("Google 普通话（中国大陆）", "zh-CN", false), v("Eddy (Chinese (China mainland))", "zh-CN")]), "Google 普通话（中国大陆）"); // Eloquence is too poor to prefer
+  eq(pick("zh-TW", [v("Tingting", "zh-CN"), v("Sinji", "zh-HK")]), "Tingting"); // Mandarin before Cantonese
+  eq(pick("zh-CN", [v("Sinji", "zh-HK")]), "Sinji"); // still better than nothing
+  eq(pick("zh-CN", [v("Ting-Ting", "zh_CN")]), "Ting-Ting"); // Android writes zh_CN
+  eq(pick("en", [v("Daniel", "en-GB"), v("Alex", "en-US")], ["en-GB"]), "Daniel");
+  eq(scriptLanguage("翻译这个网页"), "zh-CN");
+  eq(scriptLanguage("翻譯這個網頁"), "zh-TW");
+  eq(scriptLanguage("ありがとう"), "ja");
+  eq(scriptLanguage("안녕하세요"), "ko");
+  eq(scriptLanguage("hello"), undefined);
+  eq(scriptLanguage("123 !"), undefined);
 }
 
 if (process.env.LIVE) {

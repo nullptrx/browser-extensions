@@ -216,7 +216,7 @@ export interface Settings {
   dictionary: boolean;
   input: { enabled: boolean; target: string; /** Spaces tapped quickly in a row that trigger translation. */ spaces: number };
   ball: { enabled: boolean; side: "right" | "left"; top: number; hiddenSites: string[] };
-  /** Speech voice per language for read-aloud ("" = the browser's default). */
+  /** Read-aloud speed (the voice is picked automatically, see core/voices). */
   speechRate: number;
 
   // Video

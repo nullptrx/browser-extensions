@@ -3,6 +3,9 @@
  * shadow root so the page's CSS can't reach in and Couplet's can't leak out.
  */
 import { EngineError } from "../core/engines";
+import { AUTO } from "../core/languages";
+import { bestVoice, scriptLanguage } from "../core/voices";
+import { detectLanguage } from "../translator";
 import type { Strings } from "../strings";
 import { ensureStyle } from "./styles";
 
@@ -90,10 +93,37 @@ export function toast(text: string, ms = 2600) {
   return m;
 }
 
-export function speak(text: string, lang: string, rate: number) {
+/** The browser's voices; it lists them only after a moment the first time, so wait for that (not for ever). */
+function voices(): Promise<SpeechSynthesisVoice[]> {
+  const now = speechSynthesis.getVoices();
+  if (now.length) return Promise.resolve(now);
+  return new Promise((resolve) => {
+    const done = () => {
+      speechSynthesis.removeEventListener("voiceschanged", done);
+      resolve(speechSynthesis.getVoices());
+    };
+    speechSynthesis.addEventListener("voiceschanged", done);
+    setTimeout(done, 1000);
+  });
+}
+
+/** Reads text aloud in the best voice the computer has for `lang` (see core/voices). */
+export async function speak(text: string, lang: string, rate: number) {
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
   u.lang = lang;
   u.rate = rate;
+  const voice = bestVoice(await voices(), lang, navigator.languages);
+  if (voice) u.voice = voice;
   speechSynthesis.speak(u);
+}
+
+/** The language of text to read out: its script, else the source language set, else a detector, else the page's. */
+export async function speechLanguage(text: string, source: string): Promise<string> {
+  return (
+    scriptLanguage(text) ??
+    (source && source !== AUTO ? source : undefined) ??
+    (await detectLanguage(text).then((l) => (l === "und" ? undefined : l))) ??
+    document.documentElement.lang
+  );
 }
