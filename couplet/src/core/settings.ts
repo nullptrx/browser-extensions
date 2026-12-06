@@ -302,7 +302,8 @@ export function defaultSettings(browserLanguages: readonly string[] = ["en"]): S
     input: { enabled: true, target: target === "en" ? "zh-CN" : "en", spaces: 3 },
     ball: { enabled: true, side: "right", top: 62, hiddenSites: [] },
     speechRate: 1,
-    subtitles: { enabled: true, youtube: true, others: true, mode: "bilingual", translationFirst: false, size: 100, matchVideo: true, font: "default", bold: false, color: SUBTITLE_COLORS[0], background: "box" },
+    // The translation alone, white with an outline, a little smaller than the player's own.
+    subtitles: { enabled: true, youtube: true, others: true, mode: "translation", translationFirst: false, size: 70, matchVideo: false, font: "default", bold: false, color: SUBTITLE_COLORS[0], background: "none" },
     images: { hoverButton: true, minSize: 160 },
     privacy: false,
     glossary: [],

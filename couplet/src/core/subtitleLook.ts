@@ -9,7 +9,7 @@ export type SubtitleBackground = "box" | "soft" | "none";
 export const SUBTITLE_FONTS: SubtitleFont[] = ["default", "sans", "serif", "kai"];
 export const SUBTITLE_BACKGROUNDS: SubtitleBackground[] = ["box", "soft", "none"];
 /** The translation colours offered as swatches; the first is the default. */
-export const SUBTITLE_COLORS = ["#ffe17a", "#ffffff", "#8fd4ff", "#9cf0b0", "#ffb4c8"];
+export const SUBTITLE_COLORS = ["#ffffff", "#ffe17a", "#8fd4ff", "#9cf0b0", "#ffb4c8"];
 
 const FONTS: Record<SubtitleFont, string> = {
   default: `"YouTube Noto",Roboto,"PingFang SC","Microsoft YaHei",sans-serif`,
