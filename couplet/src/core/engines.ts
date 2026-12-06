@@ -227,15 +227,9 @@ export async function chat(engine: EngineId, c: EngineConfig, m: Chat, fetcher: 
           { type: "text", text: m.user },
         ]
       : m.user;
-    const data = (await call(fetcher, "https://api.anthropic.com/v1/messages", {
+    const data = (await call(fetcher, `${claudeBase(c)}/v1/messages`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-key": c.claude.key,
-        "anthropic-version": "2023-06-01",
-        // Required for requests that come from a browser (an extension's service worker counts).
-        "anthropic-dangerous-direct-browser-access": "true",
-      },
+      headers: { "Content-Type": "application/json", ...claudeHeaders(c) },
       body: JSON.stringify({ model: c.claude.model, max_tokens: 8192, system: m.system, temperature: m.temperature, messages: [{ role: "user", content }] }),
     })) as { content?: { type: string; text?: string }[] };
     return (data.content ?? []).filter((b) => b.type === "text").map((b) => b.text ?? "").join("");
@@ -251,6 +245,51 @@ export async function chat(engine: EngineId, c: EngineConfig, m: Chat, fetcher: 
       body: JSON.stringify({ systemInstruction: { parts: [{ text: m.system }] }, contents: [{ role: "user", parts }], generationConfig }),
     })) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
     return (data.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("");
+  }
+  throw new EngineError("setup", engine);
+}
+
+export const ANTHROPIC = "https://api.anthropic.com";
+/** The Claude service's address without a trailing /v1: Anthropic's own, or a compatible service's. */
+export const claudeBase = (c: EngineConfig) => (c.claude.baseUrl.trim() || ANTHROPIC).replace(/\/+$/, "").replace(/\/v1$/, "");
+
+function claudeHeaders(c: EngineConfig): Record<string, string> {
+  const h: Record<string, string> = {
+    "x-api-key": c.claude.key,
+    "anthropic-version": "2023-06-01",
+    // Required for requests that come from a browser (an extension's service worker counts).
+    "anthropic-dangerous-direct-browser-access": "true",
+  };
+  // Some compatible services want the key as a bearer token instead; Anthropic itself takes only x-api-key.
+  if (claudeBase(c) !== ANTHROPIC) h.Authorization = `Bearer ${c.claude.key}`;
+  return h;
+}
+
+/**
+ * The models a service offers, for the options page's "Fetch models": an OpenAI-compatible service's /models,
+ * Anthropic's model list, and the Gemini models that generate content. Sorted, without duplicates.
+ */
+export async function listModels(engine: EngineId, c: EngineConfig, fetcher: Fetch): Promise<string[]> {
+  const sorted = (ids: (string | undefined)[]) => [...new Set(ids.filter((x): x is string => !!x))].sort((a, b) => a.localeCompare(b));
+  const oa = openAiService(c, engine);
+  if (oa) {
+    if (!oa.baseUrl) throw new EngineError("setup", "openai.baseUrl");
+    const headers: Record<string, string> = {};
+    if (oa.key) headers.Authorization = `Bearer ${oa.key}`;
+    const data = (await call(fetcher, `${oa.baseUrl.replace(/\/+$/, "")}/models`, { headers })) as { data?: { id?: string }[]; models?: { id?: string; name?: string }[] };
+    return sorted([...(data.data ?? []).map((m) => m.id), ...(data.models ?? []).map((m) => m.id ?? m.name)]);
+  }
+  if (engine === "claude") {
+    if (!c.claude.key) throw new EngineError("setup", "claude.key");
+    const data = (await call(fetcher, `${claudeBase(c)}/v1/models?limit=1000`, { headers: claudeHeaders(c) })) as { data?: { id?: string }[] };
+    return sorted((data.data ?? []).map((m) => m.id));
+  }
+  if (engine === "gemini") {
+    if (!c.gemini.key) throw new EngineError("setup", "gemini.key");
+    const data = (await call(fetcher, "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000", { headers: { "x-goog-api-key": c.gemini.key } })) as {
+      models?: { name?: string; supportedGenerationMethods?: string[] }[];
+    };
+    return sorted((data.models ?? []).filter((m) => m.supportedGenerationMethods?.includes("generateContent") ?? true).map((m) => m.name?.replace(/^models\//, "")));
   }
   throw new EngineError("setup", engine);
 }

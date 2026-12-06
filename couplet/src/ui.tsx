@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ready } from "./core/engines";
 import { languageName, languages, AUTO } from "./core/languages";
-import { AUTO_EXPERT, isOpenAi, openAiService, type EngineId, type Settings } from "./core/settings";
+import { AUTO_EXPERT, isOpenAi, OPENAI_PRESETS, openAiService, type EngineId, type Settings } from "./core/settings";
 import { Icon } from "./icons";
 import { loadSettings, onSettings, saveSettings, uiLang } from "./store";
 import { strings, type Strings } from "./strings";
@@ -74,6 +74,7 @@ const LOGOS: Record<string, string> = {
   google: logo("google-translate.png"),
   microsoft: logo("microsoft.png"),
   deepl: logo("deepl.svg"),
+  openai: logo("openai.svg"),
   claude: logo("claude.svg"),
   gemini: logo("gemini.svg"),
   deepseek: logo("deepseek.svg"),
@@ -81,17 +82,27 @@ const LOGOS: Record<string, string> = {
   ollama: logo("ollama.png"),
 };
 /** Colours for services without a logo: the first letters of the name go on a tile of this colour. */
-const TILE: Record<string, string> = { openai: "#10a37f", groq: "#f55036", moonshot: "#3b3e44", qwen: "#615ced", zhipu: "#3859ff", siliconflow: "#7c3aed", xai: "#3b3e44", lmstudio: "#4d5bce" };
+const TILE: Record<string, string> = { groq: "#f55036", moonshot: "#3b3e44", qwen: "#615ced", zhipu: "#3859ff", siliconflow: "#7c3aed", xai: "#3b3e44", lmstudio: "#4d5bce" };
 const hue = (name: string) => `hsl(${[...name].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7)} 45% 48%)`;
 const initials = (name: string) => {
   const words = name.replace(/\(.*\)/, "").trim().split(/[\s_-]+/).filter(Boolean);
   return (words.length > 1 ? words[0][0] + words[1][0] : (words[0] ?? "?").slice(0, 2)).toUpperCase();
 };
 
+const origin = (url: string) => {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return "";
+  }
+};
+/** A custom service at a known provider's address (api.openai.com, api.deepseek.com, …) gets that provider's mark. */
+const presetAt = (url: string) => (origin(url) ? OPENAI_PRESETS.find((p) => p.baseUrl && origin(p.baseUrl) === origin(url))?.id : undefined);
+
 /** A service's tile: its logo on white, or its initials on a colour; greyed out when it isn't ready. */
 export function ServiceIcon({ s, engine, size = "", off }: { s: Settings; engine: EngineId; size?: "" | "lg"; off?: boolean }) {
   const o = openAiService(s.config, engine);
-  const key = o ? o.preset : engine;
+  const key = o ? (o.preset === "custom" ? (presetAt(o.baseUrl) ?? "custom") : o.preset) : engine;
   const cls = `svc ${size} ${off ? "off" : ""}`;
   if (LOGOS[key])
     return (

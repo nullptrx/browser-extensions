@@ -152,6 +152,34 @@ export function Services({ s, save, t }: PageProps) {
       />,
     );
 
+  /** The model field, with "Fetch models" beside it to pick from what the service offers. */
+  const model = (id: EngineId, value: string, on: (v: string) => void, placeholder?: string) =>
+    k(
+      t.model,
+      <span className="flex w-full max-w-[360px] min-w-0 items-center gap-2">
+        <input className={`${field} min-w-0 flex-1`} type="text" autoComplete="off" spellCheck={false} value={value} placeholder={placeholder} onChange={(e) => on(e.target.value.trim())} aria-label={t.model} />
+        <ModelPicker s={s} t={t} engine={id} value={value} onPick={on} />
+      </span>,
+    );
+
+  /** A drop-down drawn like the text fields beside it, so their text lines up. */
+  const choice = (label: string, value: string, on: (v: string) => void, options: [string, string][]) =>
+    k(
+      label,
+      <span className="relative w-full max-w-[360px]">
+        <select className={`${field} max-w-none cursor-pointer appearance-none pr-6 font-sans [&>option]:bg-[var(--card)]`} value={value} onChange={(e) => on(e.target.value)} aria-label={label}>
+          {options.map(([v, text]) => (
+            <option key={v} value={v}>
+              {text}
+            </option>
+          ))}
+        </select>
+        <span className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-[var(--faint)]">
+          <Chevron />
+        </span>
+      </span>,
+    );
+
   const host = (url: string) => url.replace(/^https?:\/\//, "").replace(/\/.*$/, "");
 
   return (
@@ -199,10 +227,15 @@ export function Services({ s, save, t }: PageProps) {
         </span>)}
         {row(
           "claude",
-          o.about.claude,
+          s.config.claude.baseUrl ? <span className="font-mono">{host(s.config.claude.baseUrl)}</span> : o.about.claude,
           <>
             {text(t.apiKey, s.config.claude.key, (key) => setC("claude", { key: key.trim() }), { secret: true })}
-            {text(t.model, s.config.claude.model, (model) => setC("claude", { model: model.trim() }), { placeholder: "claude-haiku-5-5" })}
+            {model("claude", s.config.claude.model, (m) => setC("claude", { model: m }), "claude-haiku-5-5")}
+            {text(t.baseUrl, s.config.claude.baseUrl, (baseUrl) => setC("claude", { baseUrl: baseUrl.trim() }), { placeholder: "https://api.anthropic.com" })}
+            <span />
+            <span className="pb-1.5">
+              <Note>{o.claudeCompatible}</Note>
+            </span>
           </>,
         )}
         {row(
@@ -210,7 +243,7 @@ export function Services({ s, save, t }: PageProps) {
           o.about.gemini,
           <>
             {text(t.apiKey, s.config.gemini.key, (key) => setC("gemini", { key: key.trim() }), { secret: true })}
-            {text(t.model, s.config.gemini.model, (model) => setC("gemini", { model: model.trim() }), { placeholder: "gemini-2.5-flash" })}
+            {model("gemini", s.config.gemini.model, (m) => setC("gemini", { model: m }), "gemini-2.5-flash")}
           </>,
         )}
         {row(
@@ -218,16 +251,7 @@ export function Services({ s, save, t }: PageProps) {
           o.about.deepl,
           <>
             {text(t.apiKey, s.config.deepl.key, (key) => setC("deepl", { key: key.trim() }), { secret: true })}
-            {k(
-              t.formality,
-              <select className="ghost-select text-[13px]" value={s.config.deepl.formality} onChange={(e) => setC("deepl", { formality: e.target.value as EngineConfig["deepl"]["formality"] })}>
-                {(["default", "more", "less"] as const).map((f) => (
-                  <option key={f} value={f}>
-                    {t.formalities[f]}
-                  </option>
-                ))}
-              </select>,
-            )}
+            {choice(t.formality, s.config.deepl.formality, (v) => setC("deepl", { formality: v as EngineConfig["deepl"]["formality"] }), (["default", "more", "less"] as const).map((f) => [f, t.formalities[f]]))}
           </>,
         )}
         {row(
@@ -245,32 +269,24 @@ export function Services({ s, save, t }: PageProps) {
             <span className="font-mono">{[x.model, host(x.baseUrl)].filter(Boolean).join(" · ")}</span>,
             <>
               {text(o.name, x.name, (name) => setOa(x.id, { name }), { sans: true })}
-              {k(
+              {choice(
                 t.provider,
-                <select
-                  className="ghost-select text-[13px]"
-                  value={x.preset}
-                  onChange={(e) => {
-                    const p = OPENAI_PRESETS.find((y) => y.id === e.target.value)!;
-                    const was = OPENAI_PRESETS.find((y) => y.id === x.preset);
-                    setOa(x.id, {
-                      preset: p.id,
-                      name: !x.name || x.name === was?.name.replace(/ \(.*\)$/, "") ? p.name.replace(/ \((local|DashScope|Moonshot)\)$/, "") : x.name,
-                      baseUrl: p.id === "custom" ? x.baseUrl : p.baseUrl,
-                      model: p.model || x.model,
-                    });
-                  }}
-                >
-                  {OPENAI_PRESETS.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.id === "custom" ? t.o.custom : p.name}
-                    </option>
-                  ))}
-                </select>,
+                x.preset,
+                (v) => {
+                  const p = OPENAI_PRESETS.find((y) => y.id === v)!;
+                  const was = OPENAI_PRESETS.find((y) => y.id === x.preset);
+                  setOa(x.id, {
+                    preset: p.id,
+                    name: !x.name || x.name === was?.name.replace(/ \(.*\)$/, "") ? p.name.replace(/ \((local|DashScope|Moonshot)\)$/, "") : x.name,
+                    baseUrl: p.id === "custom" ? x.baseUrl : p.baseUrl,
+                    model: p.model || x.model,
+                  });
+                },
+                OPENAI_PRESETS.map((p) => [p.id, p.id === "custom" ? t.o.custom : p.name]),
               )}
               {text(t.baseUrl, x.baseUrl, (baseUrl) => setOa(x.id, { baseUrl: baseUrl.trim() }), { placeholder: "https://…/v1" })}
               {text(t.apiKey, x.key, (key) => setOa(x.id, { key: key.trim() }), { secret: true })}
-              {text(t.model, x.model, (model) => setOa(x.id, { model: model.trim() }))}
+              {model(id, x.model, (m) => setOa(x.id, { model: m }))}
               {onDevice(s, id) && /11434/.test(x.baseUrl) && (
                 <span className="col-start-2 pt-1">
                   <Note>{t.ollamaNote}</Note>
@@ -299,6 +315,64 @@ const KEY_URLS: Partial<Record<EngineId, string>> = {
   microsoft: "https://portal.azure.com/#create/Microsoft.CognitiveServicesTextTranslation",
 };
 const keyUrl = (s: Settings, id: EngineId) => KEY_URLS[id] ?? OPENAI_PRESETS.find((p) => p.id === openAiService(s.config, id)?.preset)?.keyUrl;
+
+/** "Fetch models": asks the service for its models (with the settings on screen) and lists them, with a filter. */
+function ModelPicker({ s, t, engine, value, onPick }: { s: Settings; t: PageProps["t"]; engine: EngineId; value: string; onPick: (m: string) => void }) {
+  const [got, setGot] = useState<string[] | "busy" | { error: string } | null>(null);
+  const [q, setQ] = useState("");
+  const o = t.o;
+  async function load() {
+    if (!hasChrome) return setGot({ error: o.modelsNeedExtension });
+    setGot("busy");
+    const r = (await chrome.runtime.sendMessage({ type: "models", engine, config: s.config }).catch((e: Error) => ({ error: { message: e.message } }))) as { models: string[] } | { error: { message: string } } | undefined;
+    setGot(!r ? { error: "no reply" } : "models" in r ? r.models : { error: r.error.message });
+  }
+  const shown = Array.isArray(got) ? got.filter((m) => m.toLowerCase().includes(q.trim().toLowerCase())) : [];
+  const items: MenuItem[] =
+    got === null || got === "busy"
+      ? [{ head: o.fetchingModels }]
+      : !Array.isArray(got)
+        ? [{ head: <span className="text-[12px] text-[var(--red)]">{got.error}</span> }]
+        : !got.length
+          ? [{ head: o.noModels }]
+          : [
+              {
+                head: (
+                  <input
+                    autoFocus
+                    className={`${field} max-w-none font-sans`}
+                    placeholder={o.filterModels(got.length)}
+                    value={q}
+                    onChange={(e) => setQ(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && shown[0] && (onPick(shown[0]), (e.target as HTMLElement).blur())}
+                    aria-label={o.filterModels(got.length)}
+                  />
+                ),
+              },
+              ...shown.slice(0, 300).map((m) => ({ id: m, label: <span className="font-mono text-[12px]">{m}</span>, checked: m === value })),
+            ];
+  return (
+    <Menu
+      label={o.fetchModels}
+      width={320}
+      items={items}
+      onPick={(m) => m && onPick(m)}
+      footer={() => (
+        <button type="button" onClick={() => void load()} className="flex h-[26px] w-full items-center rounded-md px-2 text-left text-[var(--muted)] hover:bg-[var(--hover)]">
+          {o.refetchModels}
+        </button>
+      )}
+      button={
+        <span onClick={() => got === null && void load()} className={`${smallBtn} inline-flex items-center gap-1`}>
+          {o.fetchModels}
+          <Chevron />
+        </span>
+      }
+    />
+  );
+}
+
+const hasChrome = typeof chrome !== "undefined" && !!chrome.runtime?.id;
 
 /** A use's service: "Default · Google" while it follows the default service, or its own. */
 export function UsePicker({ s, t, save, f }: { s: Settings; t: PageProps["t"]; save: (s: Settings) => void; f: Feature }) {

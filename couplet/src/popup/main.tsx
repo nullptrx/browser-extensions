@@ -230,6 +230,17 @@ function Popup() {
             onChange={(mode) => send(tab?.id, { type: "setMode", mode })}
           />
         </Row>
+        <Row label={<span title={t.mainOnlyNote}>{t.mainOnly}</span>}>
+          <Seg
+            label={t.mainOnly}
+            value={s.mainOnly ? "on" : "off"}
+            options={[
+              ["off", p.manual],
+              ["on", p.auto],
+            ]}
+            onChange={(v) => set({ mainOnly: v === "on" })}
+          />
+        </Row>
         <ServiceRow s={s} t={t} engine={engine} head={!s.serviceSites[site] && s.engines.page === FOLLOW ? t.o.defaultService : p.pageUses} onPick={pickService} />
         {isAi(engine) && <ExpertRow s={s} t={t} url={url} save={save} />}
       </div>

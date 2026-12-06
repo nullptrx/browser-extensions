@@ -27,6 +27,8 @@ function service(s: Settings, e: EngineId): string {
   if (e === "google" || e === "browser") return engineName(s, t, e);
   const c = s.config[e];
   const model = "model" in c ? `, ${c.model}` : "";
+  if (e === "claude" && s.config.claude.baseUrl)
+    return `${engineName(s, t, e)} (Claude-compatible, ${s.config.claude.model} at ${hostOf(s.config.claude.baseUrl)}, key ${c.key ? "set" : "missing"})`;
   return `${engineName(s, t, e)} (key ${c.key ? "set" : "missing"}${model})`;
 }
 

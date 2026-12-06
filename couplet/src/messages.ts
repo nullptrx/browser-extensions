@@ -1,6 +1,6 @@
 /** Messages between the pages, the content script and the service worker. */
 import type { Dict, ErrorCode, ImageBlock, Kind } from "./core/engines";
-import type { EngineId, Feature } from "./core/settings";
+import type { EngineConfig, EngineId, Feature } from "./core/settings";
 import type { PageReport } from "./content/page";
 
 export interface TranslateRequest {
@@ -25,6 +25,8 @@ export type ToWorker =
   | { type: "fetchBytes"; url: string }
   | { type: "openDocs"; url?: string }
   | { type: "openOptions"; hash?: string }
+  /** The models a service offers; the options page sends the settings as they are on screen. */
+  | { type: "models"; engine: EngineId; config: EngineConfig }
   | { type: "clearCache" }
   | { type: "cacheSize" }
   /** The top frame's translation state, for the toolbar icon (and whether to offer "Don't translate this"). */

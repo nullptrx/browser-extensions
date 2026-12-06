@@ -117,7 +117,8 @@ export interface EngineConfig {
   microsoft: { key: string; region: string };
   deepl: { key: string; /** Formality for languages that have it. */ formality: "default" | "more" | "less" };
   openai: OpenAiService[];
-  claude: { key: string; model: string };
+  /** baseUrl: empty for Anthropic's own API, or another service that speaks the same (Anthropic Messages) format. */
+  claude: { key: string; model: string; baseUrl: string };
   gemini: { key: string; model: string };
 }
 
@@ -239,7 +240,7 @@ export function defaultSettings(browserLanguages: readonly string[] = ["en"]): S
       microsoft: { key: "", region: "" },
       deepl: { key: "", formality: "default" },
       openai: [],
-      claude: { key: "", model: "claude-haiku-5-5" },
+      claude: { key: "", model: "claude-haiku-5-5", baseUrl: "" },
       gemini: { key: "", model: "gemini-2.5-flash" },
     },
     ai: { systemPrompt: "", expert: AUTO_EXPERT, temperature: 0.2, batchItems: 20, batchChars: 2400, concurrency: 3, pageContext: true },
@@ -350,7 +351,7 @@ export function normalise(raw: unknown, browserLanguages: readonly string[] = ["
       microsoft: { key: str(ms.key), region: str(ms.region) },
       deepl: { key: str(dl.key), formality: pick(dl.formality, ["default", "more", "less"] as const, "default") },
       openai,
-      claude: { key: str(cl.key), model: str(cl.model, d.config.claude.model) || d.config.claude.model },
+      claude: { key: str(cl.key), model: str(cl.model, d.config.claude.model) || d.config.claude.model, baseUrl: str(cl.baseUrl).trim() },
       gemini: { key: str(ge.key), model: str(ge.model, d.config.gemini.model) || d.config.gemini.model },
     },
     ai: {

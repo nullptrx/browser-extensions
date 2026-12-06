@@ -152,6 +152,23 @@ const files = { "/report.pdf": ["application/pdf", pdf()], "/book.epub": ["appli
 function handle(q, r) {
   const path = q.url.split("?")[0];
   if (path === "/down/v1/chat/completions") return r.writeHead(503).end("{}");
+  if (path === "/v1/models") {
+    calls.push({ kind: "models", auth: q.headers.authorization });
+    return r.writeHead(200, { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" }).end(JSON.stringify({ data: [{ id: "mock-large" }, { id: "mock" }, { id: "other-model" }] }));
+  }
+  if (path === "/anthropic/v1/messages") {
+    // A Claude-compatible service: the Anthropic Messages format, answered by the same mock.
+    let body = "";
+    q.on("data", (d) => (body += d));
+    q.on("end", () => {
+      const b = JSON.parse(body);
+      calls.push({ kind: "claude", key: q.headers["x-api-key"], auth: q.headers.authorization, model: b.model });
+      const text = ai({ messages: [{ role: "system", content: b.system }, ...b.messages] });
+      r.writeHead(200, { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" }).end(JSON.stringify({ content: [{ type: "text", text }] }));
+    });
+    return;
+  }
+  if (q.method === "OPTIONS") return r.writeHead(204, { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "GET, POST" }).end();
   if (path === "/v1/chat/completions") {
     let body = "";
     q.on("data", (d) => (body += d));
@@ -593,11 +610,49 @@ await sleep(200);
 await x("[...document.querySelectorAll('button')].find(b => b.textContent === 'Test').click()");
 const tested = await until(() => x("document.querySelector('[data-result]')?.textContent ?? ''"));
 check(tested.startsWith("Works: “【译】Hello, world."), "options: testing a service", tested);
+// "Fetch models": the service's list, filtered, and a pick fills the model field and saves it.
+await x("document.querySelector('button[aria-label=\"Fetch models\"] > span').click()");
+const listed = await until(() => x("[...document.querySelectorAll('[role=menu] [role=menuitemradio]')].map(b => b.textContent.replace('✓', '').trim()).join()"));
+check(listed === "mock,mock-large,other-model" && calls.some((cl) => cl.kind === "models" && cl.auth === "Bearer test-key"), "options: fetch models lists the service's models, sorted, asked with its key", listed);
+await x("(() => { const i = document.querySelector('[role=menu] input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, 'large'); i.dispatchEvent(new Event('input', { bubbles: true })); })()");
+const filtered = await until(() => x("[...document.querySelectorAll('[role=menu] [role=menuitemradio]')].map(b => b.textContent.trim()).join()"));
+check(filtered === "mock-large", "options: the model list filters as you type", filtered);
+await x("document.querySelector('[role=menu] [role=menuitemradio]').click()");
+const picked = await until(() => x(`chrome.storage.local.get("settings").then(r => r.settings.config.openai[0].model === "mock-large" && document.querySelector('input[aria-label="Model"]').value)`));
+check(picked === "mock-large", "options: picking a model fills the field and saves it", picked);
+await x(`chrome.storage.local.get("settings").then(({ settings: s }) => { s.config.openai[0].model = "mock"; return chrome.storage.local.set({ settings: s }); })`);
+await shot(opt.s, "couplet-options-models");
+// A Claude-compatible service: the Claude row with another address talks the Anthropic format to it.
+await x(`chrome.storage.local.get("settings").then(({ settings: s }) => { s.config.claude = { key: "claude-key", model: "compat-model", baseUrl: "${ORIGIN}/anthropic" }; return chrome.storage.local.set({ settings: s }); })`);
+await sleep(300);
+await x("document.querySelector('[data-service=\"claude\"]').click()");
+await sleep(200);
+const claudeRow = await x("document.querySelector('[data-service=\"claude\"]').innerText");
+check(claudeRow.includes("127.0.0.1"), "options: a Claude-compatible service shows its address", claudeRow);
+await x("[...document.querySelectorAll('button')].find(b => b.textContent === 'Test').click()");
+const claudeTested = await until(() => x("[...document.querySelectorAll('[data-result]')].map(e => e.textContent).find(t => t.startsWith('Works')) ?? ''"));
+const claudeCall = calls.find((cl) => cl.kind === "claude");
+check(claudeTested.startsWith("Works: “【译】Hello, world.") && claudeCall?.key === "claude-key" && claudeCall.model === "compat-model", "options: testing a Claude-compatible service", { claudeTested, claudeCall });
+await shot(opt.s, "couplet-options-claude-compatible");
+await x(`chrome.storage.local.get("settings").then(({ settings: s }) => { s.config.claude = { key: "", model: "claude-haiku-5-5", baseUrl: "" }; return chrome.storage.local.set({ settings: s }); })`);
+// Logos: OpenAI's own preset, and a custom service at a known provider's address, show that provider's mark.
+await x(`chrome.storage.local.get("settings").then(({ settings: s }) => { s.config.openai.push({ id: "o2", name: "OpenAI", preset: "openai", baseUrl: "https://api.openai.com/v1", key: "", model: "gpt-5-mini" }, { id: "d2", name: "My DeepSeek", preset: "custom", baseUrl: "https://api.deepseek.com/v1", key: "", model: "deepseek-chat" }); return chrome.storage.local.set({ settings: s }); })`);
+const logos = await until(() => x(`["openai:o2", "openai:d2"].map((id) => document.querySelector('[data-service="' + id + '"] .svc img')?.src ?? "").map((src) => (/OpenAI/.test(decodeURIComponent(src)) ? "openai" : src.split("/").pop())).join()`));
+check(/^openai,deepseek[^,]*\.svg$/.test(logos), "options: OpenAI and known providers' addresses show their logos", logos);
+await shot(opt.s, "couplet-options-logos");
+await x(`chrome.storage.local.get("settings").then(({ settings: s }) => { s.config.openai = s.config.openai.filter((o) => o.id !== "o2" && o.id !== "d2"); return chrome.storage.local.set({ settings: s }); })`);
 
 const pop = await open(`${ext}/popup.html?url=${encodeURIComponent(`${ORIGIN}/article.html`)}`, 380, 600);
 const popText = await ev(c, pop.s, "document.body.innerText");
 check(popText.includes("Translate page") && popText.includes("127.0.0.1") && popText.includes("OpenAI"), "popup shows (button, site, service)", popText.slice(0, 300));
 await shot(pop.s, "couplet-7-popup");
+// The popup's "main content only" switch is the same setting as the options page's.
+const mainOnlyNow = () => x(`chrome.storage.local.get("settings").then(r => r.settings.mainOnly)`);
+const was = await mainOnlyNow();
+await ev(c, pop.s, `document.querySelector('[role=group][aria-label="Translate the main content only"] button:${was ? "first-child" : "last-child"}').click()`);
+check(await until(async () => (await mainOnlyNow()) === !was), "popup: the main-content-only switch changes the setting", await mainOnlyNow());
+await ev(c, pop.s, `document.querySelector('[role=group][aria-label="Translate the main content only"] button:${was ? "last-child" : "first-child"}').click()`);
+check(await until(async () => (await mainOnlyNow()) === was), "popup: and back", await mainOnlyNow());
 // "Copy diagnostics": the clipboard needs a focused page, so read what the popup would copy by stubbing it.
 await ev(c, pop.s, "window.__copied = ''; navigator.clipboard.writeText = (t) => { window.__copied = t; return Promise.resolve(); }; document.querySelector('[aria-label=\"Copy diagnostics\"]').click()");
 const copiedDiag = await until(() => ev(c, pop.s, "window.__copied"));

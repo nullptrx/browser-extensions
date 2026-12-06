@@ -416,6 +416,17 @@ const job = (texts: string[], html = false) => ({ texts, from: "auto", to: "zh-C
   eq([c.seen[0].headers["x-api-key"], c.seen[0].headers["anthropic-version"], c.seen[0].headers["anthropic-dangerous-direct-browser-access"]], ["ck", "2023-06-01", "true"]);
   eq(JSON.parse(c.seen[0].body).model, "claude-haiku-5-5");
   ok(typeof JSON.parse(c.seen[0].body).system === "string");
+  eq(c.seen[0].headers.Authorization, undefined, "Anthropic gets only x-api-key");
+  // A Claude-compatible service at another address, with or without /v1 and a trailing slash.
+  for (const addr of ["https://api.example.cn/anthropic", "https://api.example.cn/anthropic/v1/"]) {
+    s.config.claude.baseUrl = addr;
+    const n = c.seen.length;
+    await translate("claude", s, job(["a", "b"]), c.fetch);
+    eq(c.seen[n].url, "https://api.example.cn/anthropic/v1/messages");
+    eq([c.seen[n].headers["x-api-key"], c.seen[n].headers.Authorization], ["ck", "Bearer ck"]);
+  }
+  eq(normalise({ config: { claude: { key: "k", baseUrl: " https://api.example.cn/anthropic " } } }).config.claude.baseUrl, "https://api.example.cn/anthropic");
+  eq(normalise({ config: { claude: { key: "k" } } }).config.claude.baseUrl, "", "old settings keep Anthropic");
 }
 {
   const s = base();

@@ -2,7 +2,7 @@
  * The service worker: it talks to the translation services (its host permissions let it reach them without
  * CORS trouble), keeps the translation cache, and wires up the context menu and keyboard shortcuts.
  */
-import { dictionary, EngineError, translate, translateImage, type Fetch } from "./core/engines";
+import { dictionary, EngineError, listModels, translate, translateImage, type Fetch } from "./core/engines";
 import { cacheKey, prepare, settingsKey } from "./core/pipeline";
 import { expertFor } from "./core/experts";
 import { featureEngine, isAi, type Settings } from "./core/settings";
@@ -195,6 +195,12 @@ chrome.runtime.onMessage.addListener((msg: ToWorker, sender, reply) => {
       case "openOptions":
         await chrome.tabs.create({ url: chrome.runtime.getURL(`options.html${msg.hash ? `#${msg.hash}` : ""}`) });
         return {};
+      case "models":
+        try {
+          return { models: await listModels(msg.engine, msg.config, fetcher) };
+        } catch (e) {
+          return fail(e, msg.engine);
+        }
       case "clearCache": {
         const tx = (await db()).transaction("t", "readwrite");
         tx.objectStore("t").clear();
