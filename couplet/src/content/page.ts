@@ -347,7 +347,8 @@ export class PageTranslator {
 
   /** Translates one batch of a page and puts the translations (or what went wrong) in place. */
   private async send(s: Settings, rich: boolean, keep: Item[], parts: ReturnType<typeof serialise>[]) {
-    this.running++;
+    // The first request out tells the button and the toolbar icon that translating has started.
+    if (this.running++ === 0) this.report();
     const run = this.run;
     try {
       const out = await translateTexts(s, {

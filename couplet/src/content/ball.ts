@@ -19,8 +19,8 @@ const CSS = `
 .ball .alert{position:absolute;top:7px;width:7px;height:7px;border-radius:50%;background:var(--red);box-shadow:0 0 0 2px var(--bg);display:none}
 .right .ball .alert{right:9px}.left .ball .alert{right:12px}
 .ball.err .alert{display:block}
-.ball .spin{position:absolute;width:22px;height:22px;border-width:2px;border-color:transparent;border-top-color:var(--accent)}
-.right .ball .spin{left:12px}.left .ball .spin{left:6px}
+/* While translating, a light sweeps along the logo's two lines. */
+.ball.busy svg g{stroke:url(#couplet-shine)}
 /* The menu floats beside the button, centred on it, so showing it doesn't move the button. */
 .menu{display:none;position:absolute;top:50%;transform:translateY(-50%);flex-direction:column;width:216px;padding:4px;border-radius:9px;font-size:12px}
 .right .menu{right:calc(100% + 8px)}
@@ -140,13 +140,28 @@ export class Ball {
 
   onMoved?: (topPercent: number) => void;
 
+  /** While busy, the logo's lines fill with a light that sweeps across them (held still if the user asks for less motion). */
+  private shine(busy: boolean) {
+    this.ball.classList.toggle("busy", busy);
+    const logo = this.ball.querySelector("svg")!;
+    const defs = logo.querySelector("defs");
+    if (!busy) return defs?.remove();
+    if (defs) return; // Progress updates leave a running sweep alone, so it doesn't jump back to the start.
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    logo.prepend(
+      svg(`<svg xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="couplet-shine" gradientUnits="userSpaceOnUse" spreadMethod="repeat" x1="0" y1="0" x2="12" y2="0" gradientTransform="translate(3 0)">
+        <stop offset="0" style="stop-color:var(--bg);stop-opacity:.4"/><stop offset=".5" style="stop-color:var(--bg);stop-opacity:1"/><stop offset="1" style="stop-color:var(--bg);stop-opacity:.4"/>
+        ${still ? "" : `<animateTransform attributeName="gradientTransform" type="translate" from="0 0" to="12 0" dur="1.2s" repeatCount="indefinite"/>`}
+      </linearGradient></defs></svg>`).firstElementChild!,
+    );
+  }
+
   update(p: { on: boolean; busy: boolean; translationOnly: boolean; done: number; pending: number; subtitles: boolean; error?: string }) {
     if (!this.ui) return;
     const t = this.t();
     this.ball.classList.toggle("on", p.on);
     this.ball.classList.toggle("err", p.on && !!p.error && !p.busy);
-    this.ball.querySelector(".spin")?.remove();
-    if (p.busy) this.ball.append(h("span", { class: "spin" }));
+    this.shine(p.busy);
     this.status.className = p.error ? "head err" : "head";
     this.status.textContent = p.error ? p.error : p.on ? (p.pending ? t.pop.busy(p.done, p.pending) : t.pop.done(p.done)) : t.ballHint;
     this.status.title = this.status.textContent;
