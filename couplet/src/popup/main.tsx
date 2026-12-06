@@ -249,9 +249,9 @@ function Popup() {
         <div className="flex flex-col border-t border-[var(--line)] pt-2">
           <div className="px-1.5 pb-[3px] text-[11px] text-[var(--faint)]">{p.autoHead}</div>
           {/* The general rule first: the site's own choice is an exception to it. */}
-          <Row label={<span className="text-[var(--foreground)]">{p.foreignPages(languageName(s.target, t.lang))}</span>}>
+          <Row label={<span className="text-[var(--foreground)]">{p.foreignPages}</span>}>
             <Seg
-              label={p.foreignPages(languageName(s.target, t.lang))}
+              label={p.foreignPages}
               value={s.autoForeign ? "auto" : "manual"}
               options={[
                 ["manual", p.manual],

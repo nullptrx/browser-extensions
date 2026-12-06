@@ -434,7 +434,7 @@ export function Sites({ s, save, t }: PageProps) {
 
       <section className={panel}>
         <TickRow
-          label={t.o.autoForeign(languageName(s.target, t.lang))}
+          label={t.o.autoForeign}
           note={t.o.autoForeignNote}
           on={s.autoForeign}
           onChange={(on) => set({ autoForeign: on })}
