@@ -209,7 +209,10 @@ chrome.runtime.onMessage.addListener((msg: ToWorker, sender, reply) => {
           chrome.storage.session?.set({ dark }).catch(() => {});
           void setIcon("idle");
         }
-        if (sender.tab?.id !== undefined && sender.frameId === 0) await setIcon(msg.state, sender.tab.id);
+        if (sender.tab?.id !== undefined && sender.frameId === 0) {
+          await setIcon(msg.state, sender.tab.id);
+          await setTranslated(sender.tab.id, msg.state !== "idle", sender.tab.active);
+        }
         return {};
     }
   })().then(reply, (e) => reply(fail(e)));
@@ -236,8 +239,45 @@ const blockedUrl = (url: string | undefined) =>
 
 chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
   // A new page starts grey; the content script colours it once it translates.
-  if (info.status === "loading") void setIcon(blockedUrl(tab.url) ? "blocked" : "idle", tabId);
+  if (info.status === "loading") {
+    void setIcon(blockedUrl(tab.url) ? "blocked" : "idle", tabId);
+    void setTranslated(tabId, false, tab.active);
+  }
 });
+
+// ---------------------------------------------------------------------------------------------------------
+// "Don't translate this" in the context menu, only while the tab in front is translated. Menus are the same in
+// every tab, so it is shown or hidden as tabs and windows come to the front. Kept across worker restarts.
+
+const translatedTabs = new Set<number>();
+const restored = chrome.storage.session
+  ?.get("translatedTabs")
+  .then((r) => (r.translatedTabs as number[] | undefined)?.forEach((id) => translatedTabs.add(id)))
+  .catch(() => {});
+
+async function setTranslated(tabId: number, on: boolean, front: boolean | undefined) {
+  await restored;
+  if (on === translatedTabs.has(tabId)) {
+    if (front) showExclude(on);
+    return;
+  }
+  if (on) translatedTabs.add(tabId);
+  else translatedTabs.delete(tabId);
+  chrome.storage.session?.set({ translatedTabs: [...translatedTabs] }).catch(() => {});
+  if (front) showExclude(on);
+}
+
+const showExclude = (on: boolean) => chrome.contextMenus.update("exclude", { visible: on }).catch(() => {});
+
+async function frontTab() {
+  await restored;
+  const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  showExclude(tab?.id !== undefined && translatedTabs.has(tab.id));
+}
+
+chrome.tabs.onActivated.addListener(() => void frontTab());
+chrome.windows.onFocusChanged.addListener((w) => w !== chrome.windows.WINDOW_ID_NONE && void frontTab());
+chrome.tabs.onRemoved.addListener((tabId) => void setTranslated(tabId, false, false));
 
 // ---------------------------------------------------------------------------------------------------------
 // Context menu and shortcuts
@@ -253,8 +293,10 @@ async function menus(s: Settings) {
   chrome.contextMenus.create({ id: "page", title: t.menuPage, contexts: ["page", "frame", "link"] });
   chrome.contextMenus.create({ id: "selection", title: t.menuSelection, contexts: ["selection"] });
   chrome.contextMenus.create({ id: "image", title: t.menuImage, contexts: ["image"] });
+  chrome.contextMenus.create({ id: "exclude", title: t.menuExclude, contexts: ["page", "frame", "link"], visible: false });
   chrome.contextMenus.create({ id: "docs", title: t.menuDocs, contexts: ["action"] });
   chrome.contextMenus.create({ id: "pdf", title: t.menuPdf, contexts: ["page", "link"], targetUrlPatterns: ["*://*/*.pdf", "*://*/*.pdf?*", "file:///*.pdf"], documentUrlPatterns: ["*://*/*.pdf", "*://*/*.pdf?*", "file:///*.pdf"] });
+  await frontTab();
 }
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
@@ -262,6 +304,7 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (id === "page") send(tab?.id, { type: "toggle" });
   else if (id === "selection") send(tab?.id, { type: "selection", text: info.selectionText ?? "" }, info.frameId);
   else if (id === "image" && info.srcUrl) send(tab?.id, { type: "image", src: info.srcUrl }, info.frameId);
+  else if (id === "exclude") send(tab?.id, { type: "exclude" }, info.frameId ?? 0);
   else if (id === "docs") chrome.tabs.create({ url: chrome.runtime.getURL("docs.html") });
   else if (id === "pdf") {
     const url = info.linkUrl ?? info.pageUrl ?? tab?.url;

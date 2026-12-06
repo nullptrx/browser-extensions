@@ -25,6 +25,21 @@ interface Item {
   short?: boolean;
 }
 
+export interface PageReport {
+  active: boolean;
+  whole: boolean;
+  mode: Mode;
+  mainOnly: boolean;
+  /** Paragraphs found, by where they are: not yet on screen, sent, translated, failed, already in the target language. */
+  states: Record<"waiting" | "queued" | "busy" | "done" | "error" | "skip", number>;
+  /** Found but never sent: names, code toolbars, too short or no letters. */
+  left: { names: number; code: number; short: number };
+  /** The site rules' selectors and how many elements each finds here (-1: not a valid selector). */
+  include: { selector: string; matches: number }[];
+  exclude: { selector: string; matches: number }[];
+  lastError?: string;
+}
+
 export interface Progress {
   done: number;
   pending: number;
@@ -51,6 +66,8 @@ export class PageTranslator {
   private running = 0;
   private lastError = "";
   private lastFail: { code: ErrorCode; engine: EngineId } | null = null;
+  /** Units found but not sent, by why (for the diagnostics). */
+  private left = { names: new Set<Node>(), code: new Set<Node>(), short: new Set<Node>() };
   pageLanguage: string | undefined;
 
   constructor(
@@ -101,6 +118,7 @@ export class PageTranslator {
     this.whole = whole;
     this.lastError = "";
     this.lastFail = null;
+    this.left = { names: new Set(), code: new Set(), short: new Set() };
     this.css();
     this.io = new IntersectionObserver((entries) => this.onVisible(entries), { rootMargin: "120% 0px 120% 0px" });
     this.mo = new MutationObserver((records) => this.onMutations(records));
@@ -130,6 +148,63 @@ export class PageTranslator {
     if (this.active) this.css();
   }
 
+  /**
+   * The site's rules changed (a right-click "Don't translate this", its undo, or the options): drop translations
+   * now left out, and find what is no longer left out.
+   */
+  applyRules() {
+    if (!this.active) return;
+    const scan = this.scan();
+    for (const [key, it] of this.items) {
+      let out = false;
+      try {
+        out = !!scan.exclude && !!(it.unit.host as Element).closest(scan.exclude);
+      } catch {
+        /* a bad selector in the user's rules is ignored */
+      }
+      if (!out) continue;
+      this.remove(it);
+      it.state = "skip";
+      this.items.delete(key);
+      this.queue = this.queue.filter((q) => q !== it);
+    }
+    for (const root of this.roots()) this.add(collect(root, scan));
+    for (const it of this.items.values()) if (it.state === "waiting") this.io?.observe(it.unit.host);
+    this.report();
+  }
+
+  /** What the popup's "Copy diagnostics" says about this page. */
+  diagnose(): PageReport {
+    const s = this.settings();
+    const rules = rulesFor(s, location.href);
+    const states: Record<Item["state"], number> = { waiting: 0, queued: 0, busy: 0, done: 0, error: 0, skip: 0 };
+    for (const it of this.items.values()) states[it.state]++;
+    const selectors = (k: "include" | "exclude") =>
+      rules
+        .flatMap((r) => r[k].split("\n"))
+        .map((x) => x.trim())
+        .filter(Boolean)
+        .map((selector) => {
+          try {
+            return { selector, matches: document.querySelectorAll(selector).length };
+          } catch {
+            return { selector, matches: -1 };
+          }
+        });
+    return {
+      active: this.active,
+      whole: this.whole,
+      mode: this.mode,
+      mainOnly: s.mainOnly && !this.whole,
+      states,
+      // Counted once each however often the page is scanned again; nodes since removed aren't counted.
+      left: { names: live(this.left.names), code: live(this.left.code), short: live(this.left.short) },
+      include: selectors("include"),
+      exclude: selectors("exclude"),
+      lastError: this.lastError || undefined,
+    };
+  }
+
   setMode(mode: Mode) {
     this.mode = mode;
     this.applyMode();
@@ -145,7 +220,18 @@ export class PageTranslator {
       const key = u.nodes[0];
       if (this.items.has(key)) continue;
       const text = textOf(u);
-      if (!worthTranslating(text) || isPlainName(u, text) || isCodeToolbar(u, text)) continue;
+      if (!worthTranslating(text)) {
+        this.left.short.add(key);
+        continue;
+      }
+      if (isPlainName(u, text)) {
+        this.left.names.add(key);
+        continue;
+      }
+      if (isCodeToolbar(u, text)) {
+        this.left.code.add(key);
+        continue;
+      }
       const el = document.createElement("couplet-t");
       el.setAttribute("translate", "no");
       const it: Item = { unit: u, text, el, state: "waiting" };
@@ -486,6 +572,8 @@ export class PageTranslator {
     return this.running > 0 || this.queue.length > 0;
   }
 }
+
+const live = (nodes: Set<Node>) => Array.from(nodes).filter((n) => n.isConnected).length;
 
 /** The class and style attributes a block had before translation-only mode hid it. */
 /** A flex row or a grid: a container whose pieces sit side by side and can be pushed around. */

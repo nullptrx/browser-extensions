@@ -463,6 +463,52 @@ export const matchesAny = (url: string, patterns: string[]) => patterns.some((p)
 /** The site rules that apply to a URL; each rule's `match` holds one pattern per line. */
 export const rulesFor = (s: Settings, url: string) => s.rules.filter((r) => r.match.split("\n").some((m) => matchesSite(url, m)));
 
+const lines = (v: string) =>
+  v
+    .split("\n")
+    .map((x) => x.trim())
+    .filter(Boolean);
+
+/** The rule that holds a site's own exclusions: the one whose sites are just this site. */
+const ownRule = (s: Settings, site: string) => s.rules.find((r) => lines(r.match).join("\n").toLowerCase() === site);
+
+/**
+ * Adds a selector to the site's "never translate" list (the page's right-click "Don't translate this"), in the
+ * rule for just that site, made if there isn't one yet.
+ */
+export function addExclusion(s: Settings, url: string, selector: string): Settings {
+  const site = siteKey(url);
+  if (!site || !selector.trim()) return s;
+  const own = ownRule(s, site);
+  if (own) {
+    if (lines(own.exclude).includes(selector)) return s;
+    return { ...s, rules: s.rules.map((r) => (r === own ? { ...r, exclude: [...lines(r.exclude), selector].join("\n") } : r)) };
+  }
+  return { ...s, rules: [...s.rules, { id: Math.random().toString(36).slice(2, 9), match: site, include: "", exclude: selector, css: "" }] };
+}
+
+/** Takes a selector back out of the site's own rule (undo), and the rule too if nothing is left in it. */
+export function removeExclusion(s: Settings, url: string, selector: string): Settings {
+  const own = ownRule(s, siteKey(url));
+  if (!own || !lines(own.exclude).includes(selector)) return s;
+  const exclude = lines(own.exclude)
+    .filter((x) => x !== selector)
+    .join("\n");
+  const empty = !exclude && !own.include.trim() && !own.css.trim();
+  return { ...s, rules: empty ? s.rules.filter((r) => r !== own) : s.rules.map((r) => (r === own ? { ...r, exclude } : r)) };
+}
+
+/** Site rules as JSON to paste into a bug report or share: no ids, no empty fields, one entry per line kept as a list. */
+export function rulesJson(rules: SiteRule[]): string {
+  const out = rules.map((r) => {
+    const o: Record<string, string[]> = { match: lines(r.match) };
+    for (const k of ["include", "exclude"] as const) if (lines(r[k]).length) o[k] = lines(r[k]);
+    if (r.css.trim()) o.css = r.css.trim().split("\n");
+    return o;
+  });
+  return JSON.stringify(out, null, 2);
+}
+
 /** The key used for per-site choices (the host without "www."). */
 export const siteKey = (url: string) => {
   try {

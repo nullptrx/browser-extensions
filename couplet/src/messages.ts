@@ -1,6 +1,7 @@
 /** Messages between the pages, the content script and the service worker. */
 import type { Dict, ErrorCode, ImageBlock, Kind } from "./core/engines";
 import type { EngineId, Feature } from "./core/settings";
+import type { PageReport } from "./content/page";
 
 export interface TranslateRequest {
   type: "translate";
@@ -26,7 +27,7 @@ export type ToWorker =
   | { type: "openOptions"; hash?: string }
   | { type: "clearCache" }
   | { type: "cacheSize" }
-  /** The top frame's translation state, for the toolbar icon. */
+  /** The top frame's translation state, for the toolbar icon (and whether to offer "Don't translate this"). */
   | { type: "icon"; state: "idle" | "busy" | "done" | "error"; /** The browser is in dark mode. */ dark: boolean };
 
 export interface Failure {
@@ -48,7 +49,20 @@ export type ToTab =
   | { type: "image"; src: string }
   | { type: "images" }
   | { type: "retry" }
-  | { type: "state" };
+  | { type: "state" }
+  /** The context menu's "Don't translate this": the block last right-clicked in this frame. */
+  | { type: "exclude" }
+  | { type: "diagnose" };
+
+/** The top frame's answer to "diagnose", for the popup's "Copy diagnostics". */
+export interface Diagnosis {
+  /** The address without its query and fragment (they can hold tokens). */
+  url: string;
+  declaredLanguage?: string;
+  pageLanguage?: string;
+  frames: number;
+  page: PageReport;
+}
 
 export interface TabState {
   translated: boolean;

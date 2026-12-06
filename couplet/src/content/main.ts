@@ -5,17 +5,19 @@
  */
 import { sameLanguage } from "../core/languages";
 import { autoTranslate, matchesAny, modeFor, siteKey, type Mode, type Settings } from "../core/settings";
-import type { TabState, ToTab } from "../messages";
+import type { Diagnosis, TabState, ToTab } from "../messages";
 import { loadSettings, onSettings, saveSettings, uiLang } from "../store";
 import { engineName, strings } from "../strings";
 import { detectLanguage } from "../translator";
 import { Ball } from "./ball";
 import { unitAt } from "./dom";
+import { blockAt, exclude } from "./exclude";
 import { Images } from "./images";
 import { InputTranslation } from "./input";
 import { PageTranslator, type Progress } from "./page";
 import { Selection } from "./selection";
 import { Subtitles } from "./subtitles";
+import { toast } from "./ui";
 
 declare global {
   interface Window {
@@ -106,9 +108,11 @@ async function main() {
   onSettings((next) => {
     const restyle = next.style !== s.style || next.color !== s.color || next.css !== s.css || JSON.stringify(next.rules) !== JSON.stringify(s.rules);
     const retarget = next.target !== s.target || next.engines.page !== s.engines.page || next.mainOnly !== s.mainOnly;
+    const rules = JSON.stringify(next.rules) !== JSON.stringify(s.rules);
     s = next;
     ball.sync();
     if (restyle) page.restyle();
+    if (rules && !retarget) page.applyRules();
     subtitles.restyle();
     if (retarget && page.active) {
       page.stop();
@@ -126,6 +130,10 @@ async function main() {
     const u = unitAt(mouse.x, mouse.y, { mainOnly: false, exclude: "" });
     if (u) page.translateOne(u);
   });
+
+  // The element last right-clicked, for the context menu's "Don't translate this".
+  let clicked: Element | null = null;
+  document.addEventListener("contextmenu", (e) => (clicked = (e.composedPath()[0] as Element) ?? null), true);
 
   chrome.runtime.onMessage.addListener((m: ToTab, _sender, reply) => {
     switch (m.type) {
@@ -159,6 +167,25 @@ async function main() {
       case "retry":
         page.retry();
         break;
+      case "exclude": {
+        // Sent only to the frame that was right-clicked.
+        const block = blockAt(clicked);
+        if (block) void exclude(block, settings, t);
+        else toast(t().excludeNothing);
+        return;
+      }
+      case "diagnose": {
+        if (!top) return;
+        const d: Diagnosis = {
+          url: location.origin + location.pathname,
+          declaredLanguage: document.documentElement.lang || undefined,
+          pageLanguage: page.pageLanguage,
+          frames: window.frames.length,
+          page: page.diagnose(),
+        };
+        reply(d);
+        return;
+      }
       case "state": {
         if (!top) return;
         const state: TabState = {

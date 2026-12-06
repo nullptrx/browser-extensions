@@ -6,7 +6,7 @@ import {
   batches, detectedIsTarget, fill, hash, inTarget, maskPrivate, maskTerms, splitLong, termsIn, unmask, worthTranslating,
 } from "../../couplet/src/core/text.ts";
 import { defaultTarget, findLanguage, languages, sameLanguage } from "../../couplet/src/core/languages.ts";
-import { autoTranslate, defaultSettings, featureEngine, matchesSite, modeFor, normalise, rulesFor, type Settings } from "../../couplet/src/core/settings.ts";
+import { addExclusion, autoTranslate, defaultSettings, featureEngine, matchesSite, modeFor, normalise, removeExclusion, rulesFor, rulesJson, type Settings } from "../../couplet/src/core/settings.ts";
 import { autoExpert, BUILT_IN_EXPERTS, expertFor } from "../../couplet/src/core/experts.ts";
 import { BUILT_IN_EXPERT_IDS } from "../../couplet/src/core/settings.ts";
 import { strings } from "../../couplet/src/strings.ts";
@@ -162,6 +162,22 @@ ok(!matchesSite("https://example.com/", "  "));
   s.rules = [{ id: "1", match: "a.com\nb.com/docs", include: "article", exclude: "", css: "" }];
   eq(rulesFor(s, "https://b.com/docs/1").length, 1);
   eq(rulesFor(s, "https://b.com/").length, 0);
+
+  // Right-click "Don't translate this": into the site's own rule, made when missing, and undone.
+  let r = addExclusion(s, "https://www.c.com/x", ".ad");
+  eq(r.rules.length, 2, "a rule made for the site");
+  eq([r.rules[1].match, r.rules[1].exclude], ["c.com", ".ad"]);
+  r = addExclusion(r, "https://c.com/y", "#side p");
+  eq(r.rules[1].exclude, ".ad\n#side p", "the site's rule gets the next one");
+  eq(addExclusion(r, "https://c.com/", ".ad"), r, "the same selector twice is kept once");
+  eq(addExclusion(r, "https://a.com/", ".x").rules.length, 3, "a rule for several sites isn't this site's own");
+  r = removeExclusion(r, "https://c.com/", ".ad");
+  eq(r.rules[1].exclude, "#side p");
+  r = removeExclusion(r, "https://c.com/", "#side p");
+  eq(r.rules.length, 1, "an emptied rule goes away");
+  const kept = addExclusion({ ...s, rules: [...s.rules, { id: "2", match: "d.com", include: "main", exclude: "", css: "" }] }, "https://d.com/", ".nav");
+  eq(removeExclusion(kept, "https://d.com/", ".nav").rules[1], { id: "2", match: "d.com", include: "main", exclude: "", css: "" }, "a rule with other things in it stays");
+  eq(JSON.parse(rulesJson([{ id: "9", match: "e.com\n f.com ", include: "", exclude: ".a\n\n.b", css: "" }])), [{ match: ["e.com", "f.com"], exclude: [".a", ".b"] }], "copied rules: no ids, no empty fields");
 }
 
 // ---------------------------------------------------------------- subtitles

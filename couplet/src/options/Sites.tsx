@@ -6,6 +6,7 @@ import {
   allEngines,
   isAi,
   matchesAny,
+  rulesJson,
   siteKey,
   type EngineId,
   type Mode,
@@ -523,6 +524,12 @@ function Pick({
 
 /** The selectors for sites where Couplet picks the wrong text. */
 function Rules({ s, save, t }: PageProps) {
+  const [copied, setCopied] = useState(false);
+  const copyRules = () =>
+    navigator.clipboard.writeText(rulesJson(s.rules)).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    });
   const setRule = (id: string, patch: Partial<SiteRule>) =>
     save({
       ...s,
@@ -569,27 +576,39 @@ function Rules({ s, save, t }: PageProps) {
           </button>
         </div>
       ))}
-      <button
-        type="button"
-        className={`${smallBtn} self-start`}
-        onClick={() =>
-          save({
-            ...s,
-            rules: [
-              ...s.rules,
-              {
-                id: Math.random().toString(36).slice(2, 9),
-                match: "",
-                include: "",
-                exclude: "",
-                css: "",
-              },
-            ],
-          })
-        }
-      >
-        + {t.addRule}
-      </button>
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          className={smallBtn}
+          onClick={() =>
+            save({
+              ...s,
+              rules: [
+                ...s.rules,
+                {
+                  id: Math.random().toString(36).slice(2, 9),
+                  match: "",
+                  include: "",
+                  exclude: "",
+                  css: "",
+                },
+              ],
+            })
+          }
+        >
+          + {t.addRule}
+        </button>
+        {s.rules.length > 0 && (
+          <>
+            <button type="button" className={smallBtn} onClick={copyRules}>
+              {copied ? t.copied : t.copyRules}
+            </button>
+            <span className="text-[12px] text-[var(--faint)]">
+              {t.copyRulesNote}
+            </span>
+          </>
+        )}
+      </div>
     </div>
   );
 }

@@ -4,7 +4,8 @@ import { allExperts, autoExpert, chosenExpert } from "../core/experts";
 import { AUTO, languageName } from "../core/languages";
 import { allEngines, autoTranslate, featureEngine, isAi, matchesAny, siteKey, type EngineId, type Mode, type Settings } from "../core/settings";
 import { Icon } from "../icons";
-import type { TabState, ToTab } from "../messages";
+import { diagnosticsText } from "../diagnostics";
+import type { Diagnosis, TabState, ToTab } from "../messages";
 import { engineName, expertName, type Strings } from "../strings";
 import "../style.css";
 import { Chevron, ExpertIcon, languageOptions, Logo, Menu, onDevice, Seg, serviceReady, ServiceIcon, Tick, useSettings, type MenuItem } from "../ui";
@@ -47,6 +48,7 @@ function Popup() {
   const { s, save, t } = useSettings();
   const [tab, setTab] = useState<chrome.tabs.Tab>();
   const [state, setState] = useState<TabState | null | undefined>(undefined);
+  const [copied, setCopied] = useState(false);
   const fakeUrl = params.get("url") ?? (hasChrome ? null : "https://www.nytimes.com/2026/12/05/science/bread.html");
   const url = fakeUrl ?? tab?.url ?? "";
 
@@ -74,6 +76,13 @@ function Popup() {
   const isPdf = /\.pdf($|[?#])/i.test(url);
   const site = siteKey(url);
   const set = (patch: Partial<Settings>) => save({ ...s, ...patch });
+  const diagnose = async () => {
+    const d = (await send(tab?.id, { type: "diagnose" })) as Diagnosis | undefined;
+    const env = { version: hasChrome ? chrome.runtime.getManifest().version : "dev", userAgent: navigator.userAgent };
+    await navigator.clipboard.writeText(diagnosticsText(s, url, d ?? null, env));
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1600);
+  };
 
   const head = (
     <div className="flex items-center justify-between px-1 pt-0.5">
@@ -188,6 +197,9 @@ function Popup() {
             <button type="button" onClick={() => openOptions("services")} className="text-[var(--muted)] hover:text-[var(--foreground)]">
               {state.errorCode === "key" || state.errorCode === "setup" ? p.fixKey : p.fixService}
             </button>
+            <button type="button" onClick={diagnose} title={p.diagnoseNote} className="ml-auto text-[var(--muted)] hover:text-[var(--foreground)]">
+              {copied ? p.diagnosed : p.diagnose}
+            </button>
           </span>
         </div>
       )}
@@ -265,6 +277,9 @@ function Popup() {
         <FootLink icon="docs" muted onClick={() => chrome.runtime.sendMessage({ type: "openDocs" })}>
           {p.docs}
         </FootLink>
+        <button type="button" onClick={diagnose} title={`${p.diagnose}\n${p.diagnoseNote}`} aria-label={p.diagnose} className="-mr-0.5 inline-flex items-center gap-1 text-[11.5px] text-[var(--muted)] hover:text-[var(--foreground)]">
+          {copied ? p.diagnosed : <Icon name="report" size={14} />}
+        </button>
       </Foot>
     </Shell>
   );

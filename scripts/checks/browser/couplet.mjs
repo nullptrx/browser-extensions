@@ -300,6 +300,23 @@ await q("document.querySelector('#li1').firstChild.textContent = 'First item, ch
 check(await until(() => q("document.querySelector('#li1 couplet-t:not(.couplet-wait)')?.textContent === '【译】First item, changed by the page'")), "a paragraph the page changes is translated again", await q("document.querySelector('#li1').innerHTML"));
 await shot(page.s, "couplet-1-bilingual");
 
+// Right-click "Don't translate this part": the block's translation goes, the site gets a rule, undo brings it back.
+const rulesNow = () => x(`chrome.storage.local.get("settings").then(r => r.settings.rules)`);
+await q("document.querySelector('#li2').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, composed: true }))");
+await toTab("/article.html", { type: "exclude" });
+check(await until(() => q("!document.querySelector('#li2 couplet-t')")), "excluded block: its translation is removed", await q("document.querySelector('#li2').innerHTML"));
+const exRules = await rulesNow();
+check(exRules.length === 1 && exRules[0].match === "127.0.0.1" && !!exRules[0].exclude && (await q(`document.querySelector(${JSON.stringify(exRules[0].exclude)}) === document.querySelector('#li2')`)), "excluded block: a rule for the site with a selector that finds it", exRules);
+const toastText = await q("[...document.querySelectorAll('couplet-ui')].map(u => u.shadowRoot.textContent).join('|')");
+check(toastText.includes("Won't translate this here again") && toastText.includes("Undo"), "excluded block: a message with undo", toastText);
+check(await q("!!document.querySelector('#li1 couplet-t')"), "excluded block: the rest stays translated", null);
+await shot(page.s, "couplet-1b-excluded");
+const diag = await toTab("/article.html", { type: "diagnose" });
+check(diag?.url === `${ORIGIN}/article.html` && diag.page.active && diag.page.states.done > 5 && diag.page.exclude[0]?.matches === 1, "diagnose: the page's state and how many elements each rule finds", diag);
+await q("[...document.querySelectorAll('couplet-ui')].flatMap(u => [...u.shadowRoot.querySelectorAll('button')]).find(b => b.textContent === 'Undo').click()");
+check(await until(async () => (await rulesNow()).length === 0), "undo: the rule made for it is gone", await rulesNow());
+check(await until(() => q("document.querySelector('#li2 couplet-t:not(.couplet-wait)')?.textContent === '【译】Second item, a little longer than the first one'")), "undo: the block is translated again", await q("document.querySelector('#li2').innerHTML"));
+
 // Translation only, and back.
 await toTab("/article.html", { type: "setMode", mode: "translation" });
 await sleep(400);
@@ -556,6 +573,10 @@ const pop = await open(`${ext}/popup.html?url=${encodeURIComponent(`${ORIGIN}/ar
 const popText = await ev(c, pop.s, "document.body.innerText");
 check(popText.includes("Translate page") && popText.includes("127.0.0.1") && popText.includes("OpenAI"), "popup shows (button, site, service)", popText.slice(0, 300));
 await shot(pop.s, "couplet-7-popup");
+// "Copy diagnostics": the clipboard needs a focused page, so read what the popup would copy by stubbing it.
+await ev(c, pop.s, "window.__copied = ''; navigator.clipboard.writeText = (t) => { window.__copied = t; return Promise.resolve(); }; document.querySelector('[aria-label=\"Copy diagnostics\"]').click()");
+const copiedDiag = await until(() => ev(c, pop.s, "window.__copied"));
+check(copiedDiag.startsWith("### Couplet diagnostics") && copiedDiag.includes(`Page: ${ORIGIN}/article.html`) && copiedDiag.includes("Page service: ") && !copiedDiag.includes("test-key"), "popup: copy diagnostics (no keys)", copiedDiag);
 
 const ours = errors.filter((e) => !/Failed to load resource|favicon|net::ERR/.test(e));
 check(ours.length === 0, "no errors on any page", ours);

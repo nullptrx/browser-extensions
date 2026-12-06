@@ -72,6 +72,12 @@ const PATHS = {
       <path d="M8 10h8M8 14h5" />
     </>
   ),
+  report: (
+    <>
+      <rect x="6" y="4.5" width="12" height="16" rx="2" />
+      <path d="M9.5 3.5h5v2.5h-5zM9 11h6M9 14.5h4" />
+    </>
+  ),
   search: (
     <>
       <circle cx="10.5" cy="10.5" r="6.5" />
