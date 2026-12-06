@@ -11,13 +11,15 @@ const CSS = `
 .wrap{position:fixed;z-index:2147483646}
 .wrap.right{right:0}
 .wrap.left{left:0}
-.ball{width:40px;height:36px;display:flex;align-items:center;justify-content:center;color:var(--faint);cursor:grab;position:relative;border-radius:0;transition:color .15s}
-.right .ball{border-radius:18px 0 0 18px;padding-left:3px}
-.left .ball{border-radius:0 18px 18px 0;padding-right:3px}
+.ball{width:32px;height:36px;display:flex;align-items:center;justify-content:center;color:var(--faint);cursor:grab;position:relative;border-radius:0;transition:color .15s}
+/* The logo sits at the centre of the rounded end. */
+.right .ball{border-radius:18px 0 0 18px;padding-left:4px}
+.left .ball{border-radius:0 18px 18px 0;padding-right:4px}
+.ball svg{width:22px;height:22px}
 .wrap:hover .ball{color:var(--muted)}
 .ball.on,.wrap:hover .ball.on{color:var(--accent)}
-.ball .alert{position:absolute;top:7px;width:7px;height:7px;border-radius:50%;background:var(--red);box-shadow:0 0 0 2px var(--bg);display:none}
-.right .ball .alert{right:9px}.left .ball .alert{right:12px}
+.ball .alert{position:absolute;top:5px;width:7px;height:7px;border-radius:50%;background:var(--red);box-shadow:0 0 0 2px var(--bg);display:none}
+.right .ball .alert{right:2px}.left .ball .alert{right:6px}
 .ball.err .alert{display:block}
 /* While translating, a light sweeps along the logo's two lines. */
 .ball.busy svg g{stroke:url(#couplet-shine)}
