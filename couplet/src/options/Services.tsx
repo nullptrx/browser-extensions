@@ -15,6 +15,7 @@ import {
   type OpenAiService,
   type Settings,
 } from "../core/settings";
+import type { ErrorCode } from "../core/engines";
 import { Icon, type IconName } from "../icons";
 import { engineName } from "../strings";
 import { hasOnDevice, translateTexts } from "../translator";
@@ -320,12 +321,23 @@ const keyUrl = (s: Settings, id: EngineId) => KEY_URLS[id] ?? OPENAI_PRESETS.fin
 function ModelPicker({ s, t, engine, value, onPick }: { s: Settings; t: PageProps["t"]; engine: EngineId; value: string; onPick: (m: string) => void }) {
   const [got, setGot] = useState<string[] | "busy" | { error: string } | null>(null);
   const [q, setQ] = useState("");
+  // The address and key the list came from: opening the menu again after they change (or after an error) asks again.
+  const from = JSON.stringify(openAiService(s.config, engine) ?? (engine in s.config ? s.config[engine as keyof EngineConfig] : null));
+  const [asked, setAsked] = useState("");
   const o = t.o;
   async function load() {
+    setAsked(from);
     if (!hasChrome) return setGot({ error: o.modelsNeedExtension });
     setGot("busy");
-    const r = (await chrome.runtime.sendMessage({ type: "models", engine, config: s.config }).catch((e: Error) => ({ error: { message: e.message } }))) as { models: string[] } | { error: { message: string } } | undefined;
-    setGot(!r ? { error: "no reply" } : "models" in r ? r.models : { error: r.error.message });
+    const r = (await chrome.runtime.sendMessage({ type: "models", engine, config: s.config }).catch((e: Error) => ({ error: { code: "network", message: e.message } }))) as
+      | { models: string[] }
+      | { error: { code: ErrorCode; message: string } }
+      | undefined;
+    if (!r) return setGot({ error: o.modelsOldWorker }); // A service worker from before "Fetch models" ignores the message.
+    if ("models" in r) return setGot(r.models);
+    const name = engineName(s, t, engine);
+    const { code, message } = r.error;
+    setGot({ error: code === "setup" ? t.errorTitle("setup", name) : /^40[45]\b/.test(message) ? o.noModelList : `${t.errorTitle(code, name)} · ${message}` });
   }
   const shown = Array.isArray(got) ? got.filter((m) => m.toLowerCase().includes(q.trim().toLowerCase())) : [];
   const items: MenuItem[] =
@@ -363,7 +375,7 @@ function ModelPicker({ s, t, engine, value, onPick }: { s: Settings; t: PageProp
         </button>
       )}
       button={
-        <span onClick={() => got === null && void load()} className={`${smallBtn} inline-flex items-center gap-1`}>
+        <span onClick={() => (got === null || (!Array.isArray(got) && got !== "busy") || asked !== from) && void load()} className={`${smallBtn} inline-flex items-center gap-1`}>
           {o.fetchModels}
           <Chevron />
         </span>

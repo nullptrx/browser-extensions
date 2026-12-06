@@ -622,6 +622,14 @@ const picked = await until(() => x(`chrome.storage.local.get("settings").then(r 
 check(picked === "mock-large", "options: picking a model fills the field and saves it", picked);
 await x(`chrome.storage.local.get("settings").then(({ settings: s }) => { s.config.openai[0].model = "mock"; return chrome.storage.local.set({ settings: s }); })`);
 await shot(opt.s, "couplet-options-models");
+// A service worker from before "Fetch models" doesn't answer: say to reload the extension instead of failing silently.
+await x("window.__send = chrome.runtime.sendMessage; chrome.runtime.sendMessage = (m) => (m.type === 'models' ? Promise.resolve(undefined) : window.__send(m))");
+await x("document.querySelector('button[aria-label=\"Fetch models\"] > span').click()");
+await sleep(200);
+await x("[...document.querySelectorAll('button')].find((b) => b.textContent === 'Fetch again').click()");
+const oldWorker = await until(() => x("document.querySelector('[role=menu]')?.innerText ?? ''").then((t) => (t.includes("chrome://extensions") ? t : "")));
+check(oldWorker.includes("Reload"), "options: fetch models with an outdated background says to reload the extension", oldWorker);
+await x("chrome.runtime.sendMessage = window.__send; document.querySelector('button[aria-label=\"Fetch models\"] > span').click()");
 // A Claude-compatible service: the Claude row with another address talks the Anthropic format to it.
 await x(`chrome.storage.local.get("settings").then(({ settings: s }) => { s.config.claude = { key: "claude-key", model: "compat-model", baseUrl: "${ORIGIN}/anthropic" }; return chrome.storage.local.set({ settings: s }); })`);
 await sleep(300);
