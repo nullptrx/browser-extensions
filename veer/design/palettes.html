@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8" />
+<title>Veer 配色方案</title>
+<!--
+  Palette proposals for Veer, shown on the real popup and options pages (served by `npm run veer:dev`, open
+  http://localhost:5181/design/palettes.html). Each frame loads the real page and gets the palette's colours
+  injected over style.css. Mockup only: not part of the build.
+-->
+<style>
+  :root { --bg: #ececea; --fg: #1b1b1b; --muted: #6a6a6a; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--fg); }
+  header { padding: 28px 36px 8px; }
+  h1 { font-size: 20px; margin: 0 0 6px; font-weight: 600; }
+  header p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.6; max-width: 900px; }
+  section { padding: 22px 36px 26px; border-top: 1px solid #d8d8d4; }
+  .head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 4px; }
+  h2 { font-size: 16px; margin: 0; font-weight: 600; }
+  .head span { color: var(--muted); font-size: 13px; }
+  .desc { margin: 0 0 14px; color: var(--muted); font-size: 12.5px; line-height: 1.6; max-width: 900px; }
+  .row { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; margin-bottom: 14px; }
+  .label { width: 34px; flex-shrink: 0; white-space: nowrap; font-size: 12px; color: var(--muted); padding-top: 6px; }
+  .frame { border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.1), 0 8px 24px rgb(0 0 0 / 0.12); flex-shrink: 0; }
+  .frame iframe { border: 0; display: block; }
+  .popup iframe { width: 320px; height: 420px; }
+  .opts { width: 600px; height: 420px; }
+  .opts iframe { width: 1200px; height: 840px; transform: scale(0.5); transform-origin: 0 0; }
+  .sw { display: flex; flex-direction: column; gap: 5px; padding-top: 2px; }
+  .sw div { display: flex; align-items: center; gap: 7px; font: 11px ui-monospace, Menlo, monospace; color: var(--muted); }
+  .sw i { width: 16px; height: 16px; border-radius: 4px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Veer 配色方案</h1>
+  <p>每套配色都用真实的弹窗和选项页展示（开发服务器的示例数据），上面一行亮色，下面一行暗色。暗色的背景都按 Chrome 自己的深色菜单定（#191B1F 一类），装上以后弹窗和浏览器菜单是一体的。挑一套，或者说哪套的哪部分好看，我再调。</p>
+</header>
+<main id="main"></main>
+<script>
+const PALETTES = [
+  {
+    id: "now", name: "现在", sub: "暖白 + 中性深灰",
+    desc: "现在装着的配色：亮色是偏暖的米白底、纯白卡片；暗色是刚改的 #191B1F。两边冷暖不一致，亮色发黄、暗色发冷。",
+    light: { background: "#f7f7f5", foreground: "#171717", muted: "#62666b", faint: "#9a9ea3", line: "#e4e4e0", card: "#ffffff", button: "#111111", "button-fg": "#ffffff", red: "#c8382d", green: "#2f9c5c", blue: "#2b7de9", amber: "#b77d1c" },
+    dark: { background: "#191b1f", foreground: "#e2e3e5", muted: "#a4a8ae", faint: "#80858c", line: "#34373d", card: "#212328", button: "#e2e3e5", "button-fg": "#191b1f", red: "#f07a70", green: "#4dbb7c", blue: "#5b9ef2", amber: "#e3a94f" },
+  },
+  {
+    id: "a", name: "A　原生", sub: "跟 Chrome 自己的界面一个调子",
+    desc: "冷一点的中性灰，文字和次要文字用 Chrome 设置页同一类灰。亮色弹窗是纯白，和 Chrome 的亮色菜单一样；选项页是很浅的灰底配白卡片。暗色卡片比底色亮一档，分层清楚但不跳。最不抢眼、最像浏览器自带的。",
+    light: { background: "#f8f9fa", foreground: "#1f2023", muted: "#5f6368", faint: "#9aa0a6", line: "#e3e5e8", card: "#ffffff", button: "#1f2023", "button-fg": "#ffffff", red: "#d93025", green: "#188038", blue: "#1a73e8", amber: "#b06000" },
+    dark: { background: "#191b1f", foreground: "#e3e4e6", muted: "#a8acb3", faint: "#7c818a", line: "#30333a", card: "#22252a", button: "#e3e4e6", "button-fg": "#191b1f", red: "#f28b82", green: "#81c995", blue: "#8ab4f8", amber: "#fdd663" },
+    popupLight: { background: "#ffffff", card: "#f6f7f9" },
+  },
+  {
+    id: "b", name: "B　靛青", sub: "带一点 Veer 图标的蓝",
+    desc: "所有灰都掺一点蓝，和蓝色硬币图标呼应。亮色是很淡的蓝灰底，暗色是带蓝的深石板色。比 A 有个性，但仍然安静；彩色的情景模式圆点在这种底上最显眼。",
+    light: { background: "#f4f6fa", foreground: "#18202e", muted: "#5a6578", faint: "#97a1b2", line: "#e0e5ee", card: "#ffffff", button: "#1b2638", "button-fg": "#ffffff", red: "#d23b30", green: "#23935a", blue: "#2b6fe0", amber: "#b47614" },
+    dark: { background: "#171b22", foreground: "#e1e6ee", muted: "#9ca6b6", faint: "#6f7a8c", line: "#2a313d", card: "#1f252e", button: "#e1e6ee", "button-fg": "#171b22", red: "#f2867c", green: "#5cc98c", blue: "#74a8ff", amber: "#ebb65c" },
+    popupLight: { background: "#ffffff", card: "#f4f6fa" },
+  },
+  {
+    id: "c", name: "C　纸墨", sub: "保留现在亮色的暖调，暗色也跟着暖",
+    desc: "如果喜欢现在亮色的米白，就把暗色也做成暖的：深咖啡灰底、米色文字，读起来像夜间模式的阅读器。和 Chrome 的冷灰菜单会有一点色差。",
+    light: { background: "#f6f4ef", foreground: "#24211c", muted: "#6e685e", faint: "#a39d92", line: "#e6e1d6", card: "#fffdf9", button: "#24211c", "button-fg": "#fffdf9", red: "#c23a2c", green: "#3a8f57", blue: "#2f6fd6", amber: "#a8741a" },
+    dark: { background: "#1c1b19", foreground: "#e8e4dc", muted: "#a69f93", faint: "#7c766c", line: "#35322d", card: "#252320", button: "#e8e4dc", "button-fg": "#1c1b19", red: "#ee8a7c", green: "#79c08e", blue: "#82aef0", amber: "#e6b765" },
+  },
+];
+
+function css(p, theme) {
+  const vars = Object.entries(p).map(([k, v]) => `--${k}: ${v} !important;`).join(" ");
+  const pct = theme === "dark" ? 6 : 4;
+  return `:root:root[data-theme] { color-scheme: ${theme}; ${vars}
+    --hover: color-mix(in srgb, var(--foreground) ${pct}%, transparent) !important;
+    --well: color-mix(in srgb, var(--foreground) ${pct - 1}%, transparent) !important; }`;
+}
+
+function frame(cls, src, palette, theme) {
+  const box = document.createElement("div");
+  box.className = "frame " + cls;
+  const f = document.createElement("iframe");
+  f.src = src;
+  f.addEventListener("load", () => {
+    const d = f.contentDocument;
+    const s = d.createElement("style");
+    s.textContent = css(palette, theme);
+    d.head.appendChild(s);
+    // Keep the theme fixed for this frame whatever the page's own setting says.
+    const set = () => { if (d.documentElement.dataset.theme !== theme) d.documentElement.dataset.theme = theme; };
+    set();
+    new MutationObserver(set).observe(d.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  });
+  box.appendChild(f);
+  return box;
+}
+
+function swatches(p) {
+  const el = document.createElement("div");
+  el.className = "sw";
+  for (const k of ["background", "card", "line", "foreground", "muted"]) {
+    el.insertAdjacentHTML("beforeend", `<div><i style="background:${p[k]}"></i>${k === "background" ? "底" : k === "card" ? "卡片" : k === "line" ? "线" : k === "foreground" ? "字" : "次要"} ${p[k]}</div>`);
+  }
+  return el;
+}
+
+const main = document.getElementById("main");
+for (const p of PALETTES) {
+  const sec = document.createElement("section");
+  sec.id = p.id;
+  sec.innerHTML = `<div class="head"><h2>${p.name}</h2><span>${p.sub}</span></div><p class="desc">${p.desc}</p>`;
+  for (const theme of ["light", "dark"]) {
+    const row = document.createElement("div");
+    row.className = "row";
+    row.insertAdjacentHTML("beforeend", `<div class="label">${theme === "light" ? "亮色" : "暗色"}</div>`);
+    const popupPalette = { ...p[theme], ...(theme === "light" ? p.popupLight : p.popupDark) };
+    row.appendChild(frame("popup", "../popup.html", popupPalette, theme));
+    row.appendChild(frame("opts", "../options.html", p[theme], theme));
+    row.appendChild(swatches(p[theme]));
+    sec.appendChild(row);
+  }
+  main.appendChild(sec);
+}
+</script>
+</body>
+</html>

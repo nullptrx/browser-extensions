@@ -5,46 +5,65 @@
 :root {
   --faint: #9a9ea3;
   --hover: color-mix(in srgb, var(--foreground) 4%, transparent);
-  --well: color-mix(in srgb, var(--foreground) 4%, transparent);
+  --well: color-mix(in srgb, var(--foreground) 4.5%, transparent);
+  --field: var(--card);
+  --field-line: var(--line);
   --red: #c8382d;
   --green: #2f9c5c;
   --blue: #2b7de9;
   --amber: #b77d1c;
+  --switch-on: var(--blue);
 }
 
 /*
  * The theme: ui.tsx always sets <html data-theme> to "light" or "dark" (the chosen one, or the system's). The
  * shared colours' own media query only shows for the moment before that runs.
  *
- * Dark is a soft charcoal rather than near-black, and the text is off-white: bright text on black glows and
- * smears, which is what made the old dark pages hard to read.
+ * Neutral, slightly cool greys in the tone of Chrome's own pages. Dark matches Chrome's dark menus (#191b1f)
+ * rather than near-black, and the text is off-white: bright text on black glows and smears.
  */
 :root[data-theme="light"] {
   color-scheme: light;
-  --background: #f7f7f5;
-  --foreground: #171717;
-  --muted: #62666b;
-  --line: #e4e4e0;
+  --background: #f8f9fa;
+  --foreground: #1f2023;
+  --muted: #5f6368;
+  --faint: #9aa0a6;
+  --line: #e3e5e8;
   --card: #ffffff;
-  --button: #111111;
+  --field: #ffffff;
+  --field-line: #d6d9de;
+  --button: #1f2023;
   --button-fg: #ffffff;
+  --red: #d93025;
+  --green: #188038;
+  --blue: #1a73e8;
+  --amber: #b06000;
+  --switch-on: #1a73e8;
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --background: #1c1d20;
-  --foreground: #e2e3e5;
-  --muted: #a4a8ae;
-  --line: #36383d;
-  --card: #25262a;
-  --button: #e2e3e5;
-  --button-fg: #1c1d20;
-  --faint: #80858c;
+  --background: #191b1f;
+  --foreground: #e3e4e6;
+  --muted: #a8acb3;
+  --faint: #7c818a;
+  --line: #30333a;
+  --card: #22252a;
+  --field: #1c1e22;
+  --field-line: #3a3d44;
+  --button: #e3e4e6;
+  --button-fg: #191b1f;
   --hover: color-mix(in srgb, var(--foreground) 6%, transparent);
-  --well: color-mix(in srgb, var(--foreground) 5%, transparent);
-  --red: #f07a70;
-  --green: #4dbb7c;
-  --blue: #5b9ef2;
-  --amber: #e3a94f;
+  --well: color-mix(in srgb, var(--foreground) 6%, transparent);
+  --red: #f28b82;
+  --green: #81c995;
+  --blue: #8ab4f8;
+  --amber: #fdd663;
+  --switch-on: #5b9ef2;
+}
+/* The popup is white in light mode, like Chrome's own menus, with its cards a step darker. */
+:root[data-page="popup"][data-theme="light"] {
+  --background: #ffffff;
+  --card: #f6f7f9;
 }
 
 /* Components: in a layer, so Tailwind utilities on an element still win over them. */
@@ -66,6 +85,23 @@
     width: 2.5px;
     border-radius: 2px;
     background: var(--c, var(--foreground));
+  }
+
+  /* In the options page's navigation, which becomes a row of tabs on narrow windows: the bar goes underneath. */
+  .nav-item[data-on="true"]::before {
+    top: 9px;
+    bottom: 9px;
+    width: 3px;
+  }
+  @media (max-width: 879px) {
+    .nav-item[data-on="true"]::before {
+      left: 10px;
+      right: 10px;
+      top: auto;
+      bottom: 0;
+      width: auto;
+      height: 2.5px;
+    }
   }
 
   /* The small arrow after a value that opens a menu. */
@@ -150,15 +186,15 @@
     border-collapse: collapse;
   }
   .rules th {
-    padding: 8px 8px 5px;
+    padding: 10px 8px 6px;
     text-align: left;
     font-weight: 400;
-    font-size: 11px;
+    font-size: 12px;
     color: var(--faint);
     white-space: nowrap;
   }
   .rules td {
-    height: 32px;
+    height: 46px;
     padding: 0 8px;
     border-top: 1px solid var(--line);
     vertical-align: middle;
@@ -166,24 +202,27 @@
   }
   .rules th:first-child,
   .rules td:first-child {
-    padding-left: 12px;
+    padding-left: 10px;
   }
   .rules th:last-child,
   .rules td:last-child {
-    padding-right: 12px;
+    padding-right: 14px;
   }
   .rules tr.sub td {
-    height: 26px;
+    height: 34px;
     border-top: none;
   }
+  .rules tr.rule-row:hover > td {
+    background: var(--hover);
+  }
   .rules tr.hit > td {
-    background: color-mix(in srgb, var(--blue) 6%, transparent);
+    background: color-mix(in srgb, var(--blue) 8%, transparent);
   }
   .rules tr.hit > td:first-child {
-    box-shadow: inset 2px 0 0 var(--blue);
+    box-shadow: inset 2.5px 0 0 var(--blue);
   }
   .rules tr.temp > td {
-    background: color-mix(in srgb, #e0a03a 7%, transparent);
+    background: color-mix(in srgb, #e0a03a 8%, transparent);
   }
   .rules tr.off > td > * {
     opacity: 0.42;
@@ -192,7 +231,206 @@
     box-shadow: inset 0 2px 0 var(--blue);
   }
   .rules tr.last td {
-    height: 36px;
+    height: 50px;
     background: var(--hover);
+  }
+  /* Narrow screens: tighter cells and shorter profile names, so the pattern keeps its room. */
+  @media (max-width: 620px) {
+    .rules td {
+      padding: 0 5px;
+    }
+    .rules th {
+      padding: 10px 5px 6px;
+    }
+    .rules .pick {
+      max-width: 104px;
+      padding: 0 8px;
+    }
+    .rules .type-tag {
+      padding: 2px 6px;
+    }
+  }
+  /* The grip only shows on the row being pointed at (and while it has focus). */
+  .rules .grip {
+    opacity: 0;
+  }
+  .rules tr:hover .grip,
+  .rules .grip:focus-visible {
+    opacity: 1;
+  }
+
+  /* A type label in the rule table: a small grey tag that is also a drop-down. */
+  .type-tag {
+    appearance: none;
+    border: 0;
+    border-radius: 6px;
+    padding: 2px 8px;
+    background: var(--well);
+    color: var(--muted);
+    font: inherit;
+    font-size: 12.5px;
+    outline: none;
+    cursor: pointer;
+  }
+  .type-tag:hover,
+  .type-tag:focus-visible {
+    color: var(--foreground);
+    box-shadow: 0 0 0 1px var(--field-line);
+  }
+  .type-tag option {
+    color: var(--foreground);
+    background: var(--card);
+  }
+
+  /* A row of choices with the chosen one raised. */
+  .seg {
+    display: inline-flex;
+    max-width: 100%;
+    flex-shrink: 0;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 9px;
+    background: var(--well);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .seg > button {
+    flex-shrink: 0;
+    white-space: nowrap;
+    border-radius: 7px;
+    padding: 4px 14px;
+    font-size: 13.5px;
+    color: var(--muted);
+  }
+  .seg > button:hover {
+    color: var(--foreground);
+  }
+  .seg > button[aria-checked="true"] {
+    background: var(--card);
+    color: var(--foreground);
+    font-weight: 500;
+    box-shadow: 0 0 0 0.5px var(--line), 0 1px 3px rgb(0 0 0 / 0.08);
+  }
+
+  /* An on/off switch. */
+  .switch {
+    position: relative;
+    flex-shrink: 0;
+    width: 38px;
+    height: 22px;
+    border-radius: 11px;
+    background: color-mix(in srgb, var(--foreground) 18%, transparent);
+    transition: background 0.15s;
+  }
+  .switch::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+    transition: transform 0.15s;
+  }
+  .switch[aria-checked="true"] {
+    background: var(--switch-on);
+  }
+  .switch[aria-checked="true"]::after {
+    transform: translateX(16px);
+  }
+  .switch:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+  }
+
+  /* A value that opens a menu: a small bordered box with a dot and an arrow. */
+  .pick {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 7px;
+    height: 32px;
+    max-width: 220px;
+    padding: 0 10px 0 12px;
+    border: 1px solid var(--field-line);
+    border-radius: 8px;
+    background: var(--field);
+    font-size: 13.5px;
+    white-space: nowrap;
+  }
+  .pick:hover {
+    border-color: var(--faint);
+  }
+
+  /* A rounded tag, for an address in a list or a quick choice. */
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: 15px;
+    background: var(--card);
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  button.chip:hover {
+    background: var(--hover);
+  }
+
+  /* Text fields on the options page. */
+  .field {
+    width: 100%;
+    min-width: 0;
+    height: 38px;
+    padding: 0 12px;
+    border: 1px solid var(--field-line);
+    border-radius: 8px;
+    background: var(--field);
+    color: inherit;
+    font: inherit;
+    font-size: 14px;
+    outline: none;
+  }
+  textarea.field {
+    height: auto;
+    padding: 10px 12px;
+  }
+  .field:focus,
+  .field-box:focus-within {
+    border-color: var(--blue);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 18%, transparent);
+  }
+  .field[aria-invalid="true"] {
+    border-color: var(--red);
+  }
+  .field::placeholder {
+    color: var(--faint);
+  }
+
+  /* A proxy's address: scheme, host and port in one box. */
+  .field-box {
+    display: flex;
+    align-items: center;
+    height: 46px;
+    border: 1px solid var(--field-line);
+    border-radius: 10px;
+    background: var(--field);
+    overflow: hidden;
+  }
+  .field-box input {
+    height: 100%;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: inherit;
+    font-family: var(--font-geist-mono);
+    font-size: 16px;
+  }
+  .field-box input::placeholder {
+    color: var(--faint);
   }
 }

@@ -41,7 +41,7 @@ const en = {
 
   // Options: navigation
   profiles: "Profiles",
-  newProfile: "New",
+  newProfile: "New profile",
   lists: "Rule lists",
   backup: "Import & export",
   settings: "Settings",
@@ -254,7 +254,7 @@ const en = {
   drag: "Drag to reorder",
   hitsNote: "Requests each rule decided since the browser started",
   addShort: "Add",
-  unused: "unused",
+  unused: "Not used yet",
   pastedShort: "Pasted",
   failedShort: "Failed",
   formatsShort: { auto: "—", clash: "Clash", autoproxy: "AutoProxy", switchy: "SwitchyOmega", domains: "Domains" } satisfies Record<ListFormat, string>,
@@ -268,6 +268,53 @@ const en = {
     if (h < 48) return `${h} h ago`;
     return `${Math.round(h / 24)} days ago`;
   },
+
+  // Options, larger layout
+  kindTag: { fixed: "Proxy", pac: "PAC", switch: "Rules" } satisfies Record<Kind, string>,
+  leads: {
+    fixed: "Every site goes through this proxy server, apart from the addresses listed below.",
+    pac: "A PAC script decides where each site goes.",
+    switch: "Each site is checked against the rules from the top. The first rule that matches decides where it goes; a site no rule matches takes the last row.",
+  } satisfies Record<Kind, string>,
+  newTitle: "New profile",
+  newLead: "A profile decides how sites connect: through which proxy, or chosen by rules.",
+  kindCards: {
+    fixed: { what: "Every site goes through one proxy.", eg: "Like Clash on this computer, or a company proxy" },
+    switch: { what: "Rules choose for each site: some through a proxy, some direct.", eg: "The usual choice. Can subscribe to lists like GFWList" },
+    pac: { what: "A PAC script decides.", eg: "When your company or provider gave you a PAC address" },
+  } satisfies Record<Kind, { what: string; eg: string }>,
+  create: "Create",
+  whereTitle: "Where the proxy is",
+  whereSub: "Your proxy app's settings show it, usually as “port” or “mixed port”.",
+  pasteHint: "You can also paste a whole address, like socks5://127.0.0.1:7890, and it's split up for you.",
+  presets: "On this computer:",
+  bypassSub: (name: string) => `These connect directly, not through ${name}.`,
+  bypassGroups: {
+    local: { title: "This computer", desc: "" },
+    plain: { title: "Names without a dot", desc: "Local names like router or nas" },
+    lan: { title: "Local network", desc: "your router, printer, NAS" },
+  },
+  bypassOther: "Others",
+  bypassAdd: "Add a domain or address, like *.example.com or 10.0.0.0/8",
+  editAsText: "Edit as text",
+  editAsList: "Back to switches",
+  loginTitle: "The proxy needs a login",
+  loginDesc: "Most proxies on your own computer don't. Kept only in this browser.",
+  loginSocks: "Chrome can't send a login to SOCKS proxies; use HTTP or HTTPS for a proxy that needs one.",
+  pacTitle: "Where the script comes from",
+  testNote: "Type an address to see where it goes, or words to find rules.",
+  noRules: "No rules yet, so every site takes the last row. Add a rule below, or use a rule list.",
+  fallbackWhat: "Sites no rule matches",
+  usedIn: "Used in",
+  backupLead: "Profiles, rules, lists and settings in one file, for a new computer or a fresh install.",
+  includeLoginsDesc: "Off unless you need it, so a file you pass on doesn't give away passwords.",
+  dropHint: "You can also drop a backup file onto this page.",
+  groupLook: "Look",
+  groupRules: "Rules",
+  groupUpdates: "Updates",
+  themeRow: "Theme",
+  badgeDesc: "The icon takes the colour of where the current page goes, so you can tell at a glance whether it's proxied.",
+  quickSwitchDesc: "When you choose where the current site goes in the popup, the rule is saved in this profile.",
 };
 
 export type Strings = typeof en;
@@ -306,7 +353,7 @@ const zh: Strings = {
   clear: "清除",
 
   profiles: "情景模式",
-  newProfile: "新建",
+  newProfile: "新建情景模式",
   lists: "规则列表",
   backup: "导入导出",
   settings: "设置",
@@ -510,7 +557,7 @@ const zh: Strings = {
   drag: "拖动排序",
   hitsNote: "浏览器这次打开以来，每条规则决定了多少个请求",
   addShort: "添加",
-  unused: "未使用",
+  unused: "还没用上",
   pastedShort: "粘贴",
   failedShort: "失败",
   formatsShort: { auto: "—", clash: "Clash", autoproxy: "AutoProxy", switchy: "SwitchyOmega", domains: "域名" },
@@ -524,6 +571,52 @@ const zh: Strings = {
     if (h < 48) return `${h} 小时前`;
     return `${Math.round(h / 24)} 天前`;
   },
+
+  kindTag: { fixed: "代理", pac: "PAC", switch: "规则" },
+  leads: {
+    fixed: "打开后，所有网站都经过这台代理服务器，下面列出的地址除外。",
+    pac: "由 PAC 脚本决定每个网站走哪儿。",
+    switch: "每个网站从上往下对照规则，第一条对上的决定它走哪儿；都对不上就走最后一行。",
+  },
+  newTitle: "新建情景模式",
+  newLead: "情景模式决定网站怎么连：走哪台代理，或者按规则自动选。",
+  kindCards: {
+    fixed: { what: "所有网站都走同一台代理。", eg: "比如本机的 Clash、公司的代理" },
+    switch: { what: "按规则给每个网站选：有的走代理，有的直连。", eg: "最常用，可以订阅 GFWList 等列表" },
+    pac: { what: "交给一个 PAC 脚本决定。", eg: "公司或服务商给了 PAC 地址时用" },
+  },
+  create: "创建",
+  whereTitle: "代理服务器在哪",
+  whereSub: "在代理软件的设置里能找到，一般叫“端口”或“混合端口”。",
+  pasteHint: "也可以直接粘贴整个地址，比如 socks5://127.0.0.1:7890，会自动拆开。",
+  presets: "本机常见：",
+  bypassSub: (name) => `这些地址直接连，不经过 ${name}。`,
+  bypassGroups: {
+    local: { title: "本机", desc: "" },
+    plain: { title: "不带点的内网名字", desc: "像 router、nas 这样的主机名" },
+    lan: { title: "局域网", desc: "家里的路由器、打印机、NAS" },
+  },
+  bypassOther: "其他",
+  bypassAdd: "加一个域名或地址，如 *.example.com、10.0.0.0/8",
+  editAsText: "改成按文本编辑",
+  editAsList: "回到开关",
+  loginTitle: "代理需要登录",
+  loginDesc: "大多数本机代理不需要。只保存在这个浏览器里。",
+  loginSocks: "Chrome 不支持给 SOCKS 代理发送用户名和密码，要登录请用 HTTP 或 HTTPS。",
+  pacTitle: "脚本从哪来",
+  testNote: "输入网址看它会走哪儿，也可以输入文字搜规则。",
+  noRules: "还没有规则，所有网站都走最后一行。在下面加一条，或者用一个规则列表。",
+  fallbackWhat: "都对不上的",
+  usedIn: "用在",
+  backupLead: "把所有情景模式、规则、列表和设置存成一个文件，换电脑或重装时导回来。",
+  includeLoginsDesc: "默认不带，文件发给别人也不会泄露密码。",
+  dropHint: "也可以把备份文件直接拖到这一页。",
+  groupLook: "外观",
+  groupRules: "规则",
+  groupUpdates: "更新",
+  themeRow: "主题",
+  badgeDesc: "图标变成当前网页去向的颜色，一眼看出走的是代理还是直连。",
+  quickSwitchDesc: "在弹窗里给当前网站选去向时，规则存进这个自动切换。",
 };
 
 export const strings: Record<Lang, Strings> = { en, zh };

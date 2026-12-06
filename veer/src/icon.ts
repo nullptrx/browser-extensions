@@ -8,7 +8,7 @@
  *   the auto switch profile's own colour
  * - a red dot at the bottom right when a request from the page couldn't reach the proxy
  *
- * Drawn on a 16-unit grid so the 16 px icon stays crisp; veer/scripts/icons.py draws the same coin for the
+ * Drawn on a 16-unit grid so the 16 px icon stays crisp, and the coin fills the whole grid like other toolbar icons; veer/scripts/icons.py draws the same coin for the
  * static icons (manifest and store).
  */
 export type Look = {
@@ -53,11 +53,11 @@ function vee(ctx: Ctx, small: boolean) {
     ctx.lineTo(8, 10.3);
     ctx.lineTo(10.4, 6.1);
   } else {
-    ctx.moveTo(4.95, 5.7);
-    ctx.lineTo(8, 11.05);
-    ctx.lineTo(11.05, 5.7);
+    ctx.moveTo(4.5, 5.35);
+    ctx.lineTo(8, 11.5);
+    ctx.lineTo(11.5, 5.35);
   }
-  ctx.lineWidth = small ? 1.7 : 2;
+  ctx.lineWidth = small ? 1.7 : 2.3;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   ctx.stroke();
@@ -78,21 +78,21 @@ export function drawIcon(ctx: Ctx, size: number, look: Look) {
   ctx.scale(size / 16, size / 16);
   if (look.kind === "system") {
     ctx.strokeStyle = GREY;
-    ctx.lineWidth = 1.45;
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.arc(8, 8, 6.275, 0, Math.PI * 2);
+    ctx.arc(8, 8, 7.2, 0, Math.PI * 2);
     ctx.stroke();
     vee(ctx, false);
   } else if (look.kind === "auto") {
     ctx.strokeStyle = look.ring ?? GREY;
     ctx.lineWidth = 1.3;
     ctx.beginPath();
-    ctx.arc(8, 8, 7.15, 0, Math.PI * 2);
+    ctx.arc(8, 8, 7.35, 0, Math.PI * 2);
     ctx.stroke();
-    coin(ctx, 5.5, look.color);
+    coin(ctx, 5.6, look.color);
     cut(ctx, () => vee(ctx, true));
   } else {
-    coin(ctx, 7, look.kind === "direct" ? GREY : look.color);
+    coin(ctx, 8, look.kind === "direct" ? GREY : look.color);
     cut(ctx, () => vee(ctx, false));
   }
   if (look.error) {

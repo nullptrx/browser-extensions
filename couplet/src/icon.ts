@@ -10,7 +10,7 @@
  *
  * On a dark toolbar the grey and the blue are lighter, so the coin doesn't sink into the toolbar.
  *
- * Drawn on a 16-unit grid so the 16 px icon stays crisp; couplet/scripts/icons.py draws the same coin for the
+ * Drawn on a 16-unit grid so the 16 px icon stays crisp, and the coin fills the whole grid like other toolbar icons; couplet/scripts/icons.py draws the same coin for the
  * static icons (manifest and store), with the same geometry. Change one, change the other.
  */
 export type IconState = "idle" | "busy" | "done" | "error" | "blocked";
@@ -34,10 +34,10 @@ type Ctx = OffscreenCanvasRenderingContext2D;
 
 /** The two lines: [x0, x1, y] in grid units, and how much of each is cut away. */
 const LINES = [
-  { x0: 4.7, x1: 11.3, y: 6.1, cut: 1 },
-  { x0: 4.7, x1: 9.1, y: 9.9, cut: 0.52 },
+  { x0: 4.23, x1: 11.77, y: 5.83, cut: 1 },
+  { x0: 4.23, x1: 9.26, y: 10.17, cut: 0.52 },
 ];
-const LINE_WIDTH = 1.9;
+const LINE_WIDTH = 2.17;
 
 function line(ctx: Ctx, l: (typeof LINES)[number]) {
   ctx.beginPath();
@@ -50,12 +50,12 @@ function line(ctx: Ctx, l: (typeof LINES)[number]) {
 
 function coin(ctx: Ctx, color: string) {
   // Lighter at the top left, the colour itself at the bottom right.
-  const g = ctx.createLinearGradient(1, 1, 15, 15);
+  const g = ctx.createLinearGradient(0, 0, 16, 16);
   g.addColorStop(0, lighten(color, 0.28));
   g.addColorStop(1, color);
   ctx.fillStyle = g;
   ctx.beginPath();
-  ctx.arc(8, 8, 7, 0, Math.PI * 2);
+  ctx.arc(8, 8, 8, 0, Math.PI * 2);
   ctx.fill();
 }
 
@@ -67,9 +67,9 @@ export function drawIcon(ctx: Ctx, size: number, state: IconState, dark = false)
   ctx.scale(size / 16, size / 16);
   if (state === "blocked") {
     ctx.strokeStyle = grey;
-    ctx.lineWidth = 1.4;
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.arc(8, 8, 6.3, 0, Math.PI * 2);
+    ctx.arc(8, 8, 7.2, 0, Math.PI * 2);
     ctx.stroke();
     for (const l of LINES) line(ctx, l);
   } else {

@@ -19,15 +19,15 @@ def lighten(c, amount):
 
 
 def coin(px: int, color=BLUE) -> Image.Image:
-    """The coin filling a px-wide square (radius 7 of 16 units)."""
+    """The coin filling a px-wide square (radius 8 of 16 units: edge to edge)."""
     S = px * SS
     u = S / 16  # one grid unit
     # Diagonal gradient: lighter at the top left, the colour itself at the bottom right.
     top, bottom = lighten(color, 0.28), color
     grad = Image.new("RGB", (S, S))
     gd = grad.load()
-    r0 = 1 * u  # the coin's bounding box starts at 1 unit
-    span = 14 * u * 2
+    r0 = 0  # the coin's bounding box is the whole square
+    span = 16 * u * 2
     for y in range(0, S, SS):
         for x in range(0, S, SS):
             t = min(max(((x - r0) + (y - r0)) / span, 0), 1)
@@ -37,10 +37,10 @@ def coin(px: int, color=BLUE) -> Image.Image:
                     gd[x + dx, y + dy] = v
     mask = Image.new("L", (S, S), 0)
     d = ImageDraw.Draw(mask)
-    d.ellipse((1 * u, 1 * u, 15 * u, 15 * u), fill=255)
+    d.ellipse((0, 0, 16 * u, 16 * u), fill=255)
     # The V, cut out with round caps and a round join.
-    pts = [(4.95 * u, 5.7 * u), (8 * u, 11.05 * u), (11.05 * u, 5.7 * u)]
-    w = 2 * u
+    pts = [(4.5 * u, 5.35 * u), (8 * u, 11.5 * u), (11.5 * u, 5.35 * u)]
+    w = 2.3 * u
     d.line(pts, fill=0, width=round(w), joint="curve")
     for x, y in pts:
         d.ellipse((x - w / 2, y - w / 2, x + w / 2, y + w / 2), fill=0)
@@ -52,16 +52,16 @@ def coin(px: int, color=BLUE) -> Image.Image:
 def store_icon() -> Image.Image:
     """128 px with the coin at 96 px inside 16 px of padding, as the Chrome Web Store asks, and a soft shadow."""
     size = 128
-    c = coin(112)  # the 16-unit grid leaves a unit of margin, so a 112 px grid gives a 98 px coin
+    c = coin(96)
     shadow = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     alpha = c.split()[3].point(lambda a: a * 0.22)
     blob = Image.new("RGBA", c.size, (20, 40, 80, 255))
     blob.putalpha(alpha)
-    shadow.alpha_composite(blob, (8, 11))
+    shadow.alpha_composite(blob, (16, 19))
     shadow = shadow.filter(ImageFilter.GaussianBlur(4))
     out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     out.alpha_composite(shadow)
-    out.alpha_composite(c, (8, 7))
+    out.alpha_composite(c, (16, 15))
     return out
 
 

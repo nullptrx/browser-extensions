@@ -169,6 +169,7 @@ export function Menu({
   footer,
   align = "right",
   width = 200,
+  size = "small",
 }: {
   label: string;
   button: ReactNode;
@@ -178,7 +179,10 @@ export function Menu({
   footer?: ReactNode;
   align?: "left" | "right";
   width?: number;
+  /** "large" for the options page (14px text), "small" for the popup. */
+  size?: "small" | "large";
 }) {
+  const big = size === "large";
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLSpanElement>(null);
   useDismiss(box, open, () => setOpen(false));
@@ -190,7 +194,7 @@ export function Menu({
       {open && (
         <div
           role="menu"
-          className={`absolute top-full z-30 mt-1 rounded-[9px] bg-[var(--card)] p-1 text-[12px] font-normal text-[var(--foreground)] shadow-[0_0_0_1px_var(--line),0_10px_28px_-8px_rgb(0_0_0/0.28)] ${align === "right" ? "right-0" : "left-0"}`}
+          className={`absolute top-full z-30 mt-1 rounded-[9px] bg-[var(--card)] p-1 ${big ? "text-[13.5px]" : "text-[12px]"} font-normal text-[var(--foreground)] shadow-[0_0_0_1px_var(--line),0_10px_28px_-8px_rgb(0_0_0/0.28)] ${align === "right" ? "right-0" : "left-0"}`}
           style={{ width }}
         >
           {title && <div className="truncate px-2 pt-1 pb-0.5 font-mono text-[10.5px] text-[var(--faint)]">{title}</div>}
@@ -204,7 +208,7 @@ export function Menu({
                 setOpen(false);
                 onPick(it.id);
               }}
-              className="flex h-[26px] w-full items-center gap-2 rounded-md px-2 text-left hover:bg-[var(--hover)]"
+              className={`flex ${big ? "h-8 px-2.5" : "h-[26px] px-2"} w-full items-center gap-2 rounded-md text-left hover:bg-[var(--hover)]`}
             >
               {it.color && <Dot color={it.color} />}
               <span className="min-w-0 flex-1 truncate">{it.label}</span>

@@ -306,7 +306,7 @@ const typeIn = (sel, v) => `(() => { const i = document.querySelector(${JSON.str
 const search = 'input[placeholder^="Search rules"]';
 await ev(c, opt.s, typeIn(search, "http://cdn.b.test/"));
 await sleep(500);
-const explain = await ev(c, opt.s, "document.querySelector('.rules').parentElement.innerText");
+const explain = await ev(c, opt.s, "document.querySelector('[data-switch-editor]').innerText");
 check(/Goes to\s*Locked/.test(explain) && /Rule 4 · clash: b\.test → Locked/.test(explain), "options: testing an address explains the rule", explain.slice(0, 200));
 const hitRow = await ev(c, opt.s, "document.querySelectorAll('.rules tr.hit').length");
 check(hitRow === 1, "options: the rule that matched is marked", hitRow);
@@ -329,7 +329,7 @@ const setInput = (sel, v) => `(() => { const i = document.querySelector(${JSON.s
 const clickText = (re) => `(() => { const b = [...document.querySelectorAll('button')].find(b => ${re}.test(b.innerText.trim())); if (!b) throw new Error('no button ${re}'); b.click(); })()`;
 await c.send("Page.navigate", { url: `${ext}/options.html#lists` }, opt.s);
 await sleep(900);
-await ev(c, opt.s, clickText(/^\+ Add$/));
+await ev(c, opt.s, clickText(/^Add a rule list$/));
 await sleep(200);
 await ev(c, opt.s, setInput('input[placeholder="https://…/rules.yaml"]', `http://127.0.0.1:${LISTS}/gfw.txt`));
 await sleep(200);

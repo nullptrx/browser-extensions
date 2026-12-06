@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { download, errorText, okText, Check } from "../../../shared/tools/ui";
+import { download, errorText, okText } from "../../../shared/tools/ui";
 import { merge, readBackup, toBackup, type Imported, type ReadProblem } from "../core/backup";
 import type { State } from "../core/model";
 import { loadState, loadTexts, replaceAll, updateList, updatePac } from "../store";
-import { darkBtn, input, panel, smallBtn, useStrings } from "../ui";
+import { faint, useStrings } from "../ui";
+import { btn, card, PageHead, primaryBtn, Row, Switch } from "./parts";
 
 /** Fetches what an import left without text: lists with an address, PAC profiles never fetched. Lists with text are parsed for their counts. */
 async function fillIn(texts: Record<string, string>) {
@@ -21,6 +22,7 @@ export function BackupPage({ state }: { state: State }) {
   const [text, setText] = useState("");
   const [read, setRead] = useState<Imported | ReadProblem | null>(null);
   const [done, setDone] = useState(false);
+  const [dropping, setDropping] = useState(false);
 
   async function exportAll() {
     const texts = await loadTexts(state.lists.map((l) => l.id));
@@ -49,61 +51,81 @@ export function BackupPage({ state }: { state: State }) {
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      <h1 className="flex min-h-[30px] items-center text-[17px] font-semibold tracking-[-0.01em]">{t.backup}</h1>
-      <section className={`${panel} flex flex-col gap-2.5 p-4`}>
-        <h2 className="text-[12px] font-semibold">{t.exportTitle}</h2>
-        <p className="-mt-1.5 text-[11.5px] text-[var(--muted)]">{t.exportNote}</p>
-        <Check checked={logins} onChange={setLogins} label={t.includeLogins} />
-        <div>
-          <button type="button" className={darkBtn} onClick={exportAll}>
+    <div
+      className="relative"
+      onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes("Files")) return;
+        e.preventDefault();
+        setDropping(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropping(false);
+      }}
+      onDrop={async (e) => {
+        e.preventDefault();
+        setDropping(false);
+        const f = e.dataTransfer.files[0];
+        if (f) readText(await f.text());
+      }}
+    >
+      {dropping && <div className="pointer-events-none absolute -inset-3 z-10 rounded-2xl border-2 border-dashed border-[var(--blue)] bg-[color-mix(in_srgb,var(--blue)_6%,transparent)]" />}
+      <PageHead title={t.backup}>{t.backupLead}</PageHead>
+      <div className={`${card} mb-4`}>
+        <Row title={t.exportTitle} desc={t.exportNote}>
+          <button type="button" className={btn} onClick={exportAll}>
             {t.exportBtn}
           </button>
-        </div>
-      </section>
-      <section className={`${panel} flex flex-col gap-2.5 p-4`}>
-        <h2 className="text-[12px] font-semibold">{t.importTitle}</h2>
-        <p className="-mt-1.5 text-[11.5px] text-[var(--muted)]">{t.importNote}</p>
-        <label className={`${smallBtn} w-fit cursor-pointer`}>
-          {t.chooseFile}
-          <input
-            type="file"
-            accept=".bak,.json,.txt,application/json,text/plain"
-            className="sr-only"
-            onChange={async (e) => {
-              const f = e.target.files?.[0];
-              if (f) readText(await f.text());
-              e.target.value = "";
-            }}
-          />
-        </label>
-        <textarea className={`${input} font-mono text-[12px] leading-relaxed min-h-[120px]`} spellCheck={false} placeholder={t.pasteBackup} value={text} onChange={(e) => readText(e.target.value)} />
-        {typeof read === "string" && text.trim() && <p className={`text-[12px] ${errorText}`}>{t.problems[read]}</p>}
-        {read && typeof read !== "string" && (
-          <div className="flex flex-col gap-3">
-            <p className="text-[13.5px]">{t.found(t.fromNames[read.from], read.state.profiles.length, read.state.lists.length)}</p>
-            {read.notes.length > 0 && (
-              <div className="flex flex-col gap-1">
-                <p className="text-[11.5px] font-medium">{t.notesTitle}</p>
-                <ul className="list-disc pl-5 text-[11.5px] text-[var(--muted)]">
-                  {read.notes.map((n, i) => (
-                    <li key={i}>{t.noteText(n)}</li>
-                  ))}
-                </ul>
+        </Row>
+        <Row title={t.includeLogins} desc={t.includeLoginsDesc}>
+          <Switch on={logins} onChange={setLogins} label={t.includeLogins} />
+        </Row>
+      </div>
+      <div className={card}>
+        <Row title={t.importTitle} desc={t.importNote}>
+          <label className={`${btn} cursor-pointer`}>
+            {t.chooseFile}
+            <input
+              type="file"
+              accept=".bak,.json,.txt,application/json,text/plain"
+              className="sr-only"
+              onChange={async (e) => {
+                const f = e.target.files?.[0];
+                if (f) readText(await f.text());
+                e.target.value = "";
+              }}
+            />
+          </label>
+        </Row>
+        <div className="flex flex-col gap-3 border-t border-[var(--line)] px-5 py-4 max-[620px]:px-4">
+          <textarea className="field min-h-[110px] font-mono !text-[13px] leading-relaxed" spellCheck={false} placeholder={t.pasteBackup} value={text} onChange={(e) => readText(e.target.value)} />
+          {typeof read === "string" && text.trim() && <p className={`text-[13px] ${errorText}`}>{t.problems[read]}</p>}
+          {read && typeof read !== "string" && (
+            <div className="flex flex-col gap-3">
+              <p className="text-[14px]">{t.found(t.fromNames[read.from], read.state.profiles.length, read.state.lists.length)}</p>
+              {read.notes.length > 0 && (
+                <div className="flex flex-col gap-1">
+                  <p className="text-[13px] font-medium">{t.notesTitle}</p>
+                  <ul className="list-disc pl-5 text-[13px] text-[var(--muted)]">
+                    {read.notes.map((n, i) => (
+                      <li key={i}>{t.noteText(n)}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className={primaryBtn} onClick={() => apply("add")}>
+                  {t.addAll}
+                </button>
+                <button type="button" className={btn} onClick={() => apply("replace")}>
+                  {t.replace}
+                </button>
               </div>
-            )}
-            <div className="flex flex-wrap gap-2">
-              <button type="button" className={darkBtn} onClick={() => apply("add")}>
-                {t.addAll}
-              </button>
-              <button type="button" className={smallBtn} onClick={() => apply("replace")}>
-                {t.replace}
-              </button>
             </div>
-          </div>
-        )}
-        {done && <p className={`text-[12px] ${okText}`}>{t.imported}</p>}
-      </section>
+          )}
+          {done && <p className={`text-[13px] ${okText}`}>{t.imported}</p>}
+        </div>
+      </div>
+      <p className={`mt-2.5 px-0.5 text-[13px] ${faint}`}>{t.dropHint}</p>
     </div>
   );
 }

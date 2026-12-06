@@ -16,13 +16,15 @@ import {
   type PatternRule,
   type Profile,
   type Rule,
+  type Scheme,
   type State,
   type SwitchProfile,
 } from "../core/model";
 import { fallbackKey, hitKey, putDomainRule, type Hits, type TempRules } from "../core/traffic";
 import { mutateTemp, planFor, updatePac } from "../store";
 import type { Strings } from "../strings";
-import { colorOf, Dot, errorText, faint, finalOf, ghostSelect, input, link, Menu, nameOf, panel, select, smallBtn, TargetOptions, useDismiss, useSession, useStrings, whyOf, type Save } from "../ui";
+import { colorOf, Dot, errorText, faint, finalOf, Menu, nameOf, useDismiss, useSession, useStrings, whyOf, type Save } from "../ui";
+import { Block, btn, card, code, note, PageHead, PickMenu, primaryBtn, ProfilePick, Row, Seg, smallBtn, Switch, textLink } from "./parts";
 
 /** Profiles whose rules send traffic to `id`, by name. */
 function usersOf(state: State, id: string): string[] {
@@ -61,39 +63,47 @@ export function ProfileEditor({ state, profile, save, go }: { state: State; prof
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      <header className="flex min-h-[30px] flex-wrap items-center gap-x-2.5 gap-y-1">
-        <ColorPicker color={profile.color} onPick={(color) => set({ color })} t={t} />
-        <input
-          aria-label={t.name}
-          value={profile.name}
-          onChange={(e) => set({ name: e.target.value })}
-          className="ghost-input max-w-[360px] !w-auto text-[17px] font-semibold tracking-[-0.01em] [field-sizing:content]"
-          style={{ marginLeft: -2 }}
-        />
-        <span className={`text-[11.5px] ${faint}`}>{t.kindShort[profile.kind]}</span>
-        <span className="flex-1" />
-        {state.active === profile.id ? (
-          <span className="inline-flex items-center gap-1.5 text-[11.5px] text-[var(--green)]">
-            <Dot color="currentColor" size={5} />
-            {t.active}
-          </span>
-        ) : (
-          <button type="button" className={`${link} text-[var(--foreground)]`} onClick={() => save({ ...state, active: profile.id })}>
-            {t.use}
-          </button>
-        )}
-        <button type="button" className={`${link} ml-1.5`} onClick={duplicate}>
-          {t.duplicate}
-        </button>
-        <Menu
-          label={t.more_}
-          button={<span className={`${link} px-1 text-[14px] tracking-[1px]`}>···</span>}
-          items={[{ id: "remove", label: <span className={errorText}>{t.remove}</span> }]}
-          onPick={remove}
-          width={120}
-        />
-      </header>
+    <div>
+      <PageHead
+        lead={<ColorPicker color={profile.color} onPick={(color) => set({ color })} t={t} />}
+        title={
+          <input
+            aria-label={t.name}
+            value={profile.name}
+            onChange={(e) => set({ name: e.target.value })}
+            className="ghost-input !w-auto max-w-[420px] text-[24px] font-semibold tracking-[-0.01em] [field-sizing:content]"
+            style={{ marginLeft: -4 }}
+          />
+        }
+        tag={t.kindShort[profile.kind]}
+        actions={
+          <>
+            {state.active === profile.id ? (
+              <span className="inline-flex shrink-0 items-center gap-1.5 px-1.5 text-[13px] font-medium text-[var(--green)]">
+                <Dot color="currentColor" size={7} />
+                {t.active}
+              </span>
+            ) : (
+              <button type="button" className={primaryBtn} onClick={() => save({ ...state, active: profile.id })}>
+                {t.use}
+              </button>
+            )}
+            <Menu
+              label={t.more_}
+              size="large"
+              button={<span className="inline-flex h-[34px] w-[34px] items-center justify-center rounded-lg text-[18px] tracking-[1px] text-[var(--muted)] hover:bg-[var(--hover)]">···</span>}
+              items={[
+                { id: "duplicate", label: t.duplicate },
+                { id: "remove", label: <span className={errorText}>{t.remove}</span> },
+              ]}
+              onPick={(id) => (id === "remove" ? remove() : duplicate())}
+              width={150}
+            />
+          </>
+        }
+      >
+        {t.leads[profile.kind]}
+      </PageHead>
       {profile.kind === "fixed" && <FixedEditor p={profile} set={set} t={t} />}
       {profile.kind === "pac" && <PacEditor p={profile} set={set} t={t} />}
       {profile.kind === "switch" && <SwitchEditor state={state} p={profile} set={set} t={t} go={go} />}
@@ -107,18 +117,18 @@ function ColorPicker({ color, onPick, t }: { color: string; onPick: (c: string) 
   const box = useRef<HTMLSpanElement>(null);
   useDismiss(box, open, () => setOpen(false));
   return (
-    <span ref={box} className="relative inline-flex">
+    <span ref={box} className="relative inline-flex shrink-0">
       <button
         type="button"
         aria-label={t.color}
         title={t.color}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="h-3 w-3 rounded-full"
-        style={{ background: color, boxShadow: "0 0 0 2.5px var(--background), 0 0 0 3.5px var(--line)" }}
+        className="h-3.5 w-3.5 rounded-full"
+        style={{ background: color, boxShadow: "0 0 0 3px var(--background), 0 0 0 4px var(--line)" }}
       />
       {open && (
-        <div role="radiogroup" aria-label={t.color} className="absolute top-full left-[-6px] z-30 mt-2 flex gap-1.5 rounded-[9px] bg-[var(--card)] p-2 shadow-[0_0_0_1px_var(--line),0_10px_28px_-8px_rgb(0_0_0/0.28)]">
+        <div role="radiogroup" aria-label={t.color} className="absolute top-full left-[-8px] z-30 mt-2.5 flex gap-2 rounded-[10px] bg-[var(--card)] p-2.5 shadow-[0_0_0_1px_var(--line),0_10px_28px_-8px_rgb(0_0_0/0.28)]">
           {COLORS.map((c) => (
             <button
               key={c}
@@ -130,8 +140,8 @@ function ColorPicker({ color, onPick, t }: { color: string; onPick: (c: string) 
                 onPick(c);
                 setOpen(false);
               }}
-              className={`h-[18px] w-[18px] rounded-full ${color === c ? "ring-2 ring-[var(--foreground)] ring-offset-2 ring-offset-[var(--card)]" : ""}`}
-              style={{ background: c }}
+              className="h-[22px] w-[22px] rounded-full"
+              style={{ background: c, boxShadow: color === c ? `0 0 0 2px var(--card), 0 0 0 4px ${c}` : undefined }}
             />
           ))}
         </div>
@@ -140,79 +150,207 @@ function ColorPicker({ color, onPick, t }: { color: string; onPick: (c: string) 
   );
 }
 
-function Section({ title, note, children, aside }: { title: string; note?: ReactNode; children: ReactNode; aside?: ReactNode }) {
-  return (
-    <section className={`${panel} flex flex-col gap-2.5 p-4`}>
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-[13px] font-semibold">{title}</h2>
-        {aside}
-      </div>
-      {note && <p className="-mt-1.5 text-[11.5px] text-[var(--muted)]">{note}</p>}
-      {children}
-    </section>
-  );
-}
-
-function Label({ text, children, wide }: { text: string; children: ReactNode; wide?: boolean }) {
-  return (
-    <label className={`flex flex-col gap-1 ${wide ? "flex-1" : ""}`}>
-      <span className="text-[11.5px] text-[var(--muted)]">{text}</span>
-      {children}
-    </label>
-  );
-}
-
-const code = "font-mono text-[12px] leading-relaxed";
 const warn = "text-[var(--amber)]";
 
 /* ---------- Proxy server ---------- */
 
+/** "socks5://user@127.0.0.1:7890", "127.0.0.1:7890" or "[::1]:1080", split up; null when there's nothing to split. */
+export function splitAddress(text: string): { scheme?: Scheme; host: string; port?: number } | null {
+  const m = /^\s*(?:([a-z0-9]+):\/\/)?(?:[^@/\s]*@)?(\[[0-9a-f:.]+\]|[^:/\s[\]]+)(?::(\d{1,5}))?\/?\s*$/i.exec(text);
+  if (!m || (!m[1] && !m[3])) return null;
+  const s = m[1]?.toLowerCase();
+  const scheme: Scheme | undefined = s === "http" || s === "https" || s === "socks4" ? s : s === "socks5" || s === "socks5h" || s === "socks" ? "socks5" : s === "socks4a" ? "socks4" : undefined;
+  return { scheme, host: m[2], port: m[3] ? Number(m[3]) : undefined };
+}
+
+/** Proxy apps people often run on their own computer, and the port each listens on for SOCKS5. */
+const PRESETS = [
+  { name: "Clash", port: 7890 },
+  { name: "v2rayN", port: 10808 },
+  { name: "Surge", port: 6153 },
+  { name: "Shadowsocks", port: 1080 },
+];
+
+/** The bypass entries the switches stand for. Anything else is listed under "others". */
+const BYPASS_GROUPS = {
+  local: ["127.0.0.1", "[::1]", "localhost"],
+  plain: ["<local>"],
+  lan: ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"],
+} as const;
+type BypassGroup = keyof typeof BYPASS_GROUPS;
+const grouped = new Set<string>(Object.values(BYPASS_GROUPS).flat());
+
 function FixedEditor({ p, set, t }: { p: FixedProfile; set: (x: Partial<FixedProfile>) => void; t: Strings }) {
   const portOk = Number.isInteger(p.port) && p.port > 0 && p.port < 65536;
+  const [loginOpen, setLoginOpen] = useState(!!(p.username || p.password));
+
+  function take(text: string): boolean {
+    const a = splitAddress(text);
+    if (!a) return false;
+    set({ host: a.host, ...(a.port ? { port: a.port } : {}), ...(a.scheme ? { scheme: a.scheme } : {}) });
+    return true;
+  }
+
   return (
     <>
-      <Section title={t.kinds.fixed}>
-        <div className="flex flex-wrap gap-3">
-          <Label text={t.scheme}>
-            <select
-              className={`${select} !py-1.5`}
-              value={p.scheme}
-              onChange={(e) => {
-                const scheme = e.target.value as FixedProfile["scheme"];
-                // Move the port along with the protocol when it was still the old default.
-                set({ scheme, port: p.port === DEFAULT_PORT[p.scheme] ? DEFAULT_PORT[scheme] : p.port });
+      <Block title={t.whereTitle} sub={t.whereSub}>
+        <div className={`${card} flex flex-col gap-3.5 px-5 py-[18px] max-[620px]:px-4`}>
+          <Seg
+            label={t.scheme}
+            value={p.scheme}
+            options={SCHEMES.map((s) => ({ id: s, label: t.schemes[s] }))}
+            onChange={(scheme) => set({ scheme, port: p.port === DEFAULT_PORT[p.scheme] ? DEFAULT_PORT[scheme] : p.port })}
+          />
+          <div className="field-box">
+            <span aria-hidden className="shrink-0 pr-0.5 pl-3.5 font-mono text-[15px] text-[var(--faint)]">
+              {p.scheme}://
+            </span>
+            <input
+              aria-label={t.host}
+              aria-invalid={!p.host}
+              className="min-w-[96px] flex-[0_1_220px] px-1"
+              value={p.host}
+              spellCheck={false}
+              placeholder="127.0.0.1"
+              onChange={(e) => set({ host: e.target.value.trim() })}
+              onPaste={(e) => {
+                if (take(e.clipboardData.getData("text"))) e.preventDefault();
               }}
-            >
-              {SCHEMES.map((s) => (
-                <option key={s} value={s}>
-                  {t.schemes[s]}
-                </option>
-              ))}
-            </select>
-          </Label>
-          <Label text={t.host} wide>
-            <input className={`${input} font-mono`} value={p.host} spellCheck={false} onChange={(e) => set({ host: e.target.value.trim() })} placeholder="127.0.0.1" />
-          </Label>
-          <Label text={t.port}>
-            <input className={`${input} !w-[90px] font-mono ${portOk ? "" : "!border-[var(--red)]"}`} inputMode="numeric" value={p.port || ""} onChange={(e) => set({ port: Number(e.target.value.replace(/\D/g, "")) })} />
-          </Label>
+              onBlur={(e) => {
+                if (e.target.value.includes(":") && !e.target.value.startsWith("[")) take(e.target.value);
+              }}
+            />
+            <span aria-hidden className="font-mono text-[16px] text-[var(--faint)]">
+              :
+            </span>
+            <input
+              aria-label={t.port}
+              aria-invalid={!portOk}
+              className={`w-[84px] shrink-0 pr-3.5 pl-1.5 ${portOk ? "" : "text-[var(--red)]"}`}
+              inputMode="numeric"
+              value={p.port || ""}
+              onChange={(e) => set({ port: Number(e.target.value.replace(/\D/g, "").slice(0, 5)) })}
+            />
+          </div>
+          {!p.host && <p className={`-mt-1.5 text-[13px] ${errorText}`}>{t.badHost}</p>}
+          {!portOk && <p className={`-mt-1.5 text-[13px] ${errorText}`}>{t.badPort}</p>}
+          <p className={`-mt-1.5 ${note}`}>{t.pasteHint}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="mr-0.5 text-[13px] text-[var(--faint)]">{t.presets}</span>
+            {PRESETS.map((x) => (
+              <button key={x.name} type="button" className="chip" onClick={() => set({ scheme: "socks5", host: "127.0.0.1", port: x.port })}>
+                {x.name}
+                <span className="font-mono text-[12px] text-[var(--faint)]">{x.port}</span>
+              </button>
+            ))}
+          </div>
         </div>
-        {!p.host && <p className={`text-[11.5px] ${errorText}`}>{t.badHost}</p>}
-        {!portOk && <p className={`text-[11.5px] ${errorText}`}>{t.badPort}</p>}
-      </Section>
-      <Section title={t.login} note={t.loginNote}>
-        <div className="flex flex-wrap gap-3">
-          <Label text={t.username} wide>
-            <input className={input} value={p.username} autoComplete="off" spellCheck={false} onChange={(e) => set({ username: e.target.value })} disabled={p.scheme.startsWith("socks")} />
-          </Label>
-          <Label text={t.password} wide>
-            <input className={input} type="password" value={p.password} autoComplete="new-password" onChange={(e) => set({ password: e.target.value })} disabled={p.scheme.startsWith("socks")} />
-          </Label>
+      </Block>
+      <Block title={t.bypass} sub={t.bypassSub(p.name)}>
+        <Bypass value={p.bypass} onChange={(bypass) => set({ bypass })} t={t} />
+      </Block>
+      <section className={`${card} mb-8`}>
+        <button type="button" aria-expanded={loginOpen} onClick={() => setLoginOpen(!loginOpen)} className="flex w-full items-center gap-3 px-5 py-4 text-left max-[620px]:px-4">
+          <span className="min-w-0 flex-1">
+            <span className="block font-medium">{t.loginTitle}</span>
+            <span className={`block ${note}`}>{t.loginDesc}</span>
+          </span>
+          <span aria-hidden className={`text-[18px] text-[var(--faint)] transition-transform ${loginOpen ? "rotate-90" : ""}`}>
+            ›
+          </span>
+        </button>
+        {loginOpen && (
+          <div className="flex flex-col gap-3 px-5 pb-[18px] max-[620px]:px-4">
+            <div className="grid grid-cols-1 gap-3.5 min-[620px]:grid-cols-2">
+              <label className="flex flex-col gap-1.5">
+                <span className={note}>{t.username}</span>
+                <input className="field" value={p.username} autoComplete="off" spellCheck={false} onChange={(e) => set({ username: e.target.value })} disabled={p.scheme.startsWith("socks")} />
+              </label>
+              <label className="flex flex-col gap-1.5">
+                <span className={note}>{t.password}</span>
+                <input className="field" type="password" value={p.password} autoComplete="new-password" onChange={(e) => set({ password: e.target.value })} disabled={p.scheme.startsWith("socks")} />
+              </label>
+            </div>
+            {p.scheme.startsWith("socks") && <p className={note}>{t.loginSocks}</p>}
+          </div>
+        )}
+      </section>
+    </>
+  );
+}
+
+/** The bypass list: switches for the usual groups, the other entries as tags, and a box to add one. Or as text. */
+function Bypass({ value, onChange, t }: { value: string[]; onChange: (v: string[]) => void; t: Strings }) {
+  const [asText, setAsText] = useState(false);
+  const [adding, setAdding] = useState("");
+  const others = value.filter((v) => !grouped.has(v));
+  const has = (g: BypassGroup) => BYPASS_GROUPS[g].some((v) => value.includes(v));
+  const toggle = (g: BypassGroup, on: boolean) => {
+    const set = new Set<string>(BYPASS_GROUPS[g]);
+    onChange(on ? [...value.filter((v) => !set.has(v)), ...BYPASS_GROUPS[g]] : value.filter((v) => !set.has(v)));
+  };
+  const add = () => {
+    const items = adding.split(/[\s,;]+/).map((s) => s.trim()).filter((s) => s && !value.includes(s));
+    if (items.length) onChange([...value, ...items]);
+    setAdding("");
+  };
+  const tags = (list: readonly string[]) => (
+    <span className="flex flex-wrap gap-1">
+      {list.map((v) => (
+        <code key={v} className={code}>
+          {v}
+        </code>
+      ))}
+    </span>
+  );
+  return (
+    <>
+      {asText ? (
+        <BypassBox value={value} onChange={onChange} />
+      ) : (
+        <div className={card}>
+          <Row title={t.bypassGroups.local.title} desc={tags(BYPASS_GROUPS.local)}>
+            <Switch on={has("local")} onChange={(on) => toggle("local", on)} label={t.bypassGroups.local.title} />
+          </Row>
+          <Row title={t.bypassGroups.plain.title} desc={t.bypassGroups.plain.desc}>
+            <Switch on={has("plain")} onChange={(on) => toggle("plain", on)} label={t.bypassGroups.plain.title} />
+          </Row>
+          <Row title={t.bypassGroups.lan.title} desc={<span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">{tags(BYPASS_GROUPS.lan)}{t.bypassGroups.lan.desc}</span>}>
+            <Switch on={has("lan")} onChange={(on) => toggle("lan", on)} label={t.bypassGroups.lan.title} />
+          </Row>
+          {others.length > 0 && (
+            <div className="border-t border-[var(--line)] px-5 py-3.5 max-[620px]:px-4">
+              <div>{t.bypassOther}</div>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {others.map((v) => (
+                  <span key={v} className="chip !pr-1.5 font-mono !text-[13px]">
+                    {v}
+                    <button type="button" aria-label={`${t.remove} ${v}`} title={t.remove} onClick={() => onChange(value.filter((x) => x !== v))} className="grid h-5 w-5 place-items-center rounded-full text-[var(--faint)] hover:bg-[var(--hover)] hover:text-[var(--foreground)]">
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+          <form
+            className="flex gap-2 border-t border-[var(--line)] px-5 pt-3 pb-3.5 max-[620px]:px-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              add();
+            }}
+          >
+            <input className="field !h-9 font-mono !text-[13.5px]" value={adding} spellCheck={false} placeholder={t.bypassAdd} aria-label={t.bypassAdd} onChange={(e) => setAdding(e.target.value)} />
+            <button type="submit" className={smallBtn} disabled={!adding.trim()}>
+              {t.addShort}
+            </button>
+          </form>
         </div>
-      </Section>
-      <Section title={t.bypass} note={t.bypassNote}>
-        <BypassBox value={p.bypass} onChange={(bypass) => set({ bypass })} />
-      </Section>
+      )}
+      <button type="button" className={`mt-2.5 ${textLink}`} onClick={() => setAsText(!asText)}>
+        {asText ? t.editAsList : t.editAsText}
+      </button>
+      {asText && <p className={`mt-1 ${note}`}>{t.bypassNote}</p>}
     </>
   );
 }
@@ -223,7 +361,7 @@ function BypassBox({ value, onChange }: { value: string[]; onChange: (v: string[
   useEffect(() => setText(value.join("\n")), [value]);
   return (
     <textarea
-      className={`${input} ${code} min-h-[120px]`}
+      className="field min-h-[160px] font-mono !text-[13px] leading-relaxed"
       spellCheck={false}
       value={text}
       onChange={(e) => setText(e.target.value)}
@@ -237,50 +375,39 @@ function BypassBox({ value, onChange }: { value: string[]; onChange: (v: string[
 function PacEditor({ p, set, t }: { p: PacProfile; set: (x: Partial<PacProfile>) => void; t: Strings }) {
   const [busy, setBusy] = useState(false);
   return (
-    <Section title={t.kinds.pac} note={t.pacNote}>
-      <div role="radiogroup" className="flex w-fit rounded-full border border-[var(--line)] p-0.5">
-        {(["url", "script"] as const).map((v) => (
-          <button
-            key={v}
-            type="button"
-            role="radio"
-            aria-checked={p.source === v}
-            onClick={() => set({ source: v })}
-            className={`rounded-full px-2.5 py-0.5 text-[12px] ${p.source === v ? "bg-[var(--button)] text-[var(--button-fg)]" : "text-[var(--muted)]"}`}
-          >
-            {t.pacFrom[v]}
-          </button>
-        ))}
+    <Block title={t.pacTitle} sub={t.pacNote}>
+      <div className={`${card} flex flex-col gap-3.5 px-5 py-[18px] max-[620px]:px-4`}>
+        <Seg label={t.pacTitle} value={p.source} options={(["url", "script"] as const).map((v) => ({ id: v, label: t.pacFrom[v] }))} onChange={(source) => set({ source })} />
+        {p.source === "url" ? (
+          <>
+            <div className="flex items-center gap-2">
+              <input className="field font-mono" value={p.url} spellCheck={false} placeholder="https://example.com/proxy.pac" onChange={(e) => set({ url: e.target.value.trim() })} aria-label={t.pacUrl} />
+              <button
+                type="button"
+                className={btn}
+                disabled={!p.url || busy}
+                onClick={() => {
+                  setBusy(true);
+                  updatePac(p.id).finally(() => setBusy(false));
+                }}
+              >
+                {busy ? t.updating : t.fetchNow}
+              </button>
+            </div>
+            {p.error ? <p className={`text-[13px] ${errorText}`}>{t.listError(p.error)}</p> : <p className={note}>{p.fetchedAt ? t.fetched(t.ago(Date.now() - p.fetchedAt)) : t.notFetched}</p>}
+          </>
+        ) : (
+          <ScriptBox value={p.script} onChange={(script) => set({ script })} label={t.pacScript} />
+        )}
       </div>
-      {p.source === "url" ? (
-        <>
-          <div className="flex items-center gap-2">
-            <input className={`${input} font-mono`} value={p.url} spellCheck={false} placeholder="https://example.com/proxy.pac" onChange={(e) => set({ url: e.target.value.trim() })} aria-label={t.pacUrl} />
-            <button
-              type="button"
-              className={smallBtn}
-              disabled={!p.url || busy}
-              onClick={() => {
-                setBusy(true);
-                updatePac(p.id).finally(() => setBusy(false));
-              }}
-            >
-              {busy ? t.updating : t.fetchNow}
-            </button>
-          </div>
-          {p.error ? <p className={`text-[11.5px] ${errorText}`}>{t.listError(p.error)}</p> : <p className="text-[11.5px] text-[var(--muted)]">{p.fetchedAt ? t.fetched(t.ago(Date.now() - p.fetchedAt)) : t.notFetched}</p>}
-        </>
-      ) : (
-        <ScriptBox value={p.script} onChange={(script) => set({ script })} label={t.pacScript} />
-      )}
-    </Section>
+    </Block>
   );
 }
 
 function ScriptBox({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
   const [text, setText] = useState(value);
   useEffect(() => setText(value), [value]);
-  return <textarea aria-label={label} className={`${input} ${code} min-h-[320px]`} spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} onBlur={() => text !== value && onChange(text)} />;
+  return <textarea aria-label={label} className="field min-h-[360px] font-mono !text-[13px] leading-relaxed" spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} onBlur={() => text !== value && onChange(text)} />;
 }
 
 /* ---------- Auto switch ---------- */
@@ -298,8 +425,8 @@ function addressOf(q: string): string | null {
   return null;
 }
 
-/** The widths of the rule table's columns: grip, switch, type, pattern, via, note, hits, remove. */
-const COLS = [14, 20, 124, undefined, 132, 120, 54, 14];
+/** Columns hidden on narrow screens: the grip, the note and the hit count. */
+const wideOnly = "max-[620px]:hidden";
 
 function SwitchEditor({ state, p, set, t, go }: { state: State; p: SwitchProfile; set: (x: Partial<SwitchProfile>) => void; t: Strings; go: (v: string) => void }) {
   const temp = useSession<TempRules>("temp", {});
@@ -335,7 +462,7 @@ function SwitchEditor({ state, p, set, t, go }: { state: State; p: SwitchProfile
     setRules(rules);
   };
   const firstProxy = state.profiles.find((x) => x.kind === "fixed")?.id ?? DIRECT;
-  const addPattern = () => setRules([...p.rules, { id: newId(), on: true, type: "domain", pattern: "", target: firstProxy, note: "" }]);
+  const addPattern = (r: Omit<PatternRule, "id" | "on" | "note">) => setRules([...p.rules, { id: newId(), on: true, note: "", ...r } as PatternRule]);
   const addList = () =>
     state.lists.length
       ? setRules([...p.rules, { id: newId(), on: true, type: "list", list: state.lists[0].id, target: firstProxy, policies: {}, exceptions: DIRECT, note: "" }])
@@ -379,68 +506,67 @@ function SwitchEditor({ state, p, set, t, go }: { state: State; p: SwitchProfile
   const warnings = [...new Set(plan?.warnings ?? [])];
 
   return (
-    <div className="flex flex-col gap-1.5">
-      <div className={`${panel} overflow-hidden`}>
-        <div className="flex min-h-[38px] items-center gap-2.5 border-b border-[var(--line)] bg-[var(--hover)] px-3">
-          <svg aria-hidden viewBox="0 0 24 24" className={`h-[13px] w-[13px] shrink-0 ${faint}`}>
-            <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="2" />
-            <path d="m15.5 15.5 5 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-          </svg>
-          <input
-            className="min-w-0 flex-1 bg-transparent font-mono text-[12px] outline-none placeholder:font-sans placeholder:text-[var(--faint)]"
-            value={q}
-            placeholder={t.searchOrTest}
-            spellCheck={false}
-            onChange={(e) => setQ(e.target.value)}
-            aria-label={t.searchOrTest}
-          />
-          {decision && (
-            <span className="flex min-w-0 items-center gap-1.5 text-[12px]" title={`${t.answer}: ${decision.answer === "PAC" ? t.kinds.pac : decision.answer}`}>
-              <span>{t.goTo}</span>
-              <Dot color={colorOf(state, target)} />
-              <b className="font-medium">{nameOf(state, target, t)}</b>
-              <span className={`truncate ${faint}`}>· {whyOf(state, decision, t, temp).join(" → ")}</span>
-            </span>
-          )}
-        </div>
-        {decision?.needsDns && <p className={`border-b border-[var(--line)] px-3 py-1.5 text-[11.5px] ${warn}`}>{t.needsDns}</p>}
-        <table className="rules text-[12.5px]">
-          <colgroup>
-            {COLS.map((w, i) => (
-              <col key={i} style={w ? { width: w } : undefined} />
-            ))}
-          </colgroup>
+    <div data-switch-editor>
+      <div className={`${card} flex min-h-[46px] flex-wrap items-center gap-x-2.5 gap-y-1 px-4 py-2`}>
+        <svg aria-hidden viewBox="0 0 24 24" className={`h-[15px] w-[15px] shrink-0 ${faint}`}>
+          <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="2" />
+          <path d="m15.5 15.5 5 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+        <input
+          className="h-[30px] min-w-[160px] flex-1 bg-transparent text-[14px] outline-none placeholder:text-[var(--faint)]"
+          value={q}
+          placeholder={t.searchOrTest}
+          spellCheck={false}
+          onChange={(e) => setQ(e.target.value)}
+          aria-label={t.searchOrTest}
+        />
+        {decision && (
+          <span className="flex min-w-0 items-center gap-1.5 text-[13px] text-[var(--muted)] max-[620px]:basis-full" title={`${t.answer}: ${decision.answer === "PAC" ? t.kinds.pac : decision.answer}`}>
+            <span>{t.goTo}</span>
+            <Dot color={colorOf(state, target)} size={8} />
+            <b className="font-medium text-[var(--foreground)]">{nameOf(state, target, t)}</b>
+            <span className="truncate">· {whyOf(state, decision, t, temp).join(" → ")}</span>
+          </span>
+        )}
+      </div>
+      {decision?.needsDns && <p className={`mt-2 px-1 text-[13px] ${warn}`}>{t.needsDns}</p>}
+      <p className={`mt-2 mb-5 px-0.5 text-[12.5px] ${faint}`}>{t.testNote}</p>
+
+      <div className={`${card} overflow-hidden`}>
+        <table className="rules text-[14px]">
           <thead>
             <tr>
-              <th />
-              <th />
-              <th>{t.cType}</th>
+              <th className={`w-[22px] ${wideOnly}`} />
+              <th className="w-[26px]" />
+              <th className="w-[1%]">{t.cType}</th>
               <th>{t.cPattern}</th>
-              <th>{t.cVia}</th>
-              <th>{t.cNote}</th>
-              <th className="!text-right" title={t.hitsNote}>
+              <th className="w-[1%]">{t.cVia}</th>
+              <th className={`w-[18%] ${wideOnly}`}>{t.cNote}</th>
+              <th className={`w-[1%] !text-right ${wideOnly}`} title={t.hitsNote}>
                 {t.cHits}
               </th>
-              <th />
+              <th className="w-[1%]" />
             </tr>
           </thead>
           <tbody>
             {shownTemp.map((r) => (
               <tr key={r.id} className={`rule-row temp ${hitRule === r.id ? "hit" : ""}`}>
+                <td className={wideOnly} />
                 <td />
-                <td />
-                <td className="text-[var(--muted)]">{t.types[r.type]}</td>
-                <td className="font-mono text-[12px]">
-                  {r.pattern}
-                  <span className="ml-2 font-sans text-[10.5px] text-[var(--amber)]" title={t.tempNote}>
+                <td>
+                  <span className="type-tag inline-block !bg-[color-mix(in_srgb,#e0a03a_20%,transparent)] !text-[var(--amber)]" title={t.tempNote}>
                     {t.temp}
                   </span>
+                </td>
+                <td className="max-w-0 truncate font-mono text-[13.5px]">
+                  {r.pattern}
+                  <span className="ml-2.5 font-sans text-[12.5px] text-[var(--faint)]">{t.tempNote}</span>
                 </td>
                 <td>
                   <Via state={state} p={p} value={r.target} onChange={(target) => changeTemp({ ...r, target }, r.id)} label={t.target} t={t} />
                 </td>
-                <td>
-                  <button type="button" className={`${link} text-[var(--foreground)]`} title={t.keepNote} onClick={() => keep(r)}>
+                <td className={wideOnly}>
+                  <button type="button" className={textLink} title={t.keepNote} onClick={() => keep(r)}>
                     {t.keep}
                   </button>
                 </td>
@@ -486,40 +612,37 @@ function SwitchEditor({ state, p, set, t, go }: { state: State; p: SwitchProfile
             ))}
             {words && !shown.length && !shownTemp.length && (
               <tr>
-                <td colSpan={8} className={`text-[12px] ${faint}`}>
+                <td colSpan={8} className={`!pl-5 text-[13px] ${faint}`}>
                   {t.noMatches}
                 </td>
               </tr>
             )}
+            {!words && !p.rules.length && !mine.length && (
+              <tr>
+                <td colSpan={8} className={`!h-auto !py-4 !pl-5 text-[13px] whitespace-normal ${faint}`}>
+                  {t.noRules}
+                </td>
+              </tr>
+            )}
             <tr className={`last ${over === p.rules.length ? "over" : ""}`} onDragOver={dragOver(p.rules.length)} onDrop={drop(p.rules.length)}>
-              <td />
-              <td />
-              <td colSpan={2}>
-                <button type="button" className={`${link} text-[12px] text-[var(--foreground)]`} onClick={addPattern}>
-                  + {t.addRuleRow}
-                </button>
-                <button type="button" className={`${link} ml-3.5 text-[12px]`} onClick={addList} title={state.lists.length ? undefined : t.noLists}>
-                  + {t.addListRule}
-                </button>
+              <td className={wideOnly} />
+              <td colSpan={2} className="text-[13px] text-[var(--muted)]">
+                {t.fallback}
               </td>
-              <td colSpan={2}>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className={`mr-1.5 text-[11.5px] ${faint}`}>{t.fallback}</span>
-                  <Dot color={colorOf(state, p.fallback)} />
-                  <select className={`${ghostSelect} font-medium`} value={p.fallback} onChange={(e) => set({ fallback: e.target.value })} aria-label={t.fallback}>
-                    <TargetOptions state={state} except={p.id} t={t} />
-                  </select>
-                </span>
+              <td className="max-w-0 truncate text-[var(--muted)]">{t.fallbackWhat}</td>
+              <td>
+                <ProfilePick state={state} t={t} value={p.fallback} onChange={(fallback) => set({ fallback })} except={p.id} label={t.fallback} />
               </td>
+              <td className={wideOnly} />
               <HitCell n={hits[fallbackKey(p.id)]} />
               <td />
             </tr>
           </tbody>
         </table>
       </div>
-      <p className={`px-1 text-[11px] ${faint}`}>{t.rulesNote}</p>
+      <Composer state={state} p={p} t={t} first={firstProxy} add={addPattern} addList={addList} />
       {warnings.length > 0 && (
-        <ul className={`flex flex-col gap-1 px-1 text-[11.5px] ${warn}`}>
+        <ul className={`mt-3 flex flex-col gap-1 px-1 text-[13px] ${warn}`}>
           {warnings.map((w) => (
             <li key={w}>{t.warningText(w)}</li>
           ))}
@@ -529,26 +652,63 @@ function SwitchEditor({ state, p, set, t, go }: { state: State; p: SwitchProfile
   );
 }
 
-/** A rule's "via" drop-down with the target's colour in front. */
-function Via({ state, p, value, onChange, label, t, small }: { state: State; p: SwitchProfile; value: string; onChange: (v: string) => void; label: string; t: Strings; small?: boolean }) {
+/** Adding a rule, as a sentence: "Send [domain] [google.com] to [Clash] [Add rule]". */
+function Composer({ state, p, t, first, add, addList }: { state: State; p: SwitchProfile; t: Strings; first: string; add: (r: Omit<PatternRule, "id" | "on" | "note">) => void; addList: () => void }) {
+  const [type, setType] = useState<ConditionType>("domain");
+  const [pattern, setPattern] = useState("");
+  const [target, setTarget] = useState(first);
+  const draft: PatternRule = { id: "", on: true, type, pattern: pattern.trim(), target, note: "" };
+  const bad = badPattern(draft);
   return (
-    <span className={`inline-flex max-w-full items-center gap-1.5 ${small ? "text-[11.5px] text-[var(--muted)]" : ""}`}>
-      <Dot color={colorOf(state, value)} />
-      <select className={ghostSelect} value={value} onChange={(e) => onChange(e.target.value)} aria-label={label}>
-        {!findProfile(state, value) && value !== DIRECT && <option value={value}>?</option>}
-        <TargetOptions state={state} except={p.id} t={t} />
-      </select>
-    </span>
+    <form
+      className={`${card} mt-3.5 px-5 py-4 max-[620px]:px-4`}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!draft.pattern || bad) return;
+        add({ type, pattern: draft.pattern, target });
+        setPattern("");
+      }}
+    >
+      <div className="flex flex-wrap items-center gap-2.5">
+        <span>{t.send}</span>
+        <PickMenu label={t.condition} value={type} options={CONDITION_TYPES.map((c) => ({ id: c, label: t.types[c] }))} onChange={setType} />
+        <input
+          className="field min-w-[180px] flex-1 !h-9 font-mono"
+          value={pattern}
+          placeholder={t.placeholders[type]}
+          spellCheck={false}
+          aria-label={t.pattern}
+          aria-invalid={bad}
+          onChange={(e) => setPattern(e.target.value)}
+        />
+        <span>{t.to}</span>
+        <ProfilePick state={state} t={t} value={target} onChange={setTarget} except={p.id} label={t.target} />
+        <button type="submit" className={`${primaryBtn} !h-[32px] !px-3 !text-[13px]`} disabled={!draft.pattern || bad}>
+          {t.addRuleRow}
+        </button>
+      </div>
+      <p className={`mt-2.5 ${bad ? errorText + " text-[13px]" : note}`}>{bad ? t.badPattern : t.typeNotes[type]}</p>
+      <div className="mt-3 border-t border-dashed border-[var(--line)] pt-3">
+        <button type="button" className={textLink} onClick={addList} title={state.lists.length ? undefined : t.noLists}>
+          + {t.addListRule}
+        </button>
+      </div>
+    </form>
   );
 }
 
+/** Where a rule sends traffic. */
+function Via({ state, p, value, onChange, label, t }: { state: State; p: SwitchProfile; value: string; onChange: (v: string) => void; label: string; t: Strings }) {
+  return <ProfilePick state={state} t={t} value={value} onChange={onChange} except={p.id} label={label} />;
+}
+
 function HitCell({ n, off }: { n: number | undefined; off?: boolean }) {
-  return <td className="tabular text-right text-[11.5px] text-[var(--muted)]">{off ? <span className={faint}>—</span> : n ? n.toLocaleString() : <span className={faint}>0</span>}</td>;
+  return <td className={`tabular text-right text-[12.5px] text-[var(--faint)] ${wideOnly}`}>{off ? "—" : n ? n.toLocaleString() : "0"}</td>;
 }
 
 function RemoveBtn({ t, onClick }: { t: Strings; onClick: () => void }) {
   return (
-    <button type="button" className={`text-[14px] leading-none ${faint} hover:text-[var(--foreground)]`} onClick={onClick} aria-label={t.remove} title={t.remove}>
+    <button type="button" className={`grid h-6 w-6 place-items-center rounded-md text-[16px] leading-none ${faint} hover:bg-[var(--hover)] hover:text-[var(--foreground)]`} onClick={onClick} aria-label={t.remove} title={t.remove}>
       ×
     </button>
   );
@@ -593,13 +753,13 @@ function RuleRows({
   return (
     <>
       <tr {...drag} className={`rule-row ${hit ? "hit" : ""} ${r.on ? "" : "off"} ${drag.className}`}>
-        <td>
+        <td className={wideOnly}>
           {move && (
             <button
               type="button"
               aria-label={t.drag}
               title={t.drag}
-              className={`cursor-grab text-[10px] tracking-[-2px] opacity-70 ${faint} hover:opacity-100 active:cursor-grabbing`}
+              className={`grip cursor-grab text-[12px] tracking-[-2px] ${faint} hover:text-[var(--foreground)] active:cursor-grabbing`}
               onMouseDown={arm}
               onMouseUp={disarm}
               onKeyDown={(e) => {
@@ -614,11 +774,11 @@ function RuleRows({
           )}
         </td>
         <td>
-          <input type="checkbox" checked={r.on} onChange={(e) => change({ ...r, on: e.target.checked })} aria-label={t.enabled} className="h-3.5 w-3.5 align-middle accent-[var(--button)]" />
+          <input type="checkbox" checked={r.on} onChange={(e) => change({ ...r, on: e.target.checked })} aria-label={t.enabled} className="h-[15px] w-[15px] align-middle accent-[var(--switch-on)]" />
         </td>
         <td>
           <select
-            className={ghostSelect}
+            className="type-tag"
             aria-label={t.condition}
             value={r.type}
             onChange={(e) => {
@@ -644,7 +804,7 @@ function RuleRows({
           <span className="flex items-center">
             {r.type === "list" ? (
               <>
-                <select className={`${ghostSelect} min-w-0`} aria-label={t.types.list} value={r.list} onChange={(e) => change({ ...r, list: e.target.value, policies: {} })}>
+                <select className="ghost-select min-w-0 font-medium" aria-label={t.types.list} value={r.list} onChange={(e) => change({ ...r, list: e.target.value, policies: {} })}>
                   {!list && <option value={r.list}>?</option>}
                   {state.lists.map((l) => (
                     <option key={l.id} value={l.id}>
@@ -652,11 +812,11 @@ function RuleRows({
                     </option>
                   ))}
                 </select>
-                {list && <span className={`ml-2 shrink-0 text-[11px] ${faint}`}>{t.countShort(list.entries)}</span>}
+                {list && <span className={`ml-2 shrink-0 text-[12.5px] ${faint}`}>{t.entries(list.entries)}</span>}
               </>
             ) : (
               <input
-                className="ghost-input font-mono text-[12px]"
+                className="ghost-input font-mono text-[13.5px]"
                 value={r.pattern}
                 placeholder={t.placeholders[r.type]}
                 spellCheck={false}
@@ -666,14 +826,14 @@ function RuleRows({
                 title={bad ? t.badPattern : undefined}
               />
             )}
-            {hit && <span className="ml-2 shrink-0 text-[10.5px] text-[var(--blue)]">{t.via}</span>}
+            {hit && <span className="ml-2 shrink-0 text-[12px] text-[var(--blue)]">{t.via}</span>}
           </span>
         </td>
         <td>
           <Via state={state} p={p} value={r.target} onChange={(target) => change({ ...r, target })} label={t.target} t={t} />
         </td>
-        <td className="max-w-0">
-          <input className="ghost-input note-input text-[12px] text-[var(--muted)]" value={r.note} placeholder={`+ ${t.note}`} onChange={(e) => change({ ...r, note: e.target.value })} aria-label={t.note} />
+        <td className={`max-w-0 ${wideOnly}`}>
+          <input className="ghost-input note-input text-[13px] text-[var(--muted)]" value={r.note} placeholder={`+ ${t.note}`} onChange={(e) => change({ ...r, note: e.target.value })} aria-label={t.note} />
         </td>
         <HitCell n={hits[hitKey(p.id, r.id)]} off={!r.on} />
         <td>
@@ -690,7 +850,7 @@ function ListSubRows({ state, p, r, t, hits, change }: { state: State; p: Switch
   const list = state.lists.find((l) => l.id === r.list)!;
   const format = list.format === "auto" ? list.detected : list.format;
   const label = (text: ReactNode, title?: string) => (
-    <td colSpan={2} className={`!pl-2.5 text-[11px] ${faint}`} title={title}>
+    <td colSpan={2} className={`!pl-2.5 text-[12.5px] ${faint}`} title={title}>
       └ {text}
     </td>
   );
@@ -698,42 +858,39 @@ function ListSubRows({ state, p, r, t, hits, change }: { state: State; p: Switch
     <>
       {list.policies.map((name) => (
         <tr key={name} className={`sub ${r.on ? "" : "off"}`}>
-          <td />
+          <td className={wideOnly} />
           <td />
           {label(<span className="font-mono">{name}</span>, `${t.policies} — ${t.policiesNote}`)}
           <td>
-            <span className="inline-flex items-center gap-1.5 text-[11.5px] text-[var(--muted)]">
-              <Dot color={colorOf(state, r.policies[name] ?? (name.toUpperCase() === "DIRECT" ? DIRECT : r.target))} />
-              <select
-                className={ghostSelect}
-                aria-label={name}
-                value={r.policies[name] ?? ""}
-                onChange={(e) => {
-                  const policies = { ...r.policies };
-                  if (e.target.value) policies[name] = e.target.value;
-                  else delete policies[name];
-                  change({ ...r, policies });
-                }}
-              >
-                <option value="">{name.toUpperCase() === "DIRECT" ? t.direct : nameOf(state, r.target, t)}</option>
-                <TargetOptions state={state} except={p.id} t={t} />
-              </select>
-            </span>
+            <ProfilePick
+              state={state}
+              t={t}
+              label={name}
+              value={r.policies[name] ?? ""}
+              except={p.id}
+              extra={[{ id: "", label: name.toUpperCase() === "DIRECT" ? t.direct : nameOf(state, r.target, t) }]}
+              onChange={(id) => {
+                const policies = { ...r.policies };
+                if (id) policies[name] = id;
+                else delete policies[name];
+                change({ ...r, policies });
+              }}
+            />
           </td>
-          <td />
-          <td />
+          <td className={wideOnly} />
+          <td className={wideOnly} />
           <td />
         </tr>
       ))}
       {(format === "autoproxy" || format === "switchy") && (
         <tr className={`sub ${r.on ? "" : "off"}`}>
-          <td />
+          <td className={wideOnly} />
           <td />
           {label(t.exceptions)}
           <td>
-            <Via state={state} p={p} value={r.exceptions} onChange={(exceptions) => change({ ...r, exceptions })} label={t.exceptions} t={t} small />
+            <Via state={state} p={p} value={r.exceptions} onChange={(exceptions) => change({ ...r, exceptions })} label={t.exceptions} t={t} />
           </td>
-          <td />
+          <td className={wideOnly} />
           <HitCell n={hits[hitKey(p.id, r.id, true)]} off={!r.on} />
           <td />
         </tr>
@@ -742,4 +899,3 @@ function ListSubRows({ state, p, r, t, hits, change }: { state: State; p: Switch
   );
 }
 
-export { Section, Label };

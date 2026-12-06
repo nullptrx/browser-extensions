@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Veer 选项页 · 设计稿 v2</title>
+<!--
+  Options page redesign, static mockup (not part of the build). Bigger type (14px body) and configuration that
+  reads more like plain choices than a database form. Palette A ("原生") from palettes.html, with a light/dark
+  switch. Chinese only for review; the real build gets English too.
+-->
+<style>
+  :root {
+    --background: #f8f9fa; --foreground: #1f2023; --muted: #5f6368; --faint: #9aa0a6; --line: #e3e5e8; --card: #ffffff;
+    --button: #1f2023; --button-fg: #ffffff; --red: #d93025; --green: #188038; --blue: #1a73e8; --amber: #b06000;
+    --hover: color-mix(in srgb, var(--foreground) 4%, transparent);
+    --well: color-mix(in srgb, var(--foreground) 4.5%, transparent);
+    --field: #ffffff; --field-line: #d6d9de;
+    --c-clash: #2b7de9; --c-corp: #e0763a; --c-auto: #2f9c5c; --c-pac: #6a5be0; --c-direct: #8a8f98;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    color-scheme: light;
+  }
+  :root.dark {
+    --background: #191b1f; --foreground: #e3e4e6; --muted: #a8acb3; --faint: #7c818a; --line: #30333a; --card: #22252a;
+    --button: #e3e4e6; --button-fg: #191b1f; --red: #f28b82; --green: #81c995; --blue: #8ab4f8; --amber: #fdd663;
+    --hover: color-mix(in srgb, var(--foreground) 6%, transparent);
+    --well: color-mix(in srgb, var(--foreground) 6%, transparent);
+    --field: #1c1e22; --field-line: #3a3d44;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--background); color: var(--foreground); font: 14px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  .mono { font-family: var(--mono); font-size: 13px; }
+
+  /* The review bar above the mockup: not part of the design. */
+  .review { position: sticky; top: 0; z-index: 5; display: flex; gap: 16px; align-items: center; padding: 8px 20px; background: #2a2b2f; color: #ddd; font-size: 12px; }
+  .review b { color: #fff; font-weight: 600; }
+  .review button { background: #3b3d42; border: 0; border-radius: 6px; padding: 3px 10px; color: #eee; cursor: pointer; }
+  .review button.on { background: #eee; color: #222; }
+  .review .sp { flex: 1; }
+
+  .app { display: grid; grid-template-columns: 232px minmax(0, 1fr); max-width: 1120px; margin: 0 auto; padding: 28px 32px 80px; gap: 40px; }
+
+  /* Sidebar */
+  nav { position: sticky; top: 64px; align-self: start; display: flex; flex-direction: column; gap: 2px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 600; padding: 0 10px 18px; }
+  .coin { width: 24px; height: 24px; border-radius: 50%; background: linear-gradient(135deg, #6ea6f0, #2b7de9); display: grid; place-items: center; }
+  .coin svg { width: 13px; height: 13px; }
+  .navhead { font-size: 12px; color: var(--faint); padding: 6px 10px 4px; }
+  .navitem { position: relative; display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px; border-radius: 8px; color: var(--foreground); text-decoration: none; cursor: pointer; font-size: 14px; }
+  .navitem:hover { background: var(--hover); }
+  .navitem.on { background: color-mix(in srgb, var(--c, var(--foreground)) 11%, transparent); font-weight: 550; }
+  .navitem.on::before { content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 2px; background: var(--c, var(--foreground)); }
+  .navitem .tag { margin-left: auto; font-size: 12px; color: var(--faint); font-weight: 400; }
+  .navitem .live { margin-left: auto; font-size: 11.5px; color: var(--green); font-weight: 500; }
+  .navsep { height: 1px; background: var(--line); margin: 12px 10px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--c); flex-shrink: 0; }
+  .plus { width: 9px; text-align: center; color: var(--faint); font-size: 16px; line-height: 1; }
+
+  /* Page */
+  main { min-width: 0; max-width: 780px; }
+  .page { display: none; }
+  .page.on { display: block; }
+  .ph { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 6px; }
+  .ph > * { flex-shrink: 0; }
+  .ph .dot { width: 14px; height: 14px; }
+  .ph h1 { font-size: 24px; font-weight: 600; margin: 0; letter-spacing: -0.01em; }
+  .ph .kind { white-space: nowrap; font-size: 13px; color: var(--muted); background: var(--well); border-radius: 6px; padding: 1px 8px; }
+  .ph .sp { flex: 1; }
+  .lead { color: var(--muted); margin: 0 0 26px; font-size: 14px; }
+  .btn { white-space: nowrap; flex-shrink: 0; height: 34px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--field-line); background: var(--card); cursor: pointer; font-size: 14px; }
+  .btn:hover { background: var(--hover); }
+  .btn.primary { background: var(--button); color: var(--button-fg); border-color: var(--button); font-weight: 500; }
+  .btn.small { height: 30px; padding: 0 12px; font-size: 13px; }
+  .using { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--green); font-weight: 500; padding: 0 6px; }
+  .using::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .more { width: 34px; height: 34px; border-radius: 8px; border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 18px; letter-spacing: 1px; }
+  .more:hover { background: var(--hover); }
+
+  .block { margin-bottom: 30px; }
+  .block h2 { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
+  .block .sub { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
+  .card { background: var(--card); border-radius: 12px; box-shadow: 0 0 0 1px var(--line); }
+  .pad { padding: 18px 20px; }
+
+  /* Segmented control */
+  .seg { display: inline-flex; max-width: 100%; overflow-x: auto; scrollbar-width: none; gap: 2px; padding: 3px; border-radius: 9px; background: var(--well); flex-shrink: 0; }
+  .seg button { white-space: nowrap; flex-shrink: 0; border: 0; background: transparent; border-radius: 7px; padding: 4px 14px; font-size: 13.5px; color: var(--muted); cursor: pointer; }
+  .seg button.on { background: var(--card); color: var(--foreground); font-weight: 500; box-shadow: 0 0 0 0.5px var(--line), 0 1px 3px rgb(0 0 0 / 0.08); }
+
+  /* Address field: host and port in one box */
+  .addr { display: flex; align-items: center; height: 46px; border: 1px solid var(--field-line); border-radius: 10px; background: var(--field); overflow: hidden; }
+  .addr:focus-within { border-color: var(--blue); box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 18%, transparent); }
+  .addr .scheme { padding: 0 2px 0 14px; color: var(--faint); font: 15px var(--mono); }
+  .addr input { border: 0; outline: 0; background: transparent; height: 100%; font: 16px var(--mono); }
+  .addr .host { flex: 0 1 220px; min-width: 96px; padding: 0 4px; }
+  .addr .colon { color: var(--faint); font: 16px var(--mono); }
+  .addr .port { width: 84px; flex-shrink: 0; padding: 0 14px 0 6px; }
+  .hint { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
+  .chips .lbl { font-size: 13px; color: var(--faint); margin-right: 2px; }
+  .chip { white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 15px; border: 1px solid var(--line); background: var(--card); font-size: 13px; cursor: pointer; color: var(--foreground); }
+  .chip:hover { background: var(--hover); }
+  .chip small { color: var(--faint); font: 12px var(--mono); }
+  .chip.x { cursor: default; font: 13px var(--mono); padding-right: 6px; }
+  .chip.x b { width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; color: var(--faint); font-weight: 400; cursor: pointer; }
+  .chip.x b:hover { background: var(--hover); color: var(--foreground); }
+
+  /* Disclosure row */
+  .disc { display: flex; align-items: center; gap: 12px; padding: 16px 20px; cursor: pointer; }
+  .disc .t { font-weight: 500; }
+  .disc .d { color: var(--muted); font-size: 13px; }
+  .disc .arrow { margin-left: auto; color: var(--faint); transition: transform 0.15s; }
+  .disc.open .arrow { transform: rotate(90deg); }
+  .disc-body { display: none; padding: 0 20px 18px; }
+  .disc.open + .disc-body { display: block; }
+  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .f label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .f input { width: 100%; height: 38px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--field-line); background: var(--field); outline: 0; }
+  .f input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 18%, transparent); }
+
+  /* Settings-style rows */
+  .rows > .r { display: flex; align-items: center; gap: 16px; padding: 14px 20px; min-height: 60px; }
+  .rows > .r + .r { border-top: 1px solid var(--line); }
+  .r .txt { flex: 1; min-width: 0; }
+  .r .t { font-weight: 450; }
+  .r .d { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .r .d code { font: 12.5px var(--mono); background: var(--well); padding: 0 4px; border-radius: 4px; }
+  .sw { position: relative; width: 38px; height: 22px; border-radius: 11px; background: color-mix(in srgb, var(--foreground) 18%, transparent); border: 0; cursor: pointer; flex-shrink: 0; transition: background 0.15s; }
+  .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / 0.25); transition: transform 0.15s; }
+  .sw.on { background: var(--blue); }
+  :root.dark .sw.on { background: #5b9ef2; }
+  .sw.on::after { transform: translateX(16px); }
+  .pick { flex-shrink: 0; display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 10px 0 12px; border-radius: 8px; border: 1px solid var(--field-line); background: var(--field); font-size: 13.5px; cursor: pointer; white-space: nowrap; }
+  .pick .dot { width: 8px; height: 8px; }
+  .chev { width: 6px; height: 6px; border-right: 1.5px solid var(--faint); border-bottom: 1.5px solid var(--faint); transform: rotate(45deg) translateY(-2px); margin-left: 3px; }
+  .add-line { display: flex; gap: 8px; padding: 12px 20px 14px; border-top: 1px solid var(--line); }
+  .add-line input { flex: 1; height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--field-line); background: var(--field); font: 13.5px var(--mono); outline: 0; }
+  .textlink { color: var(--blue); font-size: 13px; cursor: pointer; background: none; border: 0; padding: 0; }
+
+  /* Rules */
+  .tester { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 16px; border-radius: 12px; background: var(--card); box-shadow: 0 0 0 1px var(--line); margin-bottom: 8px; }
+  .tester input { flex: 1; border: 0; outline: 0; background: transparent; font-size: 14px; }
+  .tester .res { font-size: 13px; color: var(--muted); white-space: nowrap; display: flex; align-items: center; gap: 6px; }
+  .tester .res b { color: var(--foreground); font-weight: 500; }
+  .search-i { width: 14px; height: 14px; border: 1.6px solid var(--faint); border-radius: 50%; position: relative; flex-shrink: 0; }
+  .search-i::after { content: ""; position: absolute; width: 5px; height: 1.6px; background: var(--faint); right: -4px; bottom: -2px; transform: rotate(45deg); }
+  .tester-note { font-size: 12.5px; color: var(--faint); margin: 0 0 22px 2px; }
+  .rule { display: grid; grid-template-columns: 22px 84px minmax(0, 1fr) auto 52px; align-items: center; gap: 12px; height: 50px; padding: 0 16px 0 8px; }
+  .rule + .rule { border-top: 1px solid var(--line); }
+  .rule:hover { background: var(--hover); }
+  .grip { color: var(--faint); opacity: 0; cursor: grab; text-align: center; letter-spacing: -2px; font-size: 13px; }
+  .rule:hover .grip { opacity: 1; }
+  .type { font-size: 12.5px; color: var(--muted); background: var(--well); border-radius: 6px; padding: 2px 8px; justify-self: start; white-space: nowrap; }
+  .what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .what .note { color: var(--faint); font-size: 13px; margin-left: 10px; font-family: var(--sans); }
+  .what .listname { font-weight: 500; }
+  .hits { text-align: right; font-size: 12.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .rule.temp { background: color-mix(in srgb, #e0a03a 8%, transparent); }
+  .rule.temp .type { background: color-mix(in srgb, #e0a03a 20%, transparent); color: var(--amber); }
+  .rule.off .what, .rule.off .pick { opacity: 0.45; }
+  .rule.fallback { background: var(--hover); border-radius: 0 0 12px 12px; }
+  .rule.fallback .what { color: var(--muted); }
+  .composer { margin-top: 14px; padding: 16px 20px; }
+  .composer .sent { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; }
+  .composer .sent input { flex: 1; min-width: 200px; height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--field-line); background: var(--field); font: 14px var(--mono); outline: 0; }
+  .composer .sent input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 18%, transparent); }
+  .composer .help { font-size: 13px; color: var(--muted); margin-top: 10px; }
+  .composer .help code { font: 12.5px var(--mono); background: var(--well); padding: 0 4px; border-radius: 4px; }
+  .composer .alt { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); font-size: 13px; color: var(--muted); display: flex; gap: 18px; }
+
+  /* New profile */
+  .kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .kindcard { padding: 18px; border-radius: 12px; background: var(--card); box-shadow: 0 0 0 1px var(--line); cursor: pointer; display: flex; flex-direction: column; gap: 6px; }
+  .kindcard:hover { box-shadow: 0 0 0 1px var(--field-line), 0 4px 14px rgb(0 0 0 / 0.06); }
+  .kindcard.on { box-shadow: 0 0 0 2px var(--blue); }
+  .kindcard .k { font-weight: 600; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+  .kindcard .k .dot { width: 10px; height: 10px; }
+  .kindcard p { margin: 0; font-size: 13px; color: var(--muted); }
+  .kindcard .eg { font-size: 12.5px; color: var(--faint); margin-top: 4px; }
+  .namerow { display: flex; gap: 14px; align-items: flex-end; margin-top: 22px; }
+  .namerow .f { flex: 1; }
+  .swatches { display: flex; gap: 8px; padding-bottom: 8px; }
+  .swatches i { width: 22px; height: 22px; border-radius: 50%; cursor: pointer; }
+  .swatches i.on { box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--c); }
+
+  /* Lists */
+  .list { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 16px; align-items: center; padding: 16px 20px; }
+  .list + .list { border-top: 1px solid var(--line); }
+  .list .n { font-weight: 500; }
+  .list .m { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .list .m .mono { font-size: 12.5px; }
+  .list .uses { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+
+  .foot { font-size: 13px; color: var(--faint); margin-top: 10px; }
+  .callout { font-size: 13px; color: var(--muted); padding: 12px 16px; border-radius: 10px; background: var(--well); margin-top: 6px; }
+
+  /* Narrower windows: the sidebar becomes a row of tabs above the page. */
+  @media (max-width: 880px) {
+    .app { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 16px 20px 60px; }
+    nav { position: sticky; top: 33px; z-index: 4; flex-direction: row; align-items: center; gap: 4px; overflow-x: auto; scrollbar-width: none;
+      margin: 0 -20px; padding: 8px 20px; background: color-mix(in srgb, var(--background) 92%, transparent); backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--line); }
+    .brand { padding: 0 8px 0 0; font-size: 15px; flex-shrink: 0; }
+    .coin { width: 22px; height: 22px; }
+    .navhead { display: none; }
+    .navitem { flex-shrink: 0; height: 32px; white-space: nowrap; }
+    .navitem .tag { display: none; }
+    .navitem .live { margin-left: 0; }
+    .navitem.on::before { left: 10px; right: 10px; top: auto; bottom: 0; width: auto; height: 2.5px; }
+    .navsep { width: 1px; height: 18px; margin: 0 6px; flex-shrink: 0; }
+    main { max-width: none; }
+  }
+  /* Phone-narrow: cards and the rule table tighten up. */
+  @media (max-width: 620px) {
+    .ph h1 { font-size: 21px; }
+    .pad { padding: 16px; }
+    .kinds { grid-template-columns: 1fr; }
+    .namerow { flex-wrap: wrap; }
+    .namerow .f { flex-basis: 100%; }
+    .rows > .r { flex-wrap: wrap; row-gap: 10px; padding: 14px 16px; }
+    /* A switch stays beside its text; wider controls go on their own line below it. */
+    .rows > .r:has(> .seg, > .pick, > .btn) .txt { flex-basis: 100%; }
+    .rule { grid-template-columns: 76px minmax(0, 1fr) auto; gap: 10px; padding: 0 12px; height: auto; min-height: 50px; }
+    .rule .grip, .rule .hits { display: none; }
+    .rule .what .note { display: block; margin: 0; font-size: 12px; }
+    .rule.fallback > span:first-child { display: none; }
+    .tester { flex-wrap: wrap; height: auto; padding: 10px 14px; row-gap: 4px; }
+    .tester input { min-width: 0; }
+    .tester .res { flex-basis: 100%; white-space: normal; }
+    .list { grid-template-columns: minmax(0, 1fr) auto; }
+    .list .uses { grid-column: 1; }
+    .list .btn { grid-row: 1; grid-column: 2; }
+    .add-line { padding: 12px 16px 14px; }
+    .composer { padding: 16px; }
+    .review span:not(.sp) { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="review">
+  <b>Veer 选项页 · 设计稿 v2</b>
+  <span>正文 14px，说明 13px，标题 24px（现在是 12.5 / 11 / 15）</span>
+  <span class="sp"></span>
+  <span>配色 A 原生</span>
+  <button id="light" class="on">亮</button><button id="dark">暗</button>
+</div>
+
+<div class="app">
+  <nav>
+    <div class="brand"><span class="coin"><svg viewBox="0 0 16 16"><path d="M3.5 4.5 8 12l4.5-7.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Veer</div>
+    <div class="navhead">情景模式</div>
+    <a class="navitem on" data-go="proxy" style="--c:var(--c-clash)"><span class="dot"></span>Clash<span class="tag">代理</span></a>
+    <a class="navitem" data-go="auto" style="--c:var(--c-auto)"><span class="dot"></span>自动切换<span class="live">使用中</span></a>
+    <a class="navitem" data-go="proxy" style="--c:var(--c-corp)"><span class="dot"></span>公司<span class="tag">代理</span></a>
+    <a class="navitem" data-go="new"><span class="plus">+</span>新建情景模式</a>
+    <div class="navsep"></div>
+    <a class="navitem" data-go="lists">规则列表</a>
+    <a class="navitem" data-go="backup">导入导出</a>
+    <a class="navitem" data-go="settings">设置</a>
+  </nav>
+
+  <main>
+    <!-- 代理服务器 -->
+    <section class="page on" id="proxy">
+      <div class="ph"><span class="dot" style="--c:var(--c-clash)"></span><h1>Clash</h1><span class="kind">代理服务器</span><span class="sp"></span><button class="btn primary">使用</button><button class="more">···</button></div>
+      <p class="lead">打开后，所有网站都经过这台代理服务器，下面列出的地址除外。</p>
+
+      <div class="block">
+        <h2>代理服务器在哪</h2>
+        <p class="sub">在代理软件的设置里能找到，一般叫“端口”或“混合端口”。</p>
+        <div class="card pad">
+          <div class="seg" style="margin-bottom:14px"><button>HTTP</button><button>HTTPS</button><button class="on">SOCKS5</button><button>SOCKS4</button></div>
+          <div class="addr"><span class="scheme">socks5://</span><input class="host" value="127.0.0.1" /><span class="colon">:</span><input class="port" value="7890" /></div>
+          <div class="hint">也可以直接粘贴整个地址，比如 <span class="mono">socks5://127.0.0.1:7890</span>，会自动拆开。</div>
+          <div class="chips"><span class="lbl">本机常见：</span>
+            <span class="chip">Clash <small>7890</small></span>
+            <span class="chip">v2rayN <small>10808</small></span>
+            <span class="chip">Surge <small>6153</small></span>
+            <span class="chip">Shadowsocks <small>1080</small></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="block">
+        <h2>这些地址不走代理</h2>
+        <p class="sub">直接连，不经过 Clash。</p>
+        <div class="card">
+          <div class="rows">
+            <div class="r"><div class="txt"><div class="t">本机</div><div class="d"><code>localhost</code> <code>127.0.0.1</code> <code>[::1]</code></div></div><button class="sw on"></button></div>
+            <div class="r"><div class="txt"><div class="t">不带点的内网名字</div><div class="d">像 <code>router</code>、<code>nas</code> 这样的主机名</div></div><button class="sw on"></button></div>
+            <div class="r"><div class="txt"><div class="t">局域网</div><div class="d"><code>10.*</code> <code>172.16–31.*</code> <code>192.168.*</code>，家里的路由器、打印机、NAS</div></div><button class="sw"></button></div>
+            <div class="r" style="display:block">
+              <div class="t">其他</div>
+              <div class="chips" style="margin-top:8px">
+                <span class="chip x">*.corp.example.com<b>×</b></span>
+                <span class="chip x">10.8.0.0/16<b>×</b></span>
+              </div>
+            </div>
+          </div>
+          <div class="add-line"><input placeholder="加一个域名或地址，回车确认，如 *.example.com、10.0.0.0/8" /><button class="btn small">添加</button></div>
+        </div>
+        <div class="foot"><button class="textlink">改成按文本编辑</button></div>
+      </div>
+
+      <div class="block">
+        <div class="card">
+          <div class="disc" onclick="this.classList.toggle('open')"><div><div class="t">代理需要登录</div><div class="d">大多数本机代理不需要。只保存在这个浏览器里。</div></div><span class="arrow">›</span></div>
+          <div class="disc-body"><div class="fields"><div class="f"><label>用户名</label><input /></div><div class="f"><label>密码</label><input type="password" /></div></div><div class="hint">Chrome 不支持给 SOCKS 代理发送用户名和密码，要登录请用 HTTP 或 HTTPS。</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 自动切换 -->
+    <section class="page" id="auto">
+      <div class="ph"><span class="dot" style="--c:var(--c-auto)"></span><h1>自动切换</h1><span class="kind">按规则分流</span><span class="sp"></span><span class="using">使用中</span><button class="more">···</button></div>
+      <p class="lead">每个网站从上往下对照规则，第一条对上的决定它走哪儿；都对不上就走最后一行。</p>
+
+      <div class="tester"><span class="search-i"></span><input value="www.youtube.com" /><span class="res">→ <span class="dot" style="--c:var(--c-clash)"></span><b>Clash</b>，第 2 条：规则列表 GFWList</span></div>
+      <p class="tester-note">输入网址看它会走哪儿，也可以输入文字搜规则。</p>
+
+      <div class="card" style="overflow:hidden">
+        <div class="rule temp"><span class="grip">⋮⋮</span><span class="type">临时</span><span class="what mono">chatgpt.com<span class="note">重启浏览器后失效 · <button class="textlink">保留</button></span></span><span class="pick"><span class="dot" style="--c:var(--c-clash)"></span>Clash<span class="chev"></span></span><span class="hits">12</span></div>
+        <div class="rule"><span class="grip">⋮⋮</span><span class="type">域名</span><span class="what mono">google.com<span class="note">搜索和 Gmail</span></span><span class="pick"><span class="dot" style="--c:var(--c-clash)"></span>Clash<span class="chev"></span></span><span class="hits">348</span></div>
+        <div class="rule"><span class="grip">⋮⋮</span><span class="type">规则列表</span><span class="what"><span class="listname">GFWList</span><span class="note">5,872 条 · 2 小时前更新</span></span><span class="pick"><span class="dot" style="--c:var(--c-clash)"></span>Clash<span class="chev"></span></span><span class="hits">1,204</span></div>
+        <div class="rule"><span class="grip">⋮⋮</span><span class="type">域名</span><span class="what mono">corp.example.com</span><span class="pick"><span class="dot" style="--c:var(--c-corp)"></span>公司<span class="chev"></span></span><span class="hits">57</span></div>
+        <div class="rule off"><span class="grip">⋮⋮</span><span class="type">关键字</span><span class="what mono">github<span class="note">已停用</span></span><span class="pick"><span class="dot" style="--c:var(--c-clash)"></span>Clash<span class="chev"></span></span><span class="hits">—</span></div>
+        <div class="rule fallback"><span></span><span class="type" style="background:none;padding-left:0">其余网站</span><span class="what">都对不上的</span><span class="pick"><span class="dot" style="--c:var(--c-direct)"></span>直连<span class="chev"></span></span><span class="hits"></span></div>
+      </div>
+
+      <div class="card composer">
+        <div class="sent"><span>让</span><span class="pick">域名<span class="chev"></span></span><input placeholder="google.com" /><span>走</span><span class="pick"><span class="dot" style="--c:var(--c-clash)"></span>Clash<span class="chev"></span></span><button class="btn primary small">添加规则</button></div>
+        <div class="help">域名：这个域名和它下面的所有子域名，填 <code>google.com</code> 也包括 <code>mail.google.com</code>。</div>
+        <div class="alt"><button class="textlink">+ 用一个规则列表</button><button class="textlink">一次粘贴多条</button></div>
+      </div>
+    </section>
+
+    <!-- 新建 -->
+    <section class="page" id="new">
+      <div class="ph"><h1>新建情景模式</h1></div>
+      <p class="lead">情景模式决定网站怎么连：走哪台代理，或者按规则自动选。</p>
+      <div class="kinds">
+        <div class="kindcard on"><div class="k"><span class="dot" style="--c:var(--c-clash)"></span>代理服务器</div><p>所有网站都走同一台代理。</p><div class="eg">比如本机的 Clash、公司的代理</div></div>
+        <div class="kindcard"><div class="k"><span class="dot" style="--c:var(--c-auto)"></span>自动切换</div><p>按规则给每个网站选：有的走代理，有的直连。</p><div class="eg">最常用，可以订阅 GFWList 等列表</div></div>
+        <div class="kindcard"><div class="k"><span class="dot" style="--c:var(--c-pac)"></span>PAC 脚本</div><p>交给一个 PAC 脚本决定。</p><div class="eg">公司或机场给了 PAC 地址时用</div></div>
+      </div>
+      <div class="namerow">
+        <div class="f"><label>名称</label><input value="代理服务器" /></div>
+        <div class="swatches"><i class="on" style="--c:#2b7de9;background:#2b7de9"></i><i style="background:#2f9c5c"></i><i style="background:#e0763a"></i><i style="background:#c256a8"></i><i style="background:#6a5be0"></i><i style="background:#2a9fc4"></i><i style="background:#d6497f"></i><i style="background:#8a8f98"></i></div>
+        <button class="btn primary">创建</button>
+      </div>
+    </section>
+
+    <!-- 规则列表 -->
+    <section class="page" id="lists">
+      <div class="ph"><h1>规则列表</h1><span class="sp"></span><button class="btn primary">添加列表</button></div>
+      <p class="lead">别人整理好的一大批规则，订阅以后放进自动切换里用。列表再长也不会拖慢上网。</p>
+      <div class="card">
+        <div class="list"><div><div class="n">GFWList</div><div class="m">AutoProxy 格式 · 5,872 条 · 2 小时前更新 · <span class="mono">raw.githubusercontent.com/…/gfwlist.txt</span></div></div><div class="uses">用在 <span class="dot" style="--c:var(--c-auto)"></span>自动切换</div><button class="btn small">更新</button></div>
+        <div class="list"><div><div class="n">Clash 规则</div><div class="m">Clash 格式 · 31,094 条 · 昨天更新 · <span class="mono">example.com/rules.yaml</span></div></div><div class="uses" style="color:var(--faint)">还没用上</div><button class="btn small">更新</button></div>
+      </div>
+      <div class="foot">每天自动更新一次，可以在设置里改。</div>
+    </section>
+
+    <!-- 导入导出 -->
+    <section class="page" id="backup">
+      <div class="ph"><h1>导入导出</h1></div>
+      <p class="lead">把所有情景模式、规则、列表和设置存成一个文件，换电脑或重装时导回来。</p>
+      <div class="card rows" style="margin-bottom:16px">
+        <div class="r"><div class="txt"><div class="t">导出备份</div><div class="d">一个 JSON 文件</div></div><button class="btn">下载备份</button></div>
+        <div class="r"><div class="txt"><div class="t">备份里带上代理密码</div><div class="d">默认不带，文件发给别人也不会泄露密码</div></div><button class="sw"></button></div>
+      </div>
+      <div class="card rows">
+        <div class="r"><div class="txt"><div class="t">导入</div><div class="d">Veer 的备份，或者 SwitchyOmega / ZeroOmega 的备份（.bak 或 .json）</div></div><button class="btn">选择文件</button></div>
+      </div>
+      <div class="foot">也可以把备份文件直接拖到这一页。</div>
+    </section>
+
+    <!-- 设置 -->
+    <section class="page" id="settings">
+      <div class="ph"><h1>设置</h1></div>
+      <p class="lead" style="margin-bottom:22px"></p>
+
+      <div class="block">
+        <h2>外观</h2>
+        <div class="card rows">
+          <div class="r"><div class="txt"><div class="t">主题</div></div><div class="seg"><button class="on">跟随系统</button><button>亮</button><button>暗</button></div></div>
+          <div class="r"><div class="txt"><div class="t">语言</div></div><div class="seg"><button class="on">跟随浏览器</button><button>中文</button><button>English</button></div></div>
+          <div class="r"><div class="txt"><div class="t">工具栏图标显示去向</div><div class="d">图标变成当前网页去向的颜色，一眼看出走的是代理还是直连。</div></div><button class="sw on"></button></div>
+        </div>
+      </div>
+
+      <div class="block">
+        <h2>规则</h2>
+        <div class="card rows">
+          <div class="r"><div class="txt"><div class="t">弹窗里“添加规则”加到</div><div class="d">在弹窗里给当前网站选去向时，规则存进哪个自动切换。</div></div><span class="pick"><span class="dot" style="--c:var(--c-auto)"></span>自动切换<span class="chev"></span></span></div>
+          <div class="r"><div class="txt"><div class="t">IP 规则先解析域名</div><div class="d">IP 段规则也能匹配解析到这个段的域名。每个请求都要先等一次 DNS，不需要就别开。</div></div><button class="sw"></button></div>
+        </div>
+      </div>
+
+      <div class="block">
+        <h2>更新</h2>
+        <div class="card rows">
+          <div class="r"><div class="txt"><div class="t">自动更新规则列表和 PAC</div></div><div class="seg"><button>不更新</button><button>每小时</button><button class="on">每天</button><button>每周</button></div></div>
+        </div>
+      </div>
+
+      <div class="callout">Veer 只会去取你添加的规则列表和 PAC 地址，不发其他任何请求，所有设置都留在这个浏览器里。</div>
+    </section>
+  </main>
+</div>
+
+<script>
+  const items = document.querySelectorAll(".navitem");
+  for (const a of items) a.addEventListener("click", () => {
+    for (const b of items) b.classList.toggle("on", b === a);
+    for (const p of document.querySelectorAll(".page")) p.classList.toggle("on", p.id === a.dataset.go);
+    a.scrollIntoView({ inline: "nearest", block: "nearest" });
+    window.scrollTo(0, 0);
+  });
+  for (const s of document.querySelectorAll(".sw")) s.addEventListener("click", () => s.classList.toggle("on"));
+  for (const g of document.querySelectorAll(".seg")) for (const b of g.children) b.addEventListener("click", () => { for (const c of g.children) c.classList.toggle("on", c === b); });
+  for (const k of document.querySelectorAll(".kindcard")) k.addEventListener("click", () => { for (const c of document.querySelectorAll(".kindcard")) c.classList.toggle("on", c === k); });
+  const setTheme = (dark) => { document.documentElement.classList.toggle("dark", dark); document.getElementById("dark").classList.toggle("on", dark); document.getElementById("light").classList.toggle("on", !dark); };
+  document.getElementById("light").onclick = () => setTheme(false);
+  document.getElementById("dark").onclick = () => setTheme(true);
+  if (location.hash) {
+    const go = location.hash.slice(1);
+    history.replaceState(null, "", location.pathname + location.search);
+    document.querySelector(`.navitem[data-go="${go}"]`)?.click();
+  }
+  if (new URLSearchParams(location.search).has("dark")) setTheme(true);
+</script>
+</body>
+</html>
