@@ -14,7 +14,7 @@ import type { Strings } from "../strings";
 import { translateTexts } from "../translator";
 import { subtitleLook, type VideoLook } from "../core/subtitleLook";
 import { ensureStyle } from "./styles";
-import { h, toast } from "./ui";
+import { failText, h, toast } from "./ui";
 
 // The --v-* variables hold what was read from the video's own captions (see matchVideo); without them, Couplet's style.
 const CSS = (sub: Settings["subtitles"], look = subtitleLook(sub), size = sub.size) => `
@@ -213,7 +213,7 @@ export class Subtitles {
       }
       this.changed();
     } catch (e) {
-      toast(`${t.failed} ${String((e as Error).message ?? e)}`, 5000);
+      toast(failText(t, e), 5000);
     }
   }
 

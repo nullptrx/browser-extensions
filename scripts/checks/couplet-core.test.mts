@@ -120,9 +120,9 @@ eq(new Set(languages.map((l) => l.code)).size, languages.length, "codes are uniq
   eq(d.mainOnly, false, "the whole page is translated by default, menus and sidebars included");
   const bad = normalise({ target: "xx", mode: "weird", style: "rainbow", engines: { page: "babel", images: "google" }, ai: { temperature: 9, batchItems: -1 }, color: "red", glossary: [{ source: " A ", target: "b" }, { source: "", target: "x" }, 5], rules: [{ match: "x.com" }], modeSites: { "a.com": "translation", "b.com": "nope" } });
   eq(bad.target, "en");
-  eq([d.subtitles.matchVideo, d.subtitles.font, d.subtitles.bold, d.subtitles.color, d.subtitles.background], [true, "default", false, "#ffe17a", "box"], "subtitles follow the video's style; Couplet's is yellow on dark");
+  eq([d.subtitles.mode, d.subtitles.size, d.subtitles.matchVideo, d.subtitles.font, d.subtitles.bold, d.subtitles.color, d.subtitles.background], ["translation", 70, false, "default", false, "#ffffff", "none"], "subtitles: the translation alone, white with an outline, at 70%");
   const subs = normalise({ subtitles: { font: "comic", bold: "yes", color: "red", background: "none", matchVideo: false } }).subtitles;
-  eq([subs.font, subs.bold, subs.color, subs.background, subs.matchVideo], ["default", false, "#ffe17a", "none", false]);
+  eq([subs.font, subs.bold, subs.color, subs.background, subs.matchVideo], ["default", false, "#ffffff", "none", false]);
   eq(normalise({ subtitles: { color: "#8FD4FF" } }).subtitles.color, "#8fd4ff");
   eq(bad.mode, "bilingual");
   eq(bad.style, "plain");
@@ -637,6 +637,25 @@ const job = (texts: string[], html = false) => ({ texts, from: "auto", to: "zh-C
 }
 
 // ---------------------------------------------------------------- the real free endpoint (optional)
+{
+  // A page opened before Couplet was updated can't reach it any more: that's said as "outdated" (refresh the page).
+  const { ask } = await import("../../couplet/src/translator.ts");
+  const g = globalThis as { chrome?: unknown };
+  const was = g.chrome;
+  const outdated = (e: EngineError) => e.code === "outdated";
+  g.chrome = { runtime: {} };
+  await assert.rejects(ask({ type: "x" }), outdated, "no extension id: the extension was reloaded");
+  g.chrome = { runtime: { id: "x", sendMessage: async () => { throw new Error("Extension context invalidated."); } } };
+  await assert.rejects(ask({ type: "x" }), outdated);
+  g.chrome = { runtime: { id: "x", sendMessage: async () => { throw new Error("Could not establish connection"); } } };
+  await assert.rejects(ask({ type: "x" }), /Could not establish connection/, "other errors as they are");
+  g.chrome = { runtime: { id: "x", sendMessage: async (m: unknown) => ({ echo: m }) } };
+  eq(await ask({ type: "x" }), { echo: { type: "x" } });
+  eq(strings.zh.errorTitle("outdated", ""), "Couplet 已经更新，刷新这个网页就能接着用。");
+  g.chrome = was;
+  n += 3;
+}
+
 if (process.env.LIVE) {
   const s = base();
   const out = await translate("google", s, job(["Read the <a i=0>docs</a> and run <code i=1 class=notranslate>npm test</code>.", "Good morning"], true), fetch as Fetch);

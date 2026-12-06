@@ -53,6 +53,7 @@ const en = {
     forSite: "This site only",
     failedBody: (n: number) => (n === 1 ? "1 paragraph wasn't translated." : `${n} paragraphs weren't translated.`),
     retry: "Retry",
+    refresh: "Refresh page",
     fixKey: "Add a key",
     fixService: "Check the service",
     pdf: "PDF",
@@ -73,6 +74,7 @@ const en = {
       server: `${engine} had a problem`,
       language: `${engine} doesn't do this language`,
       format: `${engine} sent back something odd`,
+      outdated: "Couplet was updated. Refresh this page to keep using it.",
     })[code],
   experts: {
     auto: "Auto",
@@ -554,6 +556,7 @@ const zh: Strings = {
     forSite: "只对本站",
     failedBody: (n) => `有 ${n} 段没翻成。`,
     retry: "重试",
+    refresh: "刷新网页",
     fixKey: "去填密钥",
     fixService: "去看看设置",
     pdf: "PDF",
@@ -573,6 +576,7 @@ const zh: Strings = {
       server: `${engine} 出错了`,
       language: `${engine} 不支持这种语言`,
       format: `${engine} 的回复看不懂`,
+      outdated: "Couplet 已经更新，刷新这个网页就能接着用。",
     })[code],
   experts: {
     auto: "智能选择",

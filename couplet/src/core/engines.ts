@@ -27,7 +27,8 @@ export interface Job {
   expert?: string;
 }
 
-export type ErrorCode = "key" | "quota" | "network" | "server" | "language" | "format" | "setup";
+/** "outdated": Couplet was updated (or reloaded) after this page opened, and the page's copy can't reach it any more. */
+export type ErrorCode = "key" | "quota" | "network" | "server" | "language" | "format" | "setup" | "outdated";
 
 export class EngineError extends Error {
   code: ErrorCode;

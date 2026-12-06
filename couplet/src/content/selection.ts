@@ -7,8 +7,8 @@ import { AUTO, languageName } from "../core/languages";
 import { allEngines, featureEngine, type EngineId, type Settings } from "../core/settings";
 import { isFailure, type DictReply } from "../messages";
 import { engineName, type Strings } from "../strings";
-import { translateTexts } from "../translator";
-import { h, ICON, LOGO, mount, speak, svg, type Mounted } from "./ui";
+import { ask, translateTexts } from "../translator";
+import { failText, h, ICON, LOGO, mount, speak, svg, type Mounted } from "./ui";
 
 const CSS = `
 .dot{position:absolute;z-index:2147483647;width:24px;height:24px;border-radius:7px;display:flex;align-items:center;justify-content:center;color:var(--accent)}
@@ -173,10 +173,10 @@ export class Selection {
         translation = tr;
         out.replaceChildren(tr);
       },
-      (e) => out.replaceChildren(h("span", { class: "err" }, `${t.failed} ${String(e.message ?? e)}`)),
+      (e) => out.replaceChildren(h("span", { class: "err" }, failText(t, e))),
     );
     if (word) {
-      chrome.runtime.sendMessage({ type: "dictionary", word: text.trim(), to: s.target }).then((r: DictReply) => {
+      ask<DictReply>({ type: "dictionary", word: text.trim(), to: s.target }).then((r) => {
         if (!r || isFailure(r) || (!r.dict.entries.length && !r.dict.definitions.length)) return;
         this.renderDict(dict, r.dict);
       }, () => {});

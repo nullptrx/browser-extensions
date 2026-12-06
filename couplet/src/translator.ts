@@ -18,6 +18,21 @@ export const engineFor = (s: Settings, r: Pick<Request, "feature" | "engine" | "
 /** Whether the service keeps inline tags, so the caller knows whether to send rich text or plain text. */
 export const keepsTags = (s: Settings, r: Pick<Request, "feature" | "engine" | "url">) => limits(engineFor(s, r)).html;
 
+/**
+ * Sends a message to Couplet's service worker. A page opened before Couplet was updated keeps the old content
+ * script, which can't reach the new one: that's said as "outdated", so the page can ask for a refresh.
+ */
+export async function ask<T>(message: unknown): Promise<T> {
+  const gone = () => new EngineError("outdated", "Couplet was updated after this page opened");
+  if (!globalThis.chrome?.runtime?.id) throw gone();
+  try {
+    return (await chrome.runtime.sendMessage(message)) as T;
+  } catch (e) {
+    if (!chrome.runtime?.id || /context invalidated/i.test(String((e as Error)?.message ?? e))) throw gone();
+    throw e;
+  }
+}
+
 export async function translateTexts(s: Settings, r: Request): Promise<string[]> {
   if (!r.texts.length) return [];
   r = { ...r, url: r.url ?? here() };
@@ -26,7 +41,7 @@ export async function translateTexts(s: Settings, r: Request): Promise<string[]>
     const p = prepare(s, engine, r.texts);
     return p.restore(await onDevice(p.texts, r.from, r.to));
   }
-  const reply = (await chrome.runtime.sendMessage({ type: "translate", ...r } satisfies TranslateRequest)) as TranslateReply | undefined;
+  const reply = await ask<TranslateReply | undefined>({ type: "translate", ...r } satisfies TranslateRequest);
   if (!reply) throw new EngineError("network", "no reply");
   if (isFailure(reply)) throw new EngineError(reply.error.code, reply.error.message);
   return reply.results;

@@ -391,6 +391,9 @@ export class PageTranslator {
       // Said where it happened: what went wrong, and the one thing to do about it.
       const t = this.t();
       const fix = code === "setup" || code === "key";
+      // After an update the page's copy of Couplet can't reach it: refreshing the page is the way back.
+      const refresh = code === "outdated";
+      const action = fix ? t.pop.fixKey : refresh ? t.pop.refresh : t.pop.retry;
       for (const it of keep) {
         it.state = "error";
         // A paragraph gets the message written out; a menu item, tab, button or label gets a small mark (the
@@ -400,14 +403,15 @@ export class PageTranslator {
         const body = document.createElement("span");
         body.className = "couplet-body";
         const title = t.notTranslated(t.errorTitle(code, engineName(s, t, engine)));
-        body.title = small ? `${title}\n${fix ? t.pop.fixKey : t.pop.retry}\n\n${msg}` : msg;
+        body.title = small ? `${title}\n${action}\n\n${msg}` : msg;
         const act = document.createElement("u");
-        act.textContent = small ? (fix ? "!" : "↻") : fix ? t.pop.fixKey : t.pop.retry;
-        act.setAttribute("aria-label", `${title} · ${fix ? t.pop.fixKey : t.pop.retry}`);
+        act.textContent = small ? (fix ? "!" : "↻") : action;
+        act.setAttribute("aria-label", `${title} · ${action}`);
         act.onclick = (ev) => {
           ev.preventDefault();
           ev.stopPropagation();
-          if (fix) chrome.runtime.sendMessage({ type: "openOptions", hash: "services" });
+          if (refresh) location.reload();
+          else if (fix) chrome.runtime.sendMessage({ type: "openOptions", hash: "services" });
           else for (const x of keep) if (x.state === "error") this.enqueue(x, true);
         };
         if (small) body.append(act);

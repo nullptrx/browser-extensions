@@ -7,7 +7,7 @@ import { findLanguage } from "../core/languages";
 import type { Settings } from "../core/settings";
 import type { Strings } from "../strings";
 import { translateTexts } from "../translator";
-import { toast } from "./ui";
+import { failText, toast } from "./ui";
 
 type Field = HTMLInputElement | HTMLTextAreaElement | HTMLElement;
 
@@ -107,7 +107,7 @@ export class InputTranslation {
       const [out] = await translateTexts(s, { feature: "input", texts: [text.trim()], from: "auto", to, html: false, kind: "input" });
       if (out) replace(f, `${keep}${keep && !/\s$/.test(keep) ? " " : ""}${out}`);
     } catch (e) {
-      toast(`${this.t().failed} ${String((e as Error).message ?? e)}`, 5000);
+      toast(failText(this.t(), e), 5000);
     } finally {
       note.remove();
       this.busy = false;

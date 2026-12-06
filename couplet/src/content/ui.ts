@@ -2,7 +2,13 @@
  * Couplet's own controls on a page (the floating button, the selection bubble, image buttons). Each lives in a
  * shadow root so the page's CSS can't reach in and Couplet's can't leak out.
  */
+import { EngineError } from "../core/engines";
+import type { Strings } from "../strings";
 import { ensureStyle } from "./styles";
+
+/** What to say when something couldn't be translated: after an update, to refresh the page; else the error. */
+export const failText = (t: Strings, e: unknown) =>
+  e instanceof EngineError && e.code === "outdated" ? t.errorTitle("outdated", "") : `${t.failed} ${String((e as Error)?.message ?? e)}`;
 
 export const UI_CSS = `
 :host{all:initial;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",Roboto,sans-serif;font-size:12.5px;line-height:1.5;color:#1f2023;

@@ -7,7 +7,8 @@ import { EngineError, type ImageBlock } from "../core/engines";
 import type { Settings } from "../core/settings";
 import { isFailure, type ImageReply } from "../messages";
 import type { Strings } from "../strings";
-import { h, ICON, mount, svg, toast, type Mounted } from "./ui";
+import { ask } from "../translator";
+import { failText, h, ICON, mount, svg, toast, type Mounted } from "./ui";
 
 const BTN_CSS = `.b{position:absolute;z-index:2147483646;height:28px;padding:0 9px;border-radius:14px;display:flex;align-items:center;gap:5px;font-size:12.5px;color:var(--fg)}`;
 
@@ -132,7 +133,7 @@ export class Images {
     try {
       const px = this.pixels(img);
       const src = img.currentSrc || img.src;
-      const reply = (await chrome.runtime.sendMessage({ type: "image", src, to: s.target, ...(px ?? {}) })) as ImageReply;
+      const reply = await ask<ImageReply>({ type: "image", src, to: s.target, ...(px ?? {}) });
       if (!reply) throw new EngineError("network", "no reply");
       if (isFailure(reply)) throw new EngineError(reply.error.code, reply.error.message);
       spinner.box.replaceChildren();
@@ -147,7 +148,7 @@ export class Images {
     } catch (e) {
       spinner.layer.remove();
       const err = e as EngineError;
-      toast(err.code === "setup" ? t.imageNeedsAi : `${t.failed} ${err.message}`, 6000);
+      toast(err.code === "setup" ? t.imageNeedsAi : failText(t, e), 6000);
       return false;
     } finally {
       this.busy.delete(img);
