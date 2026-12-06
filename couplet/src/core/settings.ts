@@ -4,6 +4,7 @@
  */
 import { AUTO, findLanguage, sameLanguage } from "./languages";
 import type { Term } from "./text";
+import { SUBTITLE_BACKGROUNDS, SUBTITLE_COLORS, SUBTITLE_FONTS, type SubtitleBackground, type SubtitleFont } from "./subtitleLook";
 
 /** A service: one of the fixed ones, or one of the user's OpenAI-compatible services ("openai:<its id>"). */
 export type EngineId = "google" | "browser" | "microsoft" | "deepl" | "claude" | "gemini" | `openai:${string}`;
@@ -219,7 +220,22 @@ export interface Settings {
   speechRate: number;
 
   // Video
-  subtitles: { enabled: boolean; youtube: boolean; others: boolean; mode: Mode; /** Translation first. */ translationFirst: boolean; size: number };
+  subtitles: {
+    enabled: boolean;
+    youtube: boolean;
+    others: boolean;
+    mode: Mode;
+    /** Translation first. */
+    translationFirst: boolean;
+    size: number;
+    /** Take the font, size, colour and background from the video's own captions when they can be read. */
+    matchVideo: boolean;
+    font: SubtitleFont;
+    bold: boolean;
+    /** The translation's colour; the original stays white. */
+    color: string;
+    background: SubtitleBackground;
+  };
 
   // Images
   images: { hoverButton: boolean; minSize: number };
@@ -286,7 +302,7 @@ export function defaultSettings(browserLanguages: readonly string[] = ["en"]): S
     input: { enabled: true, target: target === "en" ? "zh-CN" : "en", spaces: 3 },
     ball: { enabled: true, side: "right", top: 62, hiddenSites: [] },
     speechRate: 1,
-    subtitles: { enabled: true, youtube: true, others: true, mode: "bilingual", translationFirst: false, size: 100 },
+    subtitles: { enabled: true, youtube: true, others: true, mode: "bilingual", translationFirst: false, size: 100, matchVideo: true, font: "default", bold: false, color: SUBTITLE_COLORS[0], background: "box" },
     images: { hoverButton: true, minSize: 160 },
     privacy: false,
     glossary: [],
@@ -432,6 +448,11 @@ export function normalise(raw: unknown, browserLanguages: readonly string[] = ["
       mode: pick(subs.mode, ["bilingual", "translation"] as const, d.subtitles.mode),
       translationFirst: bool(subs.translationFirst, d.subtitles.translationFirst),
       size: Math.round(num(subs.size, d.subtitles.size, 50, 200)),
+      matchVideo: bool(subs.matchVideo, d.subtitles.matchVideo),
+      font: pick(subs.font, SUBTITLE_FONTS, d.subtitles.font),
+      bold: bool(subs.bold, d.subtitles.bold),
+      color: typeof subs.color === "string" && /^#[0-9a-f]{6}$/i.test(subs.color) ? subs.color.toLowerCase() : d.subtitles.color,
+      background: pick(subs.background, SUBTITLE_BACKGROUNDS, d.subtitles.background),
     },
     images: { hoverButton: bool(images.hoverButton, d.images.hoverButton), minSize: Math.round(num(images.minSize, d.images.minSize, 50, 1000)) },
     privacy: bool(r.privacy, d.privacy),

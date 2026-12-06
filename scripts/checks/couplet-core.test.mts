@@ -120,6 +120,10 @@ eq(new Set(languages.map((l) => l.code)).size, languages.length, "codes are uniq
   eq(d.mainOnly, false, "the whole page is translated by default, menus and sidebars included");
   const bad = normalise({ target: "xx", mode: "weird", style: "rainbow", engines: { page: "babel", images: "google" }, ai: { temperature: 9, batchItems: -1 }, color: "red", glossary: [{ source: " A ", target: "b" }, { source: "", target: "x" }, 5], rules: [{ match: "x.com" }], modeSites: { "a.com": "translation", "b.com": "nope" } });
   eq(bad.target, "en");
+  eq([d.subtitles.matchVideo, d.subtitles.font, d.subtitles.bold, d.subtitles.color, d.subtitles.background], [true, "default", false, "#ffe17a", "box"], "subtitles follow the video's style; Couplet's is yellow on dark");
+  const subs = normalise({ subtitles: { font: "comic", bold: "yes", color: "red", background: "none", matchVideo: false } }).subtitles;
+  eq([subs.font, subs.bold, subs.color, subs.background, subs.matchVideo], ["default", false, "#ffe17a", "none", false]);
+  eq(normalise({ subtitles: { color: "#8FD4FF" } }).subtitles.color, "#8fd4ff");
   eq(bad.mode, "bilingual");
   eq(bad.style, "plain");
   eq([bad.engine, bad.engines.page], ["google", "default"]);

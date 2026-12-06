@@ -12,14 +12,16 @@ import { cueAt, fromYouTube, writeSrt, type Cue } from "../core/subtitles";
 import type { Settings } from "../core/settings";
 import type { Strings } from "../strings";
 import { translateTexts } from "../translator";
+import { subtitleLook, type VideoLook } from "../core/subtitleLook";
 import { ensureStyle } from "./styles";
 import { h, toast } from "./ui";
 
-const CSS = (size: number) => `
-.couplet-subs{position:absolute;left:0;right:0;bottom:9%;z-index:60;display:flex;flex-direction:column;align-items:center;gap:2px;pointer-events:none;text-align:center;font-family:"YouTube Noto",Roboto,"PingFang SC","Microsoft YaHei",sans-serif}
-.couplet-subs span{display:inline-block;max-width:86%;padding:1px 8px;border-radius:4px;background:rgba(8,8,8,.72);color:#fff;line-height:1.35;white-space:pre-wrap;font-size:calc(${size / 100} * clamp(14px,2.3vw,30px))}
-.couplet-subs .tr{color:#ffe17a}
-.couplet-subs .wait{opacity:.6;font-size:calc(${size / 100} * 13px)}
+// The --v-* variables hold what was read from the video's own captions (see matchVideo); without them, Couplet's style.
+const CSS = (sub: Settings["subtitles"], look = subtitleLook(sub), size = sub.size) => `
+.couplet-subs{position:absolute;left:0;right:0;bottom:9%;z-index:60;display:flex;flex-direction:column;align-items:center;gap:2px;pointer-events:none;text-align:center;font-family:var(--v-font,${look.font})}
+.couplet-subs span{display:inline-block;max-width:86%;padding:1px 8px;border-radius:4px;background:var(--v-bg,${look.background});text-shadow:var(--v-shadow,${look.shadow});color:var(--v-color,#fff);font-weight:var(--v-weight,${look.weight});line-height:1.35;white-space:pre-wrap;font-size:calc(${size / 100} * var(--v-size,clamp(14px,2.3vw,30px)))}
+.couplet-subs .tr{color:${look.color}}
+.couplet-subs .wait{opacity:.6;font-weight:400;font-size:calc(${size / 100} * 13px)}
 .ytp-autohide .couplet-subs{bottom:4%}
 .couplet-subs-on .ytp-caption-window-container{display:none!important}
 `;
@@ -31,6 +33,48 @@ interface Track {
   video: HTMLVideoElement;
   box: HTMLElement;
   title: string;
+  /** What was read from the video's own captions, if anything. */
+  look?: VideoLook;
+}
+
+/** The look of a caption element the player draws itself, or nothing if it isn't showing text. */
+function lookOf(el: Element | null | undefined): VideoLook | undefined {
+  if (!el?.textContent?.trim()) return undefined;
+  const cs = getComputedStyle(el);
+  return { font: cs.fontFamily, color: cs.color, background: cs.backgroundColor, shadow: cs.textShadow, weight: cs.fontWeight, size: cs.fontSize };
+}
+
+const youTubeLook = (player: Element | null) => lookOf(player?.querySelector(".ytp-caption-segment"));
+
+/**
+ * Another site's captions: those its player draws (Video.js, JW Player, Plyr, Shaka), else what the site's own
+ * style sheets give the browser's captions (::cue). The browser's plain default isn't the site's style, so it
+ * gives nothing and Couplet's style is used.
+ */
+function playerLook(video: HTMLVideoElement): VideoLook | undefined {
+  const root = video.closest(".video-js, .jwplayer, .plyr, .shaka-video-container") ?? video.parentElement;
+  const drawn = lookOf(root?.querySelector(".vjs-text-track-cue div, .vjs-text-track-cue, .jw-text-track-cue, .plyr__caption, .shaka-text-container span"));
+  if (drawn) return drawn;
+  const look: VideoLook = {};
+  for (const sheet of Array.from(document.styleSheets)) {
+    let rules: CSSRuleList;
+    try {
+      rules = sheet.cssRules; // Style sheets from other sites can't be read.
+    } catch {
+      continue;
+    }
+    for (const r of Array.from(rules)) {
+      if (!(r instanceof CSSStyleRule) || !/::cue(?!-)/.test(r.selectorText)) continue;
+      const st = r.style;
+      if (st.fontFamily) look.font = st.fontFamily;
+      if (st.color) look.color = st.color;
+      if (st.backgroundColor) look.background = st.backgroundColor;
+      if (st.textShadow) look.shadow = st.textShadow;
+      if (st.fontWeight) look.weight = st.fontWeight;
+      if (/^[\d.]+px$/.test(st.fontSize)) look.size = st.fontSize;
+    }
+  }
+  return Object.keys(look).length ? look : undefined;
 }
 
 export class Subtitles {
@@ -63,7 +107,7 @@ export class Subtitles {
   }
 
   private style() {
-    ensureStyle("couplet-subs", CSS(this.settings().subtitles.size));
+    ensureStyle("couplet-subs", CSS(this.settings().subtitles));
   }
 
   // ------------------------------------------------------------------------------------------- YouTube
@@ -133,11 +177,12 @@ export class Subtitles {
         .map((c) => ({ start: c.startTime * 1000, end: c.endTime * 1000, text: c.text.replace(/<[^>]+>/g, "").trim() }))
         .filter((c) => c.text);
       if (!cues.length) continue;
+      const look = playerLook(v); // Read while the player still shows its captions.
       track.mode = "hidden";
       this.style();
       const box = h("div", { class: "couplet-subs", "data-couplet-ui": "", style: "position:absolute" });
       document.body.append(box);
-      const tr: Track = { cues, translations: [], lang: track.language || "auto", video: v, box, title: document.title };
+      const tr: Track = { cues, translations: [], lang: track.language || "auto", video: v, box, title: document.title, look };
       this.others.set(v, tr);
       this.loop();
       void this.translate(tr);
@@ -204,6 +249,7 @@ export class Subtitles {
     const key = `${i}|${tr.translations[i] ?? ""}`;
     if (tr.box.dataset.key === key) return;
     tr.box.dataset.key = key;
+    this.match(tr);
     if (i < 0) return tr.box.replaceChildren();
     const orig = h("span", { class: "or" }, tr.cues[i].text);
     const trans = tr.translations[i] ? h("span", { class: "tr", lang: s.target }, tr.translations[i]) : null;
@@ -227,5 +273,19 @@ export class Subtitles {
   restyle() {
     if (document.getElementById("couplet-subs")) this.style();
     for (const tr of [this.yt, ...this.others.values()]) if (tr) tr.box.dataset.key = "";
+  }
+
+  /** With "match the video's style" on, the subtitles take what can be read from the video's own captions. */
+  private match(tr: Track) {
+    const on = this.settings().subtitles.matchVideo;
+    // YouTube draws its captions (hidden under Couplet's) in the user's caption settings; read them as they change.
+    if (on && tr === this.yt) tr.look = youTubeLook(tr.box.parentElement) ?? tr.look;
+    else if (on && !tr.look) tr.look = playerLook(tr.video);
+    const look = on ? tr.look : undefined;
+    const vars: Record<string, string | undefined> = { "--v-font": look?.font, "--v-color": look?.color, "--v-bg": look?.background, "--v-shadow": look?.shadow, "--v-weight": look?.weight, "--v-size": look?.size };
+    for (const [k, v] of Object.entries(vars)) {
+      if (v) tr.box.style.setProperty(k, v);
+      else tr.box.style.removeProperty(k);
+    }
   }
 }

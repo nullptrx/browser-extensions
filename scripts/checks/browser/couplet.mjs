@@ -102,7 +102,7 @@ const videoPage = `<!doctype html><html lang="en"><body><video id="v" width="640
 <script>const v = document.getElementById("v"); const t = v.addTextTrack("subtitles", "English", "en"); t.addCue(new VTTCue(0, 5, "Hello from the video")); t.addCue(new VTTCue(5, 10, "Second line")); t.mode = "showing";</script></body></html>`;
 
 const ytJson = JSON.stringify({ events: [{ tStartMs: 0, dDurationMs: 4000, segs: [{ utf8: "Welcome to the channel" }] }, { tStartMs: 4000, dDurationMs: 3000, segs: [{ utf8: "Today we test captions" }] }] });
-const youtube = `<!doctype html><html lang="en"><head><title>Test video - YouTube</title></head><body><div class="html5-video-player" style="position:relative;width:640px;height:360px;background:#000"><video style="width:640px;height:360px"></video><div class="ytp-caption-window-container"><span>native caption</span></div></div>
+const youtube = `<!doctype html><html lang="en"><head><title>Test video - YouTube</title></head><body><div class="html5-video-player" style="position:relative;width:640px;height:360px;background:#000"><video style="width:640px;height:360px"></video><div class="ytp-caption-window-container"><span class="ytp-caption-segment" style="font-family:Georgia;color:rgb(0, 255, 255);background:rgba(0, 0, 0, 0.3);font-size:20px">native caption</span></div></div>
 <script>setTimeout(() => { const x = new XMLHttpRequest(); x.open("GET", "/api/timedtext?v=abc&lang=en&fmt=json3"); x.send(); }, 1200);</script></body></html>`;
 
 // A two-page PDF with a heading and two paragraphs, written by hand.
@@ -523,11 +523,26 @@ const qv = (expr) => ev(c, vid.s, expr);
 check(await until(() => qv("document.querySelector('.couplet-subs .tr')?.textContent === '【译】Hello from the video'"), 8000), "video track: bilingual subtitles over the video", await qv("document.querySelector('.couplet-subs')?.innerText"));
 check(await qv("document.querySelector('.couplet-subs .or')?.textContent") === "Hello from the video", "…original line too", null);
 check(await qv("document.querySelector('video').textTracks[0].mode") === "hidden", "the browser's own subtitles hidden", null);
+// The page's captions have no style of their own, so Couplet's is used; it follows the settings as they change.
+const subLook = (q) => q("(() => { const or = getComputedStyle(document.querySelector('.couplet-subs .or')), tr = getComputedStyle(document.querySelector('.couplet-subs .tr')); return [or.color, or.backgroundColor, tr.color, or.fontWeight, or.textShadow !== 'none', or.fontFamily.split(',')[0]]; })()");
+const own = await subLook(qv);
+check(own[0] === "rgb(255, 255, 255)" && own[1] === "rgba(8, 8, 8, 0.72)" && own[2] === "rgb(255, 225, 122)", "video with no caption style: Couplet's style", own);
+await settings({ subtitles: { enabled: true, youtube: true, others: true, mode: "bilingual", size: 100, font: "serif", bold: true, color: "#8fd4ff", background: "none" } });
+const changed = await until(async () => { const l = await subLook(qv); return l[2] === "rgb(143, 212, 255)" && l; });
+check(changed && changed[1] === "rgba(0, 0, 0, 0)" && changed[3] === "600" && changed[4] && changed[5] === "Georgia", "subtitle font, bold, colour and outline follow the settings", changed || (await subLook(qv)));
+await settings({ subtitles: { enabled: true, youtube: true, others: true, mode: "bilingual", size: 100 } });
 
 const yt = await open("https://www.youtube.com/watch?v=abc");
 const qy = (expr) => ev(c, yt.s, expr);
 check(await until(() => qy("document.querySelector('.couplet-subs .tr')?.textContent === '【译】Welcome to the channel'"), 8000), "YouTube: the player's captions translated", await qy("document.querySelector('.couplet-subs')?.innerText"));
 check(await qy("getComputedStyle(document.querySelector('.ytp-caption-window-container')).display") === "none", "YouTube's own captions hidden", null);
+// YouTube's captions (in the user's caption settings) give the style; the translation keeps Couplet's colour.
+const ytLook = await subLook(qy);
+check(ytLook[0] === "rgb(0, 255, 255)" && ytLook[1] === "rgba(0, 0, 0, 0.3)" && ytLook[2] === "rgb(255, 225, 122)" && ytLook[5] === "Georgia" && (await qy("getComputedStyle(document.querySelector('.couplet-subs .or')).fontSize")) === "20px", "YouTube: subtitles take the video's own caption style", ytLook);
+await settings({ subtitles: { enabled: true, youtube: true, others: true, mode: "bilingual", size: 100, matchVideo: false } });
+const unmatched = await until(async () => { const l = await subLook(qy); return l[0] === "rgb(255, 255, 255)" && l; });
+check(unmatched && unmatched[1] === "rgba(8, 8, 8, 0.72)", "with matching off, Couplet's own style", unmatched || (await subLook(qy)));
+await settings({ subtitles: { enabled: true, youtube: true, others: true, mode: "bilingual", size: 100 } });
 const subCall = calls.find((cl) => cl.user.includes("Welcome to the channel"));
 check(subCall?.sys.includes("subtitle lines") && subCall.sys.includes("Test video"), "subtitles prompt with the video title", subCall?.sys.slice(-200));
 await shot(yt.s, "couplet-5-youtube");
